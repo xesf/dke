@@ -114,15 +114,17 @@ address in a comment.
   direction, or full atoms cast from the light point. The setting `dword_4B7240` defaults to 4 as in the exe, which takes
   the actor's +0x94 (2 for the heroes). The light point is `600 * (lightx, lighty, -lightz)` of the camera, including the
   single-light DATs (no `multilights` key) that the port did not read before. The port fills a mask with its own
-  rasteriser instead of 00417E40 / 00418300 / 00418470, and darkens through the GRD ramp. Not ported: the adaptive
-  +0x90 / +0x94 detail levels (00406B51, 00406C30), the `byte_4DD9C0` choice between the two blit callbacks (the port
+  rasteriser instead of 00417E40 / 00418300 / 00418470, and darkens through the GRD ramp. Not ported: the `byte_4DD9C0` choice between the two blit callbacks (the port
   treats them as one), and the dirty-rectangle bookkeeping at entity +0x78..+0x84. `DKE_NOSHADOW=1` turns them off.
 - Not needed: per-axis model scale `sub_48FCD0` (node +0x6C/+0x70/+0x74, 8.8 fixed point). Every node of the 223
   loadable `.OME` files holds 256, and the only runtime writer (effect types 3 to 6) writes 0x100.
 - Alpha and shaded 2D blits: 004774BC, 0047776C, 00477BB0, 004781E4, 0047826B, 004782DC.
 - Done: foot ordering on idle restarts (`sub_41AD23`, 0041FB48). The leading foot along the facing becomes the planted
   node +0xF8 when the idle state restarts from a non-idle clip or from state 3.
-- Smaller items: adaptive mesh detail (00406B51, 00406C30), edge smoothing (004540AD, 004542FD), subtitle box and font (00416320, 004168F0, 00416950).
+- Done: adaptive shadow level (00406B51, 00406C30, in `actor_update_timing`). Every 10 frames, below 17 fps one actor's
+  +0x94 drops by one (not below 1), above 30 fps one rises (up to 3). Levels start at 2 on each level load, so a fast
+  machine reaches the full point-light shadow for every actor. +0x90 (the mesh render mode) is only ever set to 2.
+- Smaller items: edge smoothing (004540AD, 004542FD), subtitle box and font (00416320, 004168F0, 00416950).
 - Not needed: lip sync. The `bouche`/`coefbouche`/`gauche`/`droite`/`haut gauche`/`haut droite`/`bas` keys pick mouth
   vertices (sub_42DDED), and sub_42D81F moves them by the loudness of the playing voice. It runs from sub_4193CC only
   while entity +0xD88 != 0, and no code in the exe sets +0xD88: it is only cleared, by sub_4193CC and by the window

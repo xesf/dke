@@ -652,6 +652,40 @@ void actor_blend_pose(entity_t *e, const i16 *pose, i32 t) {  /* 0x415021 */
  * Timing — sub_461468 @ 0x4614B5..0x4617EE, update_entity_animation_timings
  * ========================================================================= */
 
+/* The actors in the order 00406B51 / 00406C30 list them: companion,
+ * secondary companion, player, missing ones skipped. */
+static i32 detail_list(entity_t *v[3]) {
+    i32 n = 0;
+    if (g_companion_entity)           v[n++] = g_companion_entity;
+    if (g_secondary_companion_entity) v[n++] = g_secondary_companion_entity;
+    if (g_player_entity)              v[n++] = g_player_entity;
+    return n;
+}
+
+/* 00406B51 (IDA: synchronize_entity_combat_modes) — lower the shadow level
+ * +0x94 of the first actor that is at the player's level, if that is >= 2. */
+static void detail_down(void) {
+    entity_t *v[3];
+    i32 n = detail_list(v);
+    if (n == 0 || v[n - 1] != g_player_entity) return;
+    i32 lv = E32(v[n - 1], 0x94);
+    if (lv < 2) return;
+    for (i32 i = 0; i < n; i++)
+        if (E32(v[i], 0x94) == lv) { E32(v[i], 0x94)--; return; }
+}
+
+/* 00406C30 (IDA: synchronize_entity_combat_modes_up) — raise the last actor
+ * that is at the first actor's level, unless that level is already 3. */
+static void detail_up(void) {
+    entity_t *v[3];
+    i32 n = detail_list(v);
+    if (n == 0 || v[n - 1] != g_player_entity) return;
+    i32 lv = E32(v[0], 0x94);
+    if (lv == 3) return;
+    for (i32 i = n - 1; i >= 0; i--)
+        if (E32(v[i], 0x94) == lv) { E32(v[i], 0x94)++; return; }
+}
+
 void actor_update_timing(u32 now) {
     static i32 frames = 0;
     static u32 window = 0;
@@ -662,6 +696,8 @@ void actor_update_timing(u32 now) {
         f64 dt = (f64)(now - window);
         window = now;
         f64 fps = dt > 0 ? 10000.0 / dt : 100.0;
+        if (fps < 17.0) detail_down();                        /* 0x461516 */
+        if (fps > 30.0) detail_up();                          /* 0x46152F */
         if (fps >= 15.0) target = 0.48;
         if (fps <= 10.0) target = 0.24;
         if (fps > 10.0 && fps < 15.0) target = (fps - 10.0) * 0.24 / 5.0 + 0.24;
