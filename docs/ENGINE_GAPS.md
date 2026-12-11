@@ -114,8 +114,9 @@ address in a comment.
   direction, or full atoms cast from the light point. The setting `dword_4B7240` defaults to 4 as in the exe, which takes
   the actor's +0x94 (2 for the heroes). The light point is `600 * (lightx, lighty, -lightz)` of the camera, including the
   single-light DATs (no `multilights` key) that the port did not read before. The port fills a mask with its own
-  rasteriser instead of 00417E40 / 00418300 / 00418470, and darkens through the GRD ramp. Not ported: the `byte_4DD9C0` choice between the two blit callbacks (the port
-  treats them as one), and the dirty-rectangle bookkeeping at entity +0x78..+0x84. `DKE_NOSHADOW=1` turns them off.
+  rasteriser instead of 00417E40 / 00418300 / 00418470, and darkens through the GRD ramp. Not ported: the
+  `byte_4DD9C0` choice between the two blit callbacks (the port treats them as one), and the dirty-rectangle
+  bookkeeping at entity +0x78..+0x84. `DKE_NOSHADOW=1` turns them off.
 - Not needed: per-axis model scale `sub_48FCD0` (node +0x6C/+0x70/+0x74, 8.8 fixed point). Every node of the 223
   loadable `.OME` files holds 256, and the only runtime writer (effect types 3 to 6) writes 0x100.
 - Alpha and shaded 2D blits: 004774BC, 0047776C, 00477BB0, 004781E4, 0047826B, 004782DC.
