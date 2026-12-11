@@ -974,7 +974,8 @@ void actor_control(entity_t *e) {                            /* sub_4193CC */
     c8 clip[16] = {0};
     const u8 *d = EDESC(e);
     if (!e || !ROOT(e) || (d && d[0x96])) return;
-    /* D80/D88/D90 timed effect (sub_42D81F) not ported. */
+    /* Lip sync (sub_42D81F) gated on +0xD80 && +0xD88 && +0xD90: dead in the
+     * exe, +0xD88 is only ever cleared (here and sub_461AF6). */
 
     obc_node_t *g = ROOT(e);
     if (E32(e, 0xD14) == 0) {

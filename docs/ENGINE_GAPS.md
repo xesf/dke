@@ -121,8 +121,11 @@ address in a comment.
   loadable `.OME` files holds 256, and the only runtime writer (effect types 3 to 6) writes 0x100.
 - Alpha and shaded 2D blits: 004774BC, 0047776C, 00477BB0, 004781E4, 0047826B, 004782DC.
 - Smaller items: foot-bone ordering on walk and run restarts (0041FB48 and `sub_41AD23`), adaptive mesh detail
-  (00406B51, 00406C30), edge smoothing (004540AD, 004542FD), subtitle box and font (00416320, 004168F0, 00416950),
-  player-flag reset 00461AF6.
+  (00406B51, 00406C30), edge smoothing (004540AD, 004542FD), subtitle box and font (00416320, 004168F0, 00416950).
+- Not needed: lip sync. The `bouche`/`coefbouche`/`gauche`/`droite`/`haut gauche`/`haut droite`/`bas` keys pick mouth
+  vertices (sub_42DDED), and sub_42D81F moves them by the loudness of the playing voice. It runs from sub_4193CC only
+  while entity +0xD88 != 0, and no code in the exe sets +0xD88: it is only cleared, by sub_4193CC and by the window
+  focus callback 00461AF6. So the shipped game never moves the mouths, and 00461AF6 has nothing to reset.
 
 ## Skip
 

@@ -1520,10 +1520,11 @@ static i32 cb_divers(i32 op, i32 a, i32 b) {
 
     /* op 35 @ 0x44895B — stop effects: if renderer_instance (sound slot 0):
      * ls_stop_sound, sub_44E46A(0) free it; for player/companion/secondary
-     * with +0xD90 != 0: D90 = 0, sub_42D81F(e, 1) (end timed effect).
+     * with +0xD90 != 0: D90 = 0, sub_42D81F(e, 1) (lip-sync rest pose).
      * Then if dword_4FF098 != 0: dword_4FF098 = 1. */
     case 35:
-        /* The +0xD90 lip-sync clocks are not ported, so only the sound stops. */
+        /* sub_42D81F(e, 1) only restores mouth rest positions that the dead
+         * lip-sync loop never moved, so only the sound stops. */
         sfx_voice_cut();
         return 0;
 

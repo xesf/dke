@@ -105,7 +105,7 @@ entity_t *actor_find(i32 id) {                        /* sub_44411D */
 
 static i32 read_i32(FILE *f, i32 *out) { return fread(out, 4, 1, f) == 1; }
 
-static i32 g_ai_flag, g_ai_param[6];   /* dword_4ECA28 + lip-sync coefs (coefbouche, gauche, droite, haut g, haut d, bas) */
+static i32 g_ai_flag, g_ai_param[6];   /* dword_4ECA28 ("bouche" key present) + lip-sync keys (coefbouche, gauche, droite, haut gauche, haut droite, bas) */
 
 static i32 actor_desc_load(const c8 *dir_name, i32 id, i32 weapon, entity_t *e) {
     c8 vpath[64], host[512];
@@ -272,7 +272,9 @@ entity_t *actor_create(i32 id) {
         memset(&e->raw.b[0xD98], 0xFF, 0x20);
         E32(e, 0xD80) = 1;
         E32(e, 0xD84) = g_ai_param[0];
-        /* +0xD98.. AI tuning, sub_42DDED (AI) not ported */
+        /* +0xD98.. mouth vertex slots, filled by sub_42DDED (lip-sync rest
+         * positions). Not ported: the per-frame lip sync sub_42D81F only runs
+         * while +0xD88 != 0, and nothing in the exe ever sets +0xD88. */
     } else {
         E32(e, 0xD80) = 0;
     }

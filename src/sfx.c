@@ -441,7 +441,7 @@ static u32 sfx_voice_play_impl(const entity_t *e, const c8 *name_in, i32 x, i32 
         g_vox_pos[0] = x * 600; g_vox_pos[1] = fy; g_vox_pos[2] = z * 600;
         g_vox_placed = (x != 0 || z != 0);
         vox_place();
-        (void)e;  /* original: entity+0xD90 = start time, +0xD8C/+0xD94 lip-sync */
+        (void)e;  /* original: entity+0xD90 start time, +0xD8C sample, +0xD94 length for the lip sync, which never runs (+0xD88 is never set) */
         const wav_t *w = &g_inst[SFX_INST_VOICE];
         return w->sample_rate ? (u32)((u64)w->num_samples * 1000 / w->sample_rate) : 0;
     }
