@@ -28,6 +28,7 @@
 #include "game_init.h"
 #include "sfx.h"
 #include "screen_fx.h"
+#include "gamma.h"
 #include "lieu_cb.h"
 #include "libsys/common.h"
 #include "libsys/system.h"
@@ -207,6 +208,7 @@ void menu_cine_run(void) {
         if (!anim && act == 4) {
             c8 path[64];
             snprintf(path, sizeof(path), "HDISK:>EARTH>sc>SC%02d.CRH", cur);   /* 0x44261C */
+            gamma_set_movie_correction();
             ls_play_movie(path);                             /* no subtitles in the port's player */
             memcpy(prev, sys->actions, sizeof(prev));
         }

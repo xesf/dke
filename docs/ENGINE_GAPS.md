@@ -80,7 +80,10 @@ address in a comment.
 
 - Done: subtitles (`DATAS>SBT>SC<nn>_<lang>.TXT`, drawn with the game font at y = 452), the `_nnn` end fade (ms, 0x4330DD; it is not a start frame), and the OVER
   card after movies 16, 21, 22 and 23 (`movie.c`, `scene.c`). Not run against a real movie yet.
-- Colour correction (brightness, contrast, gamma tables): 00431D38, 004327B2, 00432A3B, 00432BE1, 00432D7D.
+- Done: colour correction (`movie.c`, 00431D38, 004327B2, 00432A3B, 00432BE1, 00432D7D). Each movie caller passes the
+  DKEGAME.CFG sliders as brightness, contrast / 2 and saturation / 2. At the default sliders (all 0) the saturation is
+  still scaled by 0.8, so movies show a little less colour than the raw decode. The port builds the 555 table of the
+  pixel format 4 branch, because its decoder gives 5 bits per channel.
 
 ### 7. Script ops, inventory and saves
 
@@ -106,11 +109,16 @@ address in a comment.
 - Done: faces crossing the near plane are cut at cz = -32768 (0x49A790) in the in-game batch path, with shade and texel interpolated. The older single-model paths still drop them.
 - Matrix pose blend for CAN flag 0x800: 0041553F, 0041560C, 00492AC0 to 00492F30. The original turns the relative rotation by
   a fraction of its axis-angle; the port lerps the angles instead. Small difference; port it only with a visual check.
-- Actor shadows in the game (`dword_4B7240` modes 1 to 4, `update_game_hud` 00466D4F): a render-to-texture silhouette
-  projected on the floor. 00417E40, 00418300, 00418470 are only the 2D polygon edge clipper it uses. The port has no shadows
-  at all (the earlier note about the character screen was wrong). This is the largest item left.
-- Per-axis model scale `sub_48FCD0` (entity +0x6C/+0x70/+0x74, 8.8 fixed point). First check whether any model uses
-  a scale other than 256.
+- Done (`src/shadow.c`): actor shadows, the first pass of `update_game_hud` 00466D4F. Level 1 is the bone shadow
+  (sub_433670), 2 and 3 the mesh shadow (`render_entity_bounds` 00416F70): low-detail atoms cast along the light
+  direction, or full atoms cast from the light point. The setting `dword_4B7240` defaults to 4 as in the exe, which takes
+  the actor's +0x94 (2 for the heroes). The light point is `600 * (lightx, lighty, -lightz)` of the camera, including the
+  single-light DATs (no `multilights` key) that the port did not read before. The port fills a mask with its own
+  rasteriser instead of 00417E40 / 00418300 / 00418470, and darkens through the GRD ramp. Not ported: the adaptive
+  +0x90 / +0x94 detail levels (00406B51, 00406C30), the `byte_4DD9C0` choice between the two blit callbacks (the port
+  treats them as one), and the dirty-rectangle bookkeeping at entity +0x78..+0x84. `DKE_NOSHADOW=1` turns them off.
+- Not needed: per-axis model scale `sub_48FCD0` (node +0x6C/+0x70/+0x74, 8.8 fixed point). Every node of the 223
+  loadable `.OME` files holds 256, and the only runtime writer (effect types 3 to 6) writes 0x100.
 - Alpha and shaded 2D blits: 004774BC, 0047776C, 00477BB0, 004781E4, 0047826B, 004782DC.
 - Smaller items: foot-bone ordering on walk and run restarts (0041FB48 and `sub_41AD23`), adaptive mesh detail
   (00406B51, 00406C30), edge smoothing (004540AD, 004542FD), subtitle box and font (00416320, 004168F0, 00416950),

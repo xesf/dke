@@ -289,8 +289,10 @@ i32 ls_main(system_t *system, c8 **argv) {
         /* process_mainmenu_437EB7 0x43837C: EADKE (sub_437DDD) on every run;
          * the first time (no DKEGAME.CFG) the SC01 intro follows (the gamma
          * picker came first, above). The cfg is written right after SC01. */
+        gamma_set_movie_correction();
         ls_play_movie("HDISK:>EARTH>sc>EADKE.CRH");
         if (first_run) {
+            gamma_set_movie_correction();
             ls_play_movie("HDISK:>EARTH>sc>SC01.CRH");
             gamecfg_save();
         }

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <math.h>
 
 #include "common.h"
 #include "movie.h"
@@ -33,6 +34,9 @@ i32 movie_compression = 0;       /* dword_4B4628 (GetProfileString LIBSYS.COMPR)
 
 /* Heap slot returned by ls_get_heap(0x9EB10) — released by ls_shut_movie. */
 static void *movie_heap_slot = NULL;
+
+/* cine_movie_correction (0x510F1C); see ls_set_movie_correction below. */
+static u32 *s_cine_table;
 
 /* Callback slots — original stored two function pointers here. The port keeps
  * them as opaque placeholders until audio flip / decoder is wired. */
@@ -165,6 +169,8 @@ void ls_shut_movie(void) {
     movie_scratch_D6D8 = NULL;
     for (i32 i = 0; i < 20; i++) movie_slice_9C40[i] = NULL;
     movie_zik_load = NULL;
+    free(s_cine_table);                    /* close_decompress 0x431595 */
+    s_cine_table = NULL;
 }
 
 /* 00432550
@@ -190,6 +196,135 @@ void ls_shut_movie(void) {
  *   cine_clear_movie_background → front_buffer zeroed after playback
  *   cp_restore_screen thread → not needed; blit+flip per frame is synchronous
  */
+/* ---- colour correction (ls_set_movie_correction) ------------------------ */
+
+/* 0x4B4638 cine_brightness, 0x4B4634 cine_contrast, 0x4B4630 cine_gamma.
+ * Not reset after a movie: every caller sets them before ls_play_movie. */
+static i32 s_cine_brightness, s_cine_contrast, s_cine_gamma;
+/* s_cine_table, cine_movie_correction (0x510F1C), is built by init_decompress.
+ * The original maps decoded 16-bit pixels through it; the port keeps the 555
+ * layout of the pixel format 4 branch, because the decoder gives 5 bits per
+ * channel, and stores the corrected colour as XRGB. */
+
+/* 004327B2 */
+void ls_set_movie_correction(i32 brightness, i32 contrast, i32 gamma) {
+    if (brightness < 0) brightness = 0;
+    if (brightness > 16) brightness = 16;
+    if (contrast < 0) contrast = 0;
+    if (contrast > 16) contrast = 16;
+    if (gamma < 0) gamma = 0;
+    if (gamma > 16) gamma = 16;
+    s_cine_gamma = gamma;
+    s_cine_contrast = contrast;
+    s_cine_brightness = brightness;
+}
+
+#define CINE_PI_3   1.047197551296667   /* dbl_4B0598 (the exe's own digits) */
+#define CINE_2PI_3  2.094395102593333   /* dbl_4B0590 */
+#define CINE_4PI_3  4.188790205186667   /* dbl_4B05A0 */
+
+/* __ftol: truncating fistp, the low dword is stored. NaN gives 0. */
+static i32 cine_ftol(f64 d) {
+    if (d != d || d >= 9.2e18 || d <= -9.2e18) return 0;
+    return (i32)(i64)d;
+}
+
+/* 00432BE1: 6-bit RGB -> hue, saturation, intensity. */
+static void cine_get_hsi_value(i32 ri, i32 gi, i32 bi, f64 *hue, f64 *sat, f64 *inten) {
+    f64 r = (f64)ri / 63.0, g = (f64)gi / 63.0, b = (f64)bi / 63.0;
+    f64 mn = g;
+    if (r <= g) mn = r;
+    if (b <= mn) mn = b;
+    *inten = (g + b + r) / 3.0;
+    *sat = 1.0 - mn * 3.0 / (g + b + r);
+    if (*sat == 0.0 || *sat != *sat) {          /* test ah,40h: equal or unordered */
+        *hue = 0.0;
+    } else {
+        f64 v = (r * 2.0 - g - b) / (sqrt((r - g) * (r - g) + (g - b) * (r - b)) * 2.0);
+        if (v > 1.0) v = 1.0;                   /* test ah,41h jnz: only when greater */
+        if (v < -1.0) v = -1.0;
+        *hue = acos(v);
+        if (g < b) *hue = 6.28318530778 - *hue;
+    }
+}
+
+/* 00432D7D: hue, saturation, intensity -> 6-bit RGB. sub_49FAAA is cos;
+ * Hex-Rays lost its argument, the asm gives cos(h) * s / cos(pi/3 - h). */
+static void cine_get_rgb_value(i32 *r, i32 *g, i32 *b, f64 h, f64 s, f64 i) {
+    f64 rr, gg, bb;
+    if (h > CINE_2PI_3) {
+        if (h > CINE_4PI_3) {
+            h -= CINE_4PI_3;
+            gg = (1.0 - s) / 3.0;
+            bb = (cos(h) * s / cos(CINE_PI_3 - h) + 1.0) / 3.0;
+            rr = 1.0 - (bb + gg);
+        } else {
+            h -= CINE_2PI_3;
+            rr = (1.0 - s) / 3.0;
+            gg = (cos(h) * s / cos(CINE_PI_3 - h) + 1.0) / 3.0;
+            bb = 1.0 - (gg + rr);
+        }
+    } else {
+        bb = (1.0 - s) / 3.0;
+        rr = (cos(h) * s / cos(CINE_PI_3 - h) + 1.0) / 3.0;
+        gg = 1.0 - (rr + bb);
+    }
+    *r = cine_ftol(i * rr * 189.0);
+    *g = cine_ftol(i * gg * 189.0);
+    *b = cine_ftol(i * bb * 189.0);
+    if (*r < 0) *r = 0;
+    if (*g < 0) *g = 0;
+    if (*b < 0) *b = 0;
+    /* Scale back so no component passes 63: red, then green, then blue. */
+    i32 *c[3] = { r, g, b };
+    for (i32 k = 0; k < 3; k++) {
+        if ((f64)*c[k] > 63.0) {
+            f64 f = 63.0 / (f64)*c[k];
+            *r = cine_ftol((f64)*r * f);
+            *g = cine_ftol((f64)*g * f);
+            *b = cine_ftol((f64)*b * f);
+        }
+    }
+}
+
+/* 00432A3B: brightness add, then contrast scales the intensity by c/24 + 1
+ * and "gamma" (the saturation slider / 2) scales the saturation by g/16 + 0.8.
+ * With all sliders at 0 the saturation still drops to 0.8. */
+static void cine_modify_rgb(i32 *r, i32 *g, i32 *b) {
+    *r += s_cine_brightness; if (*r > 63) *r = 63;
+    *g += s_cine_brightness; if (*g > 63) *g = 63;
+    *b += s_cine_brightness; if (*b > 63) *b = 63;
+    f64 con_k = (f64)s_cine_contrast / 24.0 + 1.0;
+    f64 sat_k = (f64)s_cine_gamma / 16.0 + 0.8;
+    if (con_k != 1.0 || sat_k != 1.0) {
+        f64 h, s, i;
+        cine_get_hsi_value(*r, *g, *b, &h, &s, &i);
+        i *= con_k;
+        if (i > 1.0) i = 1.0;
+        s *= sat_k;
+        if (s > 1.0) s = 1.0;
+        cine_get_rgb_value(r, g, b, h, s, i);
+    }
+    if (*r > 63) *r = 63;
+    if (*g > 63) *g = 63;
+    if (*b > 63) *b = 63;
+}
+
+static inline u32 cine_five8(i32 v) { return (u32)((v << 3) | (v >> 2)); }
+
+/* 00431D38, pixel format 4 (555) branch: 5-bit channels doubled to 6 bits,
+ * corrected, halved. Called once per movie, like init_decompress does. */
+static void cine_set_movie_correction_32k(void) {
+    if (!s_cine_table) s_cine_table = (u32 *)malloc(32768 * sizeof(u32));
+    if (!s_cine_table) return;
+    for (i32 n = 0; n < 32768; n++) {
+        i32 r = ((n >> 10) & 0x1F) * 2, g = ((n >> 5) & 0x1F) * 2, b = (n & 0x1F) * 2;
+        cine_modify_rgb(&r, &g, &b);
+        r >>= 1; g >>= 1; b >>= 1;
+        s_cine_table[n] = 0xFF000000u | (cine_five8(b) << 16) | (cine_five8(g) << 8) | cine_five8(r);
+    }
+}
+
 /* ---- per-movie options (see movie.h) ----------------------------------- */
 
 static ls_movie_sbt_fn s_sbt_cb;
@@ -277,6 +412,8 @@ static void play_movie_impl(const c8 *path) {
         return;
     }
 
+    cine_set_movie_correction_32k();        /* init_decompress 0x431675 */
+
     /* Allocate decode buffers */
     u8  *rgb_buf  = (u8 *)malloc((size_t)(r.width * r.height * 3));
 
@@ -352,9 +489,17 @@ static void play_movie_impl(const c8 *path) {
             if (decoded == 0) t0 = ls_tick();
             /* RGB triples -> u32 XRGB (NSBitmapImageRep wants byte[0]=R) */
             u32 *dst = ring[decoded % (MOVIE_LEAD + 1)];
-            for (i32 i = 0; i < n_pixels; i++)
-                dst[i] = 0xFF000000u | ((u32)rgb_buf[i * 3 + 2] << 16)
-                       | ((u32)rgb_buf[i * 3 + 1] << 8) | (u32)rgb_buf[i * 3 + 0];
+            if (s_cine_table) {
+                /* The decoder expands 5-bit channels with five8, so >> 3 gives them back. */
+                for (i32 i = 0; i < n_pixels; i++)
+                    dst[i] = s_cine_table[((u32)(rgb_buf[i * 3 + 0] >> 3) << 10)
+                                        | ((u32)(rgb_buf[i * 3 + 1] >> 3) << 5)
+                                        | (u32)(rgb_buf[i * 3 + 2] >> 3)];
+            } else {
+                for (i32 i = 0; i < n_pixels; i++)
+                    dst[i] = 0xFF000000u | ((u32)rgb_buf[i * 3 + 2] << 16)
+                           | ((u32)rgb_buf[i * 3 + 1] << 8) | (u32)rgb_buf[i * 3 + 0];
+            }
             decoded++;
         }
         if (shown >= decoded) break;
@@ -467,7 +612,8 @@ static void play_movie_impl(const c8 *path) {
     printf("ls_play_movie: done (%u frames)\n", (u32)r.frame_count);
 }
 
-/* The colour correction (gamma.h) does not apply to movies. */
+/* The frame correction (gamma.h) does not apply to movies: they have their
+ * own, ls_set_movie_correction. */
 void ls_play_movie(const c8 *path) {
     gamma_bypass(1);
     play_movie_impl(path);

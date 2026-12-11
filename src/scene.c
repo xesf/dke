@@ -43,6 +43,7 @@
  */
 
 #include "gamma.h"
+#include "shadow.h"
 #include "envfx.h"
 #include "cjr.h"
 #include "libsys/audio/wav.h"
@@ -372,6 +373,10 @@ typedef struct {
     i32 ncamera;                       /* number of cameras (echoes INF)   */
     i32 r_amb, g_amb, b_amb;           /* global ambient (Q8, 256=identity)*/
     i32 multilights;                   /* per-camera light on/off          */
+    i32 light_pt[SCENE_MAX_CAMERAS][3];/* texture_library per camera (dword_507480):
+                                        * 600 * (lightx, lighty, -lightz); the single
+                                        * lightx / lighty / lightz keys for every camera
+                                        * when the DAT has no multilights (0x457DD0) */
     i32 loaded;                        /* 1 if L<lvl>.DAT parsed cleanly   */
 } scene_config_t;
 
@@ -507,6 +512,23 @@ static void scene_load_dat_config(i32 level_id) {
         parse_dat_int(buf, key, &g_scene_cfg.lighty[c]);
         snprintf(key, sizeof(key), "lightz%d", c);
         parse_dat_int(buf, key, &g_scene_cfg.lightz[c]);
+    }
+    {
+        b8 multi = dat_has_key(buf, "multilights");
+        i32 one[3] = { 0, 0, 0 };
+        if (!multi) {
+            parse_dat_int(buf, "lightx", &one[0]);
+            parse_dat_int(buf, "lighty", &one[1]);
+            parse_dat_int(buf, "lightz", &one[2]);
+        }
+        for (i32 c = 0; c < SCENE_MAX_CAMERAS; c++) {
+            const i32 lx = multi ? g_scene_cfg.lightx[c] : one[0];
+            const i32 ly = multi ? g_scene_cfg.lighty[c] : one[1];
+            const i32 lz = multi ? g_scene_cfg.lightz[c] : one[2];
+            g_scene_cfg.light_pt[c][0] = 600 * lx;
+            g_scene_cfg.light_pt[c][1] = 600 * ly;
+            g_scene_cfg.light_pt[c][2] = -600 * lz;
+        }
     }
 
     g_scene_cfg.loaded = 1;
@@ -2893,6 +2915,23 @@ i32 scene_fx_floor(i32 x, i32 z) { return actor_floor_height(x, z, NULL); }
 static obc_node_t       *g_held_node = NULL;
 static const ome_matr_t *g_held_matr = NULL;
 
+/* initialize_effect_position: the light-map byte under the ground point
+ * (root x, ground_y, root z) * 0.75, the actor's +0x64. */
+static i32 scene_light_under(const obc_node_t *root, i32 ground_y) {
+    i32 sx = 0, sy = 0;
+    scene_project_world(root->pos[0], ground_y, root->pos[2], &sx, &sy);
+    if (sx < 0) sx = 0;
+    if (sx > 639) sx = 639;
+    if (sy < 0) sy = 0;
+    if (sy > 479) sy = 479;
+    const bmap_t *lm = g_scene_l_bmap;
+    if (lm && lm->pixels && lm->width > 0 && lm->height > 0) {
+        i32 lx = sx * (i32)lm->width / 640, ly = sy * lm->height / 480;
+        return (i32)(lm->pixels[ly * (i32)lm->width + lx] * 0.75);
+    }
+    return 96;
+}
+
 /* Collect an object tree's atoms (actors and objects share this): one depth
  * value `zv` for the whole tree, lit from the camera side with the light
  * map read under (root x, ground_y, root z). */
@@ -2913,22 +2952,10 @@ static i32 scene_collect_tree(obc_node_t *root, const ome_matr_t *matr, i32 zv, 
         light[0] = (i32)(((i64)lw[0] * g_proj_R[0] + (i64)lw[1] * g_proj_R[3] + (i64)lw[2] * g_proj_R[6]) >> 14);
         light[1] = (i32)(((i64)lw[0] * g_proj_R[1] + (i64)lw[1] * g_proj_R[4] + (i64)lw[2] * g_proj_R[7]) >> 14);
         light[2] = (i32)(((i64)lw[0] * g_proj_R[2] + (i64)lw[1] * g_proj_R[5] + (i64)lw[2] * g_proj_R[8]) >> 14);
-        i32 sx = 0, sy = 0;
-        scene_project_world(root->pos[0], ground_y, root->pos[2], &sx, &sy);
-        if (sx < 0) sx = 0;
-        if (sx > 639) sx = 639;
-        if (sy < 0) sy = 0;
-        if (sy > 479) sy = 479;
-        const bmap_t *lm = g_scene_l_bmap;
-        if (lm && lm->pixels && lm->width > 0 && lm->height > 0) {
-            i32 lx = sx * (i32)lm->width / 640, ly = sy * lm->height / 480;
-            light_s = (i32)(lm->pixels[ly * (i32)lm->width + lx] * 0.75);
-        } else {
-            light_s = 96;
-        }
+        light_s = scene_light_under(root, ground_y);
         if (getenv("DKE_LIGHTDBG"))
-            print("light: %s S=%d L=(%d,%d,%d) at screen (%d,%d)\n",
-                  root->name, light_s, light[0], light[1], light[2], sx, sy);
+            print("light: %s S=%d L=(%d,%d,%d)\n",
+                  root->name, light_s, light[0], light[1], light[2]);
     }
 
     fmat_t stack_m[16];
@@ -3323,6 +3350,7 @@ i32 scene_render(system_t *sys) {
             if (getenv("DKE_NOMOVIE")) print("scene: DKE_NOMOVIE skip movie %s\n", mv);
             else {                                                      /* sub_444BF7 */
                 music_stop(0);
+                gamma_set_movie_correction();
                 ls_set_movie_subtitles(movie_subtitle, dlg_lang_code(state ? state->language_id : 0));
                 ls_set_movie_fade(lieu_movie_start());
                 i32 mnum = atoi(mv + 2);
@@ -3674,6 +3702,28 @@ i32 scene_render(system_t *sys) {
                                        opal, ogrd, lcx, lcy, lcz);
                     model_set_zstamp(NULL, -1);
                 }
+            }
+        }
+        /* update_game_hud, first pass: each actor's shadow on the backdrop. */
+        if (g_scene_cfg.loaded && g_scene_camera < SCENE_MAX_CAMERAS && !getenv("DKE_NOSHADOW")) {
+            if (g_gamecfg.shadows == 0) g_gamecfg.shadows = 1;
+            shadow_cam_t sc;
+            for (i32 k = 0; k < 9; k++) sc.R[k] = g_proj_R[k];
+            for (i32 k = 0; k < 3; k++) sc.T[k] = g_proj_T[k];
+            sc.gscale = g_proj_gscale;
+            entity_t *cast[3] = { g_player_entity, g_companion_entity,
+                                  g_secondary_companion_entity };
+            shadow_frame_begin();
+            for (i32 ci = 0; ci < 3; ci++) {
+                entity_t *e = cast[ci];
+                if (!e || !EROOT(e)) continue;
+                if (getenv("DKE_HIDEACTOR") && atoi(getenv("DKE_HIDEACTOR")) == ci) continue;
+                i32 lvl = shadow_level(e, g_gamecfg.shadows, g_render_mode_flag == 1);
+                if (!lvl) continue;
+                shadow_draw(e, lvl, &sc, g_scene_cfg.light_pt[g_scene_camera],
+                            scene_light_under(EROOT(e), E32(e, 0x8C)), fb, fb_w, fb_h,
+                            g_scene_bg_bmap, g_scene_bg_bmap ? g_scene_bg_bmap->palette : NULL,
+                            (g_scene_grd_loaded && !getenv("DKE_NOGRD")) ? g_scene_grd : NULL);
             }
         }
         {

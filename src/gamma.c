@@ -18,6 +18,7 @@
 
 #include "gamma.h"
 #include "gamecfg.h"
+#include "libsys/movie.h"
 
 #define PI_3_2   2.094395102393195      /* 2 pi / 3 (dbl_4B0178) */
 #define PI_3_4   4.188790204786391      /* 4 pi / 3 */
@@ -114,6 +115,10 @@ void gamma_update_palette(i32 *r, i32 *g, i32 *b, i32 brightness, i32 contrast, 
         if (sat > 1.0) sat = 1.0;
         process_color_values(r, g, b, hue, sat, inten);
     }
+}
+
+void gamma_set_movie_correction(void) {
+    ls_set_movie_correction(g_gamecfg.brightness, g_gamecfg.contrast / 2, g_gamecfg.saturation / 2);
 }
 
 /* ---- port: apply to the shown frame --------------------------------- */

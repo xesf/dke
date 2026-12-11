@@ -33,5 +33,9 @@ void gamma_copy_pixels(u32 *dst, const u32 *src, i32 n);
  * (the original corrects them in ls_set_movie_correction instead). */
 void gamma_bypass(b8 on);
 
+/* ls_set_movie_correction with the DKEGAME.CFG sliders, as every movie caller
+ * does (0x437DDD, 0x444BF7, 0x441E43): brightness, contrast / 2, saturation / 2. */
+void gamma_set_movie_correction(void);
+
 /* True while movies bypass the frame corrections (also used by envfx). */
 b8   gamma_bypassed(void);

@@ -40,3 +40,8 @@ typedef void (*ls_movie_sbt_fn)(const c8 *text, u32 *fb, i32 w, i32 h);
 void ls_set_movie_subtitles(ls_movie_sbt_fn cb, const c8 *lang);
 void ls_set_movie_fade(i32 ms);
 void ls_set_movie_end_card(void (*cb)(void));
+
+/* 0x4327B2: colour correction for the movies that follow (kept between
+ * movies). Each value is clamped to 0..16. The game passes the
+ * DKEGAME.CFG sliders: brightness, contrast / 2, saturation / 2. */
+void ls_set_movie_correction(i32 brightness, i32 contrast, i32 gamma);

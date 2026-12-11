@@ -25,7 +25,8 @@
 extern state_t *state;
 extern i32 g_control_scheme;            /* dword_4B7494, combat_player.c */
 
-gamecfg_t g_gamecfg = { .subtitles = 1, .voices = 1, .movie_size = 0x280 };
+gamecfg_t g_gamecfg = { .subtitles = 1, .voices = 1, .movie_size = 0x280,
+                         .shadows = 4 };   /* dword_4B7240 = 4 in the exe data */
 
 static void gamecfg_path(c8 *out, i32 cap) {
     snprintf(out, (size_t)cap, "%s/DKEGAME.CFG", state && state->game_path ? state->game_path : ".");
