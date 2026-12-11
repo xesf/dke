@@ -63,10 +63,9 @@ static void fmat_identity(fmat_t *m) {
     m->m[0] = m->m[4] = m->m[8] = 0x4000;
 }
 
-/* sub_41FDC2 @ 0x41FDC2 — world position of `n` through its parent chain,
- * written to n->+0x90/+0x94/+0x98 (raw_88[2..4]). */
-static void node_world(obc_node_t *root, obc_node_t *n) {
-    if (!root || !n) return;
+/* sub_41FB48 @ 0x41FB48 — world position of `n` through its parent chain
+ * up to `root` (root included). */
+static void node_world_pos(obc_node_t *root, obc_node_t *n, i32 out[3]) {
     obc_node_t *chain[64];
     i32 i = 0;
     chain[0] = n;
@@ -85,9 +84,16 @@ static void node_world(obc_node_t *root, obc_node_t *n) {
         fmat_premul_rotation(&r, &acc);
         acc.t[0] += p.t[0]; acc.t[1] += p.t[1]; acc.t[2] += p.t[2];
     }
-    n->raw_88[2] = acc.t[0];
-    n->raw_88[3] = acc.t[1];
-    n->raw_88[4] = acc.t[2];
+    out[0] = acc.t[0];
+    out[1] = acc.t[1];
+    out[2] = acc.t[2];
+}
+
+/* sub_41FDC2 @ 0x41FDC2 — the same, written to n->+0x90/+0x94/+0x98
+ * (raw_88[2..4]). */
+static void node_world(obc_node_t *root, obc_node_t *n) {
+    if (!root || !n) return;
+    node_world_pos(root, n, &n->raw_88[2]);
 }
 
 #define NX(n) ((n)->raw_88[2])
@@ -871,6 +877,41 @@ static void loco_backward(entity_t *e) {                     /* sub_419F86 */
     turn_tail(e);
 }
 
+/* sub_419117 @ 0x419117 — the current clip is an idle or a fidget. */
+static i32 idle_clip(const entity_t *e) {
+    i32 s = E32(e, 0xD58);
+    return s == -5 || s == 59 || s == 55 || s == 54 || s >= 1000;
+}
+
+/* sub_41AD23 @ 0x41AD23 — order the feet (+0x14C, +0x150) along the facing
+ * direction: +0x238 gets the leading foot, +0x23C the other one. Facing is
+ * the root yaw, less the skeleton's offset from the clip's root yaw when the
+ * clip has flag 1, turned by 180 degrees when walking backward (CF0 < 0). */
+static void foot_order(entity_t *e) {
+    obc_node_t *g = ROOT(e);
+    obc_node_t *l = (obc_node_t *)EPTR(e, 0x14C), *r = (obc_node_t *)EPTR(e, 0x150);
+    if (!g || !l || !r) return;
+    i32 a[3], b[3];
+    node_world_pos(g, l, a);
+    node_world_pos(g, r, b);
+    a[0] -= g->pos[0]; a[2] -= g->pos[2];
+    b[0] -= g->pos[0]; b[2] -= g->pos[2];
+    can_rec_t *rec = ANIM(e);
+    u32 yaw;
+    if (rec && (CAN_FLAGS(rec) & 1) && g->child)
+        yaw = (u16)(g->rot[2] - ((i32)(u16)g->child->rot[0] - (i32)(u16)CAN_ROOT_YAW(rec)));
+    else
+        yaw = (u32)g->rot[2] & 0xFFFF;
+    yaw += 0x4000;
+    if (E32(e, 0xCF0) < 0) yaw += 0x8000;
+    i32 s = cosine_table[((yaw + 8) >> 4) & 0xFFF];          /* exe sine_table */
+    i32 c = cosine_table[((yaw - 0x3FF8) >> 4) & 0xFFF];
+    i32 dl = s * a[0] + c * a[2];
+    i32 dr = s * b[0] + c * b[2];
+    if (dr <= dl) { EPTR(e, 0x238) = l; EPTR(e, 0x23C) = r; }
+    else          { EPTR(e, 0x238) = r; EPTR(e, 0x23C) = l; }
+}
+
 static void loco_idle(entity_t *e) {                         /* sub_41A194 */
     c8 clip[16] = {0};
     i32 st;
@@ -899,11 +940,18 @@ static void loco_idle(entity_t *e) {                         /* sub_41A194 */
             E32(e, 0xE4) = 0;
         }
     }
-    /* sub_41AD23 (CF0 == 3 and the restart path) is not ported. */
+    if (E32(e, 0xCF0) == 3) {
+        foot_order(e);
+        EPTR(e, 0xF8) = EPTR(e, 0x238);
+    }
     if (E32(e, 0xCF0) != 0) {
         E32(e, 0xC30) = now_ms();
         E32(e, 0xCFC) = now_ms();
         E32(e, 0xCF8) = 0;
+        if (E32(e, 0xD60) || !idle_clip(e)) {               /* sub_419117 */
+            foot_order(e);
+            EPTR(e, 0xF8) = EPTR(e, 0x238);
+        }
         actor_bake_root_yaw(e);
         if (st >= 1000) {
             if (st == 1001) st = 1;
