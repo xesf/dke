@@ -1,7 +1,7 @@
 #!/bin/sh
 # Dark Earth — Android APK, built with the SDK's command-line tools only (no
 # Gradle): the NDK compiles libdke.so per ABI, javac and d8 the
-# activity, aapt2 links the manifest, apksigner signs.
+# activity, aapt2 links the manifest and the icon, apksigner signs.
 #
 #   platforms/android/build.sh [version]     → platforms/android/build/dke.apk
 #
@@ -62,8 +62,9 @@ javac -Xlint:-options --release 11 -classpath "$ANDROID_JAR" -d "$OUT/classes" \
 "$BT/d8" --release --min-api "$MIN_SDK" --lib "$ANDROID_JAR" --output "$OUT/dex" \
     $(find "$OUT/classes" -name '*.class')
 
+"$BT/aapt2" compile --dir "$HERE/res" -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$ANDROID_JAR" \
-    --manifest "$HERE/AndroidManifest.xml" \
+    --manifest "$HERE/AndroidManifest.xml" -R "$OUT/res.zip" \
     --min-sdk-version "$MIN_SDK" --target-sdk-version "$TARGET_SDK" \
     --version-code "$VCODE" --version-name "$VNAME"
 
