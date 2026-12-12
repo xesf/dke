@@ -23,6 +23,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <ctype.h>
+#include <strings.h>
 
 #include "libsys/common.h"
 #include "libsys/graphics/shading.h"
@@ -614,6 +616,110 @@ void actor_preload_clips(entity_t *e) {
         c8 clip[16] = {0};
         memcpy(clip, nm, 8);
         can_get_anim(clip);
+    }
+}
+
+/* sub_443720 @ 0x443720 — pick the hero clip variant in place. A generic
+ * "gHHkkkNN" name (hero HH 0..3, kind kkk, number NN) is renumbered for the
+ * held weapon (desc+0x97 flags in OBJETS.CTX), the dark weapons 0x17, 0x20
+ * and 0x23 (dword_505DDC) and normal mode (special_mode_active == 0), then
+ * rebuilt for the hero being played. An 's' prefix (sound-synced clip) is
+ * kept. "sar..." and "ar..." names pass through. */
+void actor_clip_variant(c8 *name) {
+    if (!name || !strncasecmp(name, "sar", 3) || !strncasecmp(name, "ar", 2)) return;
+    const u8 *d = g_player_entity ? EDESC(g_player_entity) : NULL;
+    i32 wt = d ? d[0x97] : 0;                                  /* var_4 */
+    u8 fl = (wt > 0 && wt < 100) ? objets_flags(wt) : 0;
+    c8 b[32];
+    snprintf(b, sizeof(b), "%s", name[0] == 's' ? name + 1 : name);
+    if (!isdigit((u8)b[1]) || !isdigit((u8)b[2])) {
+        print("Erreur!(et oui)numero de perso inconnu!%s >\n", b);
+        return;
+    }
+    i32 hero = atoi(b + 1);                                    /* var_20 */
+    i32 resound = 0;                                           /* var_C */
+    if (hero >= 0 && hero <= 3 && name[0] == 's' && name[1] == 'g') {
+        static const c8 *const kinds[] = { "dia", "ouv", "pre", "att", "con",
+                                           "sav", "man", "str", "stc", "ecr" };
+        for (u32 k = 0; k < sizeof(kinds) / sizeof(kinds[0]); k++)
+            if (!strncmp(name + 4, kinds[k], 3)) {
+                resound = 1;
+                memmove(name, name + 1, strlen(name));
+                break;
+            }
+    }
+    if (hero < 0 || hero > 3 || name[0] != 'g') return;
+    i32 n = atoi(name + 6);                                    /* var_8 */
+    i32 w5 = *lieu_state_slot(0x19C);                          /* dword_505DDC */
+    i32 dark = (w5 == 0x17 || w5 == 0x20 || w5 == 0x23);
+    i32 normal = !g_special_mode_active;
+    const c8 *kind = NULL;                                     /* var_24 */
+    const c8 *k3 = name + 3;
+    if (!strncmp(k3, "dia", 3) && n >= 1 && n <= 8) {
+        if (fl & 2) n += 8;
+        if (dark) n += 8;
+        if (normal) n += 0x18;
+        kind = "dia";
+    }
+    if (!strncmp(k3, "ouv", 3) && (n == 1 || (n >= 4 && n <= 16))) {
+        if (n != 10 && n != 11 && n != 14 && n != 15 && dark) n += 0x14;
+        if (normal) n += 0x28;
+        kind = "ouv";
+    }
+    if (!strncmp(k3, "pre", 3)) {
+        if (n >= 0 && n <= 9) {
+            if (dark) n += 10;
+            if (normal) n += 0x14;
+            kind = "pre";
+        }
+        if (n >= 0x50 && n <= 0x53) {                          /* 0x443C2D */
+            if (n == 0x53 && actor_hero_id() > 1 && dark) n = normal ? 0x59 : 0x58;
+            else if (normal) n += 4;
+            kind = "pre";
+        }
+    }
+    if (!strncmp(k3, "att", 3) && n == 1) {
+        if (fl & 2) n += 2;
+        if (dark) n += 2;
+        if (normal) n++;
+        kind = "att";
+    }
+    if (!strncmp(k3, "con", 3) && n == 1) {
+        if (fl & 2) n++;
+        if (dark) n++;
+        kind = "con";
+    }
+    if (!strncmp(k3, "sav", 3) && n == 1) {
+        if (dark) n++;
+        if (normal) n += 2;
+        kind = "sav";
+    }
+    if (!strncmp(k3, "man", 3) && n == 1) {
+        if (normal) n++;
+        kind = "man";
+    }
+    if (!strncmp(k3, "str", 3) && n >= 1 && n <= 2) {
+        if (fl & 2) n += 2;
+        if (dark) n += 2;
+        if (normal) n += 10;
+        kind = "str";
+    }
+    if (!strncmp(k3, "stc", 3) && n >= 1 && n <= 2) {
+        if (fl & 0x04) n += 2;                                 /* is_character_type_a */
+        if (fl & 0x08) n += 4;                                 /* is_character_type_b */
+        if (fl & 0x90) n += 6;                                 /* type_c (0x10) or 0x80 */
+        if (fl & 0x40) n += 8;
+        if (fl & 0x20) n += 10;
+        kind = "stc";
+    }
+    if (!strncmp(k3, "ecr", 3) && n == 1) {
+        if (dark) n++;
+        kind = "ecr";
+    }
+    if (kind) snprintf(name, 16, "g%02d%s%02d", actor_hero_id(), kind, n);
+    if (resound) {
+        memmove(name + 1, name, strlen(name) + 1);
+        name[0] = 's';
     }
 }
 

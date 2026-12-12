@@ -283,7 +283,7 @@ static void place(i32 x, i32 y, i32 z, i32 *vol, i32 *pan) {
 /* ========================================================================
  * Sample cache — get_sound_id / sub_44D7C8
  * ======================================================================== */
-typedef struct { c8 key[400]; wav_t w; b8 used; } sfx_entry_t;
+typedef struct { c8 key[400]; wav_t w; b8 used; const entity_t *owner; } sfx_entry_t;   /* owner: +0x3C */
 static sfx_entry_t g_cache[SFX_CACHE];
 
 static void cache_path(c8 *out, i32 n, const c8 *dir, const c8 *name) {
@@ -333,8 +333,23 @@ static void sfx_play_entity(const entity_t *e, i32 id) {
     } else {
         voice_volume(id, master_vol(0));
     }
+    g_cache[id].owner = e;                          /* 0x44DD84 */
     i32 freq = (i32)g_cache[id].w.sample_rate + rnd(4000) - 2000;
     voice_play(id, &g_cache[id].w, freq, 1);
+}
+
+/* sub_44DEC9 @ 0x44DEC9: free the first cached sample the entity last
+ * played (it stops with it). */
+void sfx_entity_release(const entity_t *e) {
+    audio_lock();
+    for (i32 i = 0; i < SFX_CACHE; i++) {
+        if (!g_cache[i].used || g_cache[i].owner != e) continue;
+        voice_stop(i);
+        wav_free(&g_cache[i].w);
+        memset(&g_cache[i], 0, sizeof(g_cache[i]));
+        break;
+    }
+    audio_unlock();
 }
 
 /* ========================================================================

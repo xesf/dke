@@ -97,6 +97,9 @@ i32 actor_play_anim(entity_t *e, can_rec_t *rec, i32 keep_phase);
 extern i32 g_player_strike;
 /* sub_418CC2: load every clip the actor's descriptor names. */
 void actor_preload_clips(entity_t *e);
+/* sub_443720: rename a generic hero clip for weapon, dark weapon and mode;
+ * name must hold 16 bytes. */
+void actor_clip_variant(c8 *name);
 
 /* Convenience: actor_prepare_anim + can_get_anim + actor_play_anim. */
 i32 actor_play_state(entity_t *e, i32 state);

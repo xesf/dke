@@ -709,7 +709,7 @@ void inventory_screen_open(void) {             /* sub_42701B */
     game_time_freeze(0x19);                    /* set_display_mode(0x19) */
     inv_sort();
     inv_auto_combine(inv_held_id());
-    /* sub_44DEC9(player): stop the player's sounds */
+    sfx_entity_release(g_player_entity);       /* sub_44DEC9 */
     inventory_screen_run();                    /* __LIB@8(lib, &unk_4ED9C0) */
     if (g_used_object) *lieu_state_slot(0x128) = g_used_variant;   /* dword_505D68 */
     for (i32 i = 0; i < INV_SLOTS; i++) {      /* acknowledge new items */

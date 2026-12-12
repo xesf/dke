@@ -30,6 +30,7 @@
 #include "state.h"
 #include "actor.h"
 #include "lieu_cb.h"
+#include "inventory.h"
 #include "anim2d.h"
 #include "object.h"
 #include "sfx.h"
@@ -991,7 +992,14 @@ static void loco_idle(entity_t *e) {                         /* sub_41A194 */
             if (st == 1002) st = 4;
             if (st == 1003) st = 7;
             if (!g_special_mode_active) st += 9;
-            snprintf(clip, sizeof(clip), "g%02darb%02d", 0 /* game_state: hero */, st);
+            {                                                  /* 0x41A504 */
+                const u8 *pd = g_player_entity ? EDESC(g_player_entity) : NULL;
+                i32 wt = pd ? pd[0x97] : 0;
+                if (wt > 0 && wt < 100 && (objets_flags(wt) & 2)) st++;   /* sub_47279D */
+                i32 w5 = *lieu_state_slot(0x19C);               /* dword_505DDC */
+                if (w5 == 0x17 || w5 == 0x20 || w5 == 0x23) st++;
+            }
+            snprintf(clip, sizeof(clip), "g%02darb%02d", actor_hero_id(), st);
         } else {
             actor_prepare_anim(e, st, clip);
         }
@@ -1129,6 +1137,8 @@ void actor_control(entity_t *e) {                            /* sub_4193CC */
         actor_bake_root_yaw(e);
         actor_prepare_anim(e, m == 2 ? -15 : -16, clip);
         if (E32(e, 0xD60)) clip[5] = 'c';
+        actor_clip_variant(clip);                                  /* sub_443720 */
+        sfx_entity_release(e);                                     /* sub_44DEC9 */
         play_clip(e, clip);
         E32(e, 0xCF0) = m;
     }

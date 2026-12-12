@@ -341,7 +341,7 @@ static void cb_animation(const c8 *name) {
     c8 buf[32];
     snprintf(buf, sizeof(buf), "%s", name);
     for (c8 *q = buf; *q; q++) if (*q >= 'A' && *q <= 'Z') *q += 32;   /* _strlwr */
-    /* sub_443720 @ 0x443720 (sound/anim preload for the name) not ported. */
+    actor_clip_variant(buf);                               /* sub_443720 */
     n->flag70   = 0;
     n->duration = -1;
     memset(n->name, 0, 16);
@@ -1988,7 +1988,6 @@ static void combat_set(i32 id, i32 mode) {
     E32(e, 0xC68) = 0x4000;
     E32(e, 0xD14) = (mode & 1) ? 1 : 0;
     if (id < ENT_MAX) g_ents[id].combat_ready = 1;
-    /* TODO combat AI: whatever reads entity+0xD60 / +0xD14 (sub_41AED1 ...). */
 }
 
 /* ==========================================================================
@@ -2000,7 +1999,7 @@ static void cinema_play(const c8 *arg) {
     while (arg[i] && arg[i] != '_' && i < 30) { base[i] = arg[i]; i++; }
     base[i] = '\0';
     if (arg[i] == '_') { start = atoi(arg + i + 1); if (start < 0) start = 0; }
-    /* music loaded (dword_4B729C) -> sub_48DE30(0) stop. TODO audio. */
+    /* music_stop(0) (sub_48DE30) runs where scene.c plays the movie. */
     i32 num = atoi(base + 2);                      /* "SC21" -> 21 */
     if (!(num == 2 && g_lieu_level == 7))          /* world_state == 7 */
         g_movie_seen[(num >> 3) & 7] |= (u8)(1u << (num & 7));

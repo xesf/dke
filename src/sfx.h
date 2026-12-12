@@ -45,6 +45,7 @@ void sfx_voice_stop(void);
 void sfx_voice_cut(void);     /* DIVERS op 35: any slot-0 sound */
 void sfx_free_slots(void);    /* sub_44E46A(0) + sub_44E46A(1) */
 void sfx_play_anims(const c8 *name);
+void sfx_entity_release(const entity_t *e);   /* sub_44DEC9 */
 /* sub_41AED1 types 1 / 0x13; returns 1 when the caller skips to the next
  * message. */
 i32  sfx_anim_message(const entity_t *e, i32 type, i32 p, i32 mtick);
