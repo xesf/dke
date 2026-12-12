@@ -263,7 +263,7 @@ Architecture:
 **Asm findings (process_mainmenu_437EB7):**
 - Menu items are **image hitboxes** (not text) — overlay CIF: `DATAS>MENUS>MENU_%01d.CIF`.
 - Full backdrop: `DATAS>MENUS>MENUGEN.GIF` (640×480), loaded during `game_init` phase 7.
-- Animated cursor: `DATAS>GLOBAL>IMAGES>CURS128.GIF` with `sub_4374B0`/`sub_4375DF` animator.
+- Cursor: `DATAS>GLOBAL>IMAGES>CURS128.GIF`. The menu's intro reveal (`sub_4374B0`/`sub_4375DF`/`sub_4378EA`) wipes in `MENU_<lang>`.
 - Hitbox tables: `var_4AE0[8]` (8 main items, 40 bytes each), `var_4B40[2]` (ESC/enter).
 - Default hover: `var_4AEC = 6` (QUIT item in original indexing).
 - Mouse state `var_4C68`: 0=up, 1=click, 2=doubleclick.

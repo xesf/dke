@@ -11,6 +11,7 @@
 #include "libsys/common.h"
 #include "libsys/system.h"
 #include "libsys/graphics/graphic.h"
+#include "libsys/graphics/shading.h"
 #include "libsys/graphics/font.h"
 #include "libsys/movie.h"
 #include "libsys/file_system.h"
@@ -48,12 +49,12 @@
 #define CLICK_CONFIRM  8000
 
 /* -------------------------------------------------------------------------
- * sub_4374B0 @ 0x4374B0 — fade scan: compute per-row first-nonzero pixel offset.
+ * sub_4374B0 @ 0x4374B0 — fade scan: find the colour-0 seam of each row.
  *
- * Scans a bmap (480 rows × 640 cols) to find the position of the first
- * non-zero (non-transparent) pixel in each row.  Results stored in
- * row_offsets[480].  Also patches trailing zero pixels with index 1 so the
- * curtain-reveal wipe (sub_4375DF) has solid pixel data to copy.
+ * MENU_<lang> is cut in two by a line of colour-0 pixels. row_offsets[r] is
+ * the length of the row's first non-zero run (the seam column); every
+ * colour-0 pixel from there on becomes 1, so the sprite is opaque and the
+ * curtain-reveal wipe (sub_4375DF) copies solid pixels.
  *
  * Parameters (thiscall):
  *   ECX = bmap pointer (source sprite)
@@ -66,41 +67,98 @@
 static void fade_scan_offsets(bmap_t *bmap, i32 *row_offsets,
                               i32 *out_min, i32 *out_max) {
     /* sub_4374B0 @ 0x4374B0 */
-    if (!bmap || !bmap->pixels || !row_offsets || !out_min || !out_max) return;
-
     *out_min = 640;
     *out_max = -1;
-
     i32 stride = bmap->stride > 0 ? bmap->stride : (i32)bmap->width;
-    i32 h = bmap->height;
-    if (h > 480) h = 480;
-
+    i32 h = bmap->height < 480 ? bmap->height : 480;
+    i32 w = (i32)bmap->width < 640 ? (i32)bmap->width : 640;
     for (i32 row = 0; row < h; row++) {
         u8 *rowp = bmap->pixels + row * stride;
-
-        /* Find first non-zero pixel from left */
-        i32 offset = 0;
-        while (offset < 640 && rowp[offset] == 0) offset++;
-
-        row_offsets[row] = offset;
-
-        /* Patch remaining zero pixels after the first non-zero with index 1.
-         * This fills the "transparent right curtain" so the reveal wipe
-         * has solid pixel data everywhere past the boundary. */
-        if (offset < 640) {
-            for (i32 x = offset; x < 640 && x < stride; x++) {
-                if (rowp[x] == 0) rowp[x] = 1;
-            }
-        }
-
-        if (row_offsets[row] > 640) {
-            print("Fred : Trait couleur 0 pas bon ligne %d\n", row);
-        }
-
-        /* Track min/max */
-        if (row_offsets[row] < *out_min) *out_min = row_offsets[row];
-        if (row_offsets[row] > *out_max) *out_max = row_offsets[row];
+        i32 off = 0;                                  /* the colour-0 seam */
+        while (off < w && rowp[off] != 0) off++;
+        row_offsets[row] = off;
+        for (i32 x = off; x < w; x++)                 /* 0x437533 */
+            if (rowp[x] == 0) rowp[x] = 1;
+        if (off > 640) print("Fred : Trait couleur 0 pas bon ligne %d\n", row);
+        if (off < *out_min) *out_min = off;
+        if (off > *out_max) *out_max = off;
     }
+    for (i32 row = h; row < 480; row++) row_offsets[row] = 0;
+}
+
+/* The intro reveal (process_mainmenu 0x43885A..0x43897A): INVENT1.WAV plays,
+ * the two halves of MENU_<lang> slide in over MENUGEN for 350 ms
+ * (sub_4375DF), then the finished menu shakes sideways for 200 ms
+ * (sub_4378EA). Input waits until it is over. */
+#define INTRO_WIPE_MS   350                           /* dbl_4B0618 */
+#define INTRO_BOUNCE_MS 200                           /* dbl_4B0608 */
+static i32   g_wipe_off[480];                         /* var_790 */
+static i32   g_wipe_lo, g_wipe_hi;                    /* var_4B48 / var_4B5C */
+static i32   g_intro_on;
+static u32   g_intro_t0;
+static wav_t g_intro_wav;
+
+static inline u32 pal_rgb(const u8 *pal, u8 idx) {
+    return 0xFF000000u | ((u32)pal[idx * 3 + 2] << 16) | ((u32)pal[idx * 3 + 1] << 8) | pal[idx * 3];
+}
+
+/* sub_4375DF @ 0x4375DF, 8-bit path with arg_10 = 0: the part of each row
+ * left of the seam enters from the left edge, the rest from the right. */
+static void intro_wipe(u32 *fb, i32 fb_w, i32 fb_h, const bmap_t *spr, const u8 *pal, f64 f) {
+    i32 stride = spr->stride > 0 ? spr->stride : (i32)spr->width;
+    i32 lw = (i32)(g_wipe_hi * f);                    /* var_20 */
+    i32 rw = (i32)((640 - g_wipe_lo) * f);            /* var_2C */
+    i32 h = spr->height < 480 ? spr->height : 480;
+    if (fb_w < 640) return;
+    for (i32 r = 0; r < h && r < fb_h; r++) {
+        const u8 *src = spr->pixels + r * stride;
+        u32 *dst = fb + r * fb_w;
+        i32 n = lw - (g_wipe_hi - g_wipe_off[r]) - 1;
+        for (i32 x = 0; x < n; x++) dst[x] = pal_rgb(pal, src[g_wipe_hi - lw + x]);
+        i32 n2 = rw - (g_wipe_off[r] - g_wipe_lo);
+        i32 se = rw + g_wipe_lo;                      /* source column shown at 639 */
+        for (i32 k = 0; k <= n2 && k <= 639; k++) {
+            i32 sx = se - k;
+            if (sx > 639) sx = 639;                   /* the original reads one past */
+            if (sx >= 0) dst[639 - k] = pal_rgb(pal, src[sx]);
+        }
+    }
+}
+
+/* sub_4378EA @ 0x4378EA: x = sin-wave / 1024, damped linearly to 0. */
+static i32 intro_bounce_x(u32 t) {
+    i32 s = cosine_table[(((t << 8) - 0x3FF8u) >> 4) & 0xFFF] / 1024;
+    return (i32)((1.0 - (f64)t / (f64)INTRO_BOUNCE_MS) * (f64)s);
+}
+
+/* 1 while the intro draws (menu_render returns early, input waits). */
+static i32 intro_render(menu_t *menu, u32 *fb, i32 fb_w, i32 fb_h) {
+    if (!g_intro_on) return 0;
+    const bmap_t *spr = menu->overlay_bmap;
+    const u8 *pal = spr && spr->palette ? spr->palette : menu->backdrop_palette;
+    if (!spr || !spr->pixels || !pal) { g_intro_on = 0; return 0; }
+    u32 now = ls_tick();
+    if (!g_intro_t0) {
+        g_intro_t0 = now ? now : 1;
+        if (!g_intro_wav.samples && state && state->game_path) {
+            c8 p[512];
+            snprintf(p, sizeof(p), "%s/wav/ANIMS/INVENT1.WAV", state->game_path);
+            if (!wav_load(&g_intro_wav, p)) print("menu: no %s\n", p);
+        }
+        if (g_intro_wav.samples) sfx_ui_play(&g_intro_wav, 0, 0);
+    }
+    u32 dt = now - g_intro_t0;
+    if (dt < INTRO_WIPE_MS) {
+        intro_wipe(fb, fb_w, fb_h, spr, pal, (f64)dt / INTRO_WIPE_MS);
+        return 1;
+    }
+    if (dt < INTRO_WIPE_MS + INTRO_BOUNCE_MS) {
+        intro_wipe(fb, fb_w, fb_h, spr, pal, 1.0);
+        blit_bmap_to_framebuffer(fb, fb_w, fb_h, spr, pal, intro_bounce_x(dt - INTRO_WIPE_MS), 0);
+        return 1;
+    }
+    g_intro_on = 0;
+    return 0;
 }
 
 /* -------------------------------------------------------------------------
@@ -351,32 +409,13 @@ void menu_init(menu_t *menu) {
             print("menu: overlay loaded MENU_%d.CIF -> %dx%d\n",
                   lang, (i32)ob->width, ob->height);
 
-            /* Intro-fade fill-in (mirrors sub_4374B0 side effect at asm 76664):
-             * per row, from the first index-0 pixel to the row end, replace
-             * every remaining index-0 with index 1.  Asm treats this as
-             * "fill the transparent right-hand curtain with palette entry 1"
-             * — after the reveal animation lands on fraction=1.0, the MENU
-             * sprite is fully opaque and covers MENUGEN completely.  We
-             * always render the post-fade state, so we do the fill once at
-             * load time and then blit the overlay unmasked.  Without this,
-             * transparent regions of MENU_<lang>.CIF let MENUGEN artwork
-             * (red border strip on the right) leak through the frame. */
+            /* sub_4374B0: find each row's colour-0 seam for the reveal and
+             * make the sprite opaque past it, so the steady-state blit
+             * covers MENUGEN completely. */
             if (ob->pixels && ob->width > 0 && ob->height > 0) {
-                i32 filled_rows = 0;
-                for (i32 row = 0; row < ob->height; row++) {
-                    u8 *rowp = ob->pixels + row * (i32)ob->width;
-                    /* Find first index-0 pixel from the left. */
-                    i32 col = 0;
-                    while (col < (i32)ob->width && rowp[col] != 0) col++;
-                    if (col >= (i32)ob->width) continue;   /* row is opaque */
-                    /* From here to end of row, promote 0 → 1. */
-                    for (; col < (i32)ob->width; col++) {
-                        if (rowp[col] == 0) rowp[col] = 1;
-                    }
-                    filled_rows++;
-                }
-                print("menu: overlay fill-in complete (%d rows patched)\n",
-                      filled_rows);
+                fade_scan_offsets(ob, g_wipe_off, &g_wipe_lo, &g_wipe_hi);
+                g_intro_on = 1;
+                g_intro_t0 = 0;
             }
         } else {
             print("menu: overlay MENU_%d.CIF load failed — using text fallback\n", lang);
@@ -550,6 +589,8 @@ static i32 menu_nav(i32 idx, i32 vk) {
 // 00437EB7 (update phase — inner loop body)
 void menu_update(menu_t *menu, system_t *sys) {
     if (menu->state != MENU_STATE_MAIN) return;
+    /* The original runs the intro in blocking loops: no input until done. */
+    if (g_intro_on) { if (sys->mouse_left == 2) sys->mouse_left = 0; return; }
 
     if (menu->startup_frames_remaining > 0) {
         /* Cocoa sends a synthetic click when the window gains focus. */
@@ -639,6 +680,8 @@ void menu_render(menu_t *menu, system_t *sys) {
                                  menu->backdrop_bmap, menu->backdrop_palette,
                                  off_x, off_y);
     }
+
+    if (intro_render(menu, fb, fb_w, fb_h)) return;
 
     /* Blit MENU_<lang>.CIF overlay opaque — mirrors asm main-loop
      * draw_image(var_4C78 → game_context) which is a mode-0 (no colour key)
@@ -763,9 +806,6 @@ i32 process_mainmenu(menu_t *menu) {
      * menu_update, so we only report state here.
      *
      * Deep tree TODOs (pass 3 remainder):
-     *   sub_4374B0 @ 0x4374B0  — fade scan: per-row first-nonzero pixel
-     *   sub_4375DF @ 0x4375DF  — fade tick: curtain-reveal wipe animation
-     *   sub_4378EA @ 0x4378EA  — post-fade bounce: dampened sine oscillation
      *   sub_437ADC (within 0x4379C4) — load-slot picker: SAVE.GIF + 2-button UI
      *   sub_438CA5 (within 0x437EB7) — options panel: 8-state keyboard nav
      *   Remaining: palette remap, sub-menu tables, save detection, demo guards
