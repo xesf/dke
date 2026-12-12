@@ -65,3 +65,4 @@ bin/game/*
 __pycache__/
 disassembly/
 build/
+platforms/android/build/

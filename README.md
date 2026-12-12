@@ -41,6 +41,12 @@ The project tries to be cross-platform with minimal dependencies to facilitate t
 
 > make PLATFORM=windows
 
+## Android
+
+> make android-install
+
+Builds `platforms/android/build/dke.apk` with the Android SDK and NDK and installs it with `adb`. Copy the game data to the device as described in [platforms/android/README.md](platforms/android/README.md). On a gamepad: A = Space/Enter, B = `C`, X = Tab, Y = inventory, L1 = Shift, R1 = Ctrl (attack), L2/R2 = save/load, Start = Esc, Select = pause.
+
 ## Releases
 
 GitHub Actions builds macOS (arm64, x86_64), Linux and Windows on every push. To publish a release, rename the `## Unreleased` heading in [CHANGES.md](CHANGES.md) to the version (for example `## 0.1.0 - 2026-11-01`), commit, then push a matching tag:

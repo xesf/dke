@@ -64,3 +64,13 @@ VITASDK ?= $(HOME)/vitasdk
 vita:
 	VITASDK=$(VITASDK) PATH="$(VITASDK)/bin:$$PATH" cmake -S platforms/vita -B build/vita
 	VITASDK=$(VITASDK) PATH="$(VITASDK)/bin:$$PATH" cmake --build build/vita --parallel
+
+# Android: platforms/android/build.sh -> platforms/android/build/dke.apk
+# (needs ANDROID_HOME with an NDK, build-tools and a platform, and a JDK).
+.PHONY: android android-install android-clean
+android:
+	platforms/android/build.sh $(VERSION)
+android-install: android
+	adb install -r platforms/android/build/dke.apk
+android-clean:
+	rm -rf platforms/android/build
