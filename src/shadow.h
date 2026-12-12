@@ -44,3 +44,20 @@ void shadow_draw(entity_t *e, i32 level, const shadow_cam_t *cam, const i32 ligh
 
 /* Start a frame: forget which pixels are shadowed. */
 void shadow_frame_begin(void);
+
+/* Wading (the level DAT's clipzperso, update_game_hud 0x466D4F): an actor
+ * whose floor zone (+0xA8, height at +0x1E0) lies under the water height
+ * `clipz`. Its foam level +0xE68 climbs to 256 in 512 ms while it moves
+ * (+0xCEC or +0xD04) and falls back when it stops (+0xE60 on, +0xE64 when). */
+b8   wade_active(const entity_t *e, i32 clipz);
+void wade_update(entity_t *e, i32 now);
+
+/* sub_42B63D + sub_42B0A6: in place of the shadow, a ring of waves on the
+ * water around a still actor, fading 3 s after it stops. */
+void wade_ripple(entity_t *e, i32 now, i32 clipz, const shadow_cam_t *cam, u32 *fb, i32 fb_w, i32 fb_h,
+                 const bmap_t *bg, const u8 *pal, const u8 *grd);
+
+/* sub_42A5E3: foam specks around each joint where the body enters the
+ * water, drawn before the actor. */
+void wade_foam(entity_t *e, i32 clipz, const shadow_cam_t *cam, u32 *fb, i32 fb_w, i32 fb_h,
+               const bmap_t *bg, const u8 *pal, const u8 *grd);

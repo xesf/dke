@@ -463,6 +463,7 @@ typedef struct {
     i32 lighty [SCENE_MAX_CAMERAS];   /* key light Y per camera            */
     i32 lightz [SCENE_MAX_CAMERAS];   /* key light Z per camera            */
     i32 ncamera;                       /* number of cameras (echoes INF)   */
+    i32 clipz[SCENE_MAX_CAMERAS];      /* clipzperso * 600 per camera: water height (0: none) */
     i32 r_amb, g_amb, b_amb;           /* global ambient (Q8, 256=identity)*/
     i32 multilights;                   /* per-camera light on/off          */
     i32 light_pt[SCENE_MAX_CAMERAS][3];/* texture_library per camera (dword_507480):
@@ -622,6 +623,26 @@ static void scene_load_dat_config(i32 level_id) {
             g_scene_cfg.light_pt[c][0] = 600 * lx;
             g_scene_cfg.light_pt[c][1] = 600 * ly;
             g_scene_cfg.light_pt[c][2] = -600 * lz;
+        }
+    }
+
+    /* sub_457DD0: clipzperso (times 600, 0 when absent); with multiclip,
+     * one per camera (clipzperso0..). clipzvague is read too but nothing
+     * uses it: the ripple sits at clipzperso - 12000. */
+    {
+        i32 one = 0;
+        b8 multi = dat_has_key(buf, "multiclip");
+        if (!multi && dat_has_key(buf, "clipzperso")) { parse_dat_int(buf, "clipzperso", &one); one *= 600; }
+        for (i32 c = 0; c < SCENE_MAX_CAMERAS; c++) {
+            i32 v = one;
+            if (multi) {
+                c8 key[24];
+                snprintf(key, sizeof(key), "clipzperso%d", c);
+                v = 0;
+                parse_dat_int(buf, key, &v);
+                v *= 600;
+            }
+            g_scene_cfg.clipz[c] = v;
         }
     }
 
@@ -3027,6 +3048,13 @@ static i32 scene_light_under(const obc_node_t *root, i32 ground_y) {
     return 96;
 }
 
+/* The water height for the current camera (game_state_flags, set on each
+ * camera change from dword_4DF590), 0 when the level has none. */
+static i32 scene_clipz(void) {
+    if (!g_scene_cfg.loaded || g_scene_camera < 0 || g_scene_camera >= SCENE_MAX_CAMERAS) return 0;
+    return g_scene_cfg.clipz[g_scene_camera];
+}
+
 /* Collect an object tree's atoms (actors and objects share this): one depth
  * value `zv` for the whole tree, lit from the camera side with the light
  * map read under (root x, ground_y, root z). */
@@ -3051,6 +3079,19 @@ static i32 scene_collect_tree(obc_node_t *root, const ome_matr_t *matr, i32 zv, 
         if (getenv("DKE_LIGHTDBG"))
             print("light: %s S=%d L=(%d,%d,%d)\n",
                   root->name, light_s, light[0], light[1], light[2]);
+    }
+
+    /* sub_420D80 @ 0x420E50: with a water height, a node whose origin is
+     * under the plane y = clipz (through the root's x, z; camera space,
+     * the normal's x ignored) is not drawn. */
+    i32 clipz = scene_clipz();
+    f64 pl_y = 0, pl_z = 0, ny = 0, nz = 0;
+    if (clipz) {
+        const i32 *R = g_proj_R;
+        pl_y = (f64)((((i64)root->pos[0] * R[1] + (i64)clipz * R[4] + (i64)root->pos[2] * R[7]) >> 14) + g_proj_T[1]);
+        pl_z = (f64)((((i64)root->pos[0] * R[2] + (i64)clipz * R[5] + (i64)root->pos[2] * R[8]) >> 14) + g_proj_T[2]);
+        ny = (f64)R[4] * 0.00006103515625;
+        nz = (f64)R[5] * 0.00006103515625;
     }
 
     fmat_t stack_m[16];
@@ -3081,6 +3122,7 @@ static i32 scene_collect_tree(obc_node_t *root, const ome_matr_t *matr, i32 zv, 
             /* A held weapon's atoms use the weapon object's materials. */
             if (n == g_held_node && g_held_matr) mt = g_held_matr;
             const model_t *m = n->atom[0] ? model_from_atm_atom(n->atom[0], mt) : NULL;
+            if (clipz && ((f64)cur.t[2] - pl_z) * nz + ((f64)cur.t[1] - pl_y) * ny < 0.0) m = NULL;
             if (m && n_items < max_items) {
                 model_draw_t *it = &items[n_items++];
                 it->m = m;
@@ -3859,6 +3901,13 @@ i32 scene_render(system_t *sys) {
                 entity_t *e = cast[ci];
                 if (!e || !EROOT(e)) continue;
                 if (getenv("DKE_HIDEACTOR") && atoi(getenv("DKE_HIDEACTOR")) == ci) continue;
+                if (wade_active(e, scene_clipz())) {         /* the ripple replaces the shadow */
+                    wade_update(e, (i32)system_get_gametime());
+                    wade_ripple(e, (i32)system_get_gametime(), scene_clipz(), &sc, fb, fb_w, fb_h,
+                                g_scene_bg_bmap, g_scene_bg_bmap ? g_scene_bg_bmap->palette : NULL,
+                                (g_scene_grd_loaded && !getenv("DKE_NOGRD")) ? g_scene_grd : NULL);
+                    continue;
+                }
                 i32 lvl = shadow_level(e, g_gamecfg.shadows, g_render_mode_flag == 1);
                 if (!lvl) continue;
                 shadow_draw(e, lvl, &sc, g_scene_cfg.light_pt[g_scene_camera],
@@ -3876,6 +3925,15 @@ i32 scene_render(system_t *sys) {
             for (i32 ci = 0; ci < 3; ci++) {
                 if (!cast[ci]) continue;
                 if (getenv("DKE_HIDEACTOR") && atoi(getenv("DKE_HIDEACTOR")) == ci) continue;
+                if (wade_active(cast[ci], scene_clipz()) && g_proj_valid) {   /* sub_42A5E3 */
+                    shadow_cam_t wc;
+                    for (i32 k = 0; k < 9; k++) wc.R[k] = g_proj_R[k];
+                    for (i32 k = 0; k < 3; k++) wc.T[k] = g_proj_T[k];
+                    wc.gscale = g_proj_gscale;
+                    wade_foam(cast[ci], scene_clipz(), &wc, fb, fb_w, fb_h,
+                              g_scene_bg_bmap, g_scene_bg_bmap ? g_scene_bg_bmap->palette : NULL,
+                              (g_scene_grd_loaded && !getenv("DKE_NOGRD")) ? g_scene_grd : NULL);
+                }
                 n_items = scene_collect_actor(cast[ci], items, n_items, 192);
             }
             /* Ambient creatures (PlaceAnimal): the effect slots, type 9. They

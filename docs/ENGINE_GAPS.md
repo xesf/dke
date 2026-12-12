@@ -54,12 +54,14 @@ address in a comment.
 
 - Done (`src/envfx.c`): flash 0042F565/0046BE40 and environment tint 0040C010, applied to the frame at blit time.
 - Not needed: coloured lights `ncolorlight` is 0 in the only DAT that has the key (level 13), so 0x4355E0 never runs.
-- Still to parse in `scene_load_dat_config`: clipzperso/clipzvague/multiclip (levels 30, 38, 39). They only pick the low-detail
-  render path for far actors, a speed trade, so they matter most for the planned GPU renderer.
+- Done: wading (`clipzperso`, levels 30, 38, 39 and 48; with `multiclip`, one value per camera). It is the water height,
+  not a level-of-detail switch. A node whose origin is under it is not drawn (sub_420D80, `scene_collect_tree`). An actor
+  whose floor zone is under it gets foam specks where its body enters the water (0042A5E3), and in place of its shadow a
+  ring of waves when it stops (0042B63D, 0042B0A6). Both are in `shadow.c`. `clipzvague` is read by the original but
+  never used.
 - Underwater mode (level 35): warp 0042FADF in `envfx.c` and bubbles 00430081 in `fx.c` are in. The bubble spawn period
   uses time since level start, not the player timer at +0xD5C. `g_render_mode_flag` takes the DAT's `underwater`
   value (sub_457DD0) and becomes 2 on a camera with a flash colour (can_do_32k), until the next level.
-- Low-detail actor path when multiclip is nonzero: 0042A5E3, 0042B63D, 0042B0A6.
 
 ### 4. Combat effects
 

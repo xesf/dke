@@ -21,6 +21,7 @@
 #include <math.h>
 #include <string.h>
 #include <strings.h>
+#include <stdlib.h>
 
 #include "shadow.h"
 #include "obc.h"
@@ -247,6 +248,43 @@ static u32 rgb(const u8 *pal, u8 i) {
 
 static i32 luma(u32 c) { return (i32)(c & 0xFF) * 77 + (i32)((c >> 8) & 0xFF) * 150 + (i32)((c >> 16) & 0xFF) * 29; }
 
+/* One pixel through shade column `col`: the backdrop index under it, or the
+ * same darkening ratio when something was drawn over the backdrop there. */
+static void shade_px(u32 *p, i32 x, i32 y, const bmap_t *bg, const u8 *pal, const u8 *grd, i32 col) {
+    i32 bw = bg ? (i32)bg->width : 0, bh = bg ? bg->height : 0;
+    i32 bs = bg ? (bg->stride > 0 ? bg->stride : bw) : 0;
+    if (!bg || !bg->pixels || !pal || x >= bw || y >= bh) {
+        if (col < 32) *p = (*p & 0xFF000000u) | ((*p >> 1) & 0x7F7F7F);
+        return;
+    }
+    u8 idx = bg->pixels[y * bs + x];
+    u32 lit = rgb(pal, idx);
+    u32 dark = grd ? rgb(pal, grd[idx * 64 + col]) : (0xFF000000u | ((lit >> 1) & 0x7F7F7F));
+    if ((*p & 0xFFFFFF) == (lit & 0xFFFFFF)) {
+        *p = dark;
+    } else if (col > 32) {
+        /* Brightening over something already drawn (or shaded) here: the
+         * 16-bit path's colour transform, each channel times col / 32. The
+         * backdrop's ratio would blow up dark indices. */
+        u32 c = *p, r = 0;
+        for (i32 s = 0; s < 24; s += 8) {
+            i32 ch = (i32)((c >> s) & 0xFF) * col / 32;
+            r |= (u32)(ch > 255 ? 255 : ch) << s;
+        }
+        *p = (c & 0xFF000000u) | r;
+    } else {
+        /* An object drawn over the backdrop here: same ratio. */
+        i32 l0 = luma(lit), l1 = luma(dark);
+        if (l0 <= 0) return;
+        u32 c = *p, r = 0;
+        for (i32 s = 0; s < 24; s += 8) {
+            i32 ch = (i32)((c >> s) & 0xFF) * l1 / l0;
+            r |= (u32)(ch > 255 ? 255 : ch) << s;
+        }
+        *p = (c & 0xFF000000u) | r;
+    }
+}
+
 static void composite(u32 *fb, i32 fb_w, i32 fb_h, const bmap_t *bg, const u8 *pal, const u8 *grd, i32 col) {
     if (s_maxx < 0 || s_miny == SH_H || s_minx == SH_W) return;   /* nothing on screen */
     if (s_maxx > SH_W - 1) s_maxx = SH_W - 1;
@@ -255,34 +293,12 @@ static void composite(u32 *fb, i32 fb_w, i32 fb_h, const bmap_t *bg, const u8 *p
     if (s_miny < 0) s_miny = 0;
     if (col < 0) col = 0;
     if (col > 63) col = 63;
-    i32 bw = bg ? (i32)bg->width : 0, bh = bg ? bg->height : 0;
-    i32 bs = bg ? (bg->stride > 0 ? bg->stride : bw) : 0;
     for (i32 y = s_miny; y <= s_maxy && y < fb_h; y++) {
         for (i32 x = s_minx; x <= s_maxx && x < fb_w; x++) {
             i32 i = y * SH_W + x;
             if (!s_mask[i] || s_done[i]) continue;
             s_done[i] = 1;
-            u32 *p = &fb[y * fb_w + x];
-            if (!bg || !bg->pixels || !pal || x >= bw || y >= bh) {
-                *p = (*p & 0xFF000000u) | ((*p >> 1) & 0x7F7F7F);
-                continue;
-            }
-            u8 idx = bg->pixels[y * bs + x];
-            u32 lit = rgb(pal, idx);
-            u32 dark = grd ? rgb(pal, grd[idx * 64 + col]) : (0xFF000000u | ((lit >> 1) & 0x7F7F7F));
-            if ((*p & 0xFFFFFF) == (lit & 0xFFFFFF)) {
-                *p = dark;
-            } else {
-                /* An object drawn over the backdrop here: same darkening ratio. */
-                i32 l0 = luma(lit), l1 = luma(dark);
-                if (l0 <= 0) continue;
-                u32 c = *p, r = 0;
-                for (i32 s = 0; s < 24; s += 8) {
-                    i32 ch = (i32)((c >> s) & 0xFF) * l1 / l0;
-                    r |= (u32)(ch > 255 ? 255 : ch) << s;
-                }
-                *p = (c & 0xFF000000u) | r;
-            }
+            shade_px(&fb[y * fb_w + x], x, y, bg, pal, grd, col);
         }
     }
 }
@@ -304,4 +320,197 @@ void shadow_draw(entity_t *e, i32 level, const shadow_cam_t *cam, const i32 ligh
         col = (i32)(30.0 - (f64)(light_s >> 3) * 0.7);
     }
     composite(fb, fb_w, fb_h, bg, pal, grd, col);
+}
+
+/* ---- wading (clipzperso) -------------------------------------------------- */
+
+#include "can.h"
+#include "libsys/graphics/shading.h"
+
+static i32 w_rnd(i32 n) {                          /* ls_random */
+    return (i32)(((u32)n * ((u32)rand() & 0x7FFFu)) / 32767u) & 0xFFFF;
+}
+
+b8 wade_active(const entity_t *e, i32 clipz) {
+    const u8 *zone = e ? (const u8 *)e->ptr[0xA8 >> 2] : NULL;
+    return clipz && zone && *(const i32 *)(zone + 0x1E0) < clipz;
+}
+
+void wade_update(entity_t *e, i32 now) {
+    i32 moving = e->raw.d[0xCEC >> 2] || e->raw.d[0xD04 >> 2];
+    i32 *on = &e->raw.d[0xE60 >> 2], *t = &e->raw.d[0xE64 >> 2], *lv = &e->raw.d[0xE68 >> 2];
+    if (moving && !*on)      { *on = 1; *t = now; }
+    else if (*on && !moving) { *on = 0; *t = now; }
+    if (*on) { *lv = (now - *t) / 2;       if (*lv > 256) *lv = 256; }
+    else     { *lv = 256 - (now - *t) / 2; if (*lv < 0)   *lv = 0;   }
+}
+
+/* World position of every node of the tree (sub_42A5E3's first walk). */
+typedef struct { obc_node_t *n; i32 p[3]; } wpos_t;
+
+static i32 world_walk(obc_node_t *root, wpos_t *out, i32 max) {
+    fmat_t stack_m[16], cur;
+    obc_node_t *stack_n[16];
+    i32 sp = 0, k = 0;
+    memset(&cur, 0, sizeof(cur));
+    cur.m[0] = cur.m[4] = cur.m[8] = 0x4000;
+    obc_node_t *n = root;
+    for (;;) {
+        while (n) {
+            if (n->next && n != root && sp < 16) { stack_n[sp] = n->next; stack_m[sp] = cur; sp++; }
+            fmat_t rot, pos;
+            fmat_rotation(&rot, n->rot[0], n->rot[1], n->rot[2]);
+            fmat_position(&pos, n->pos[0], n->pos[1], n->pos[2]);
+            fmat_rotate_translation(&cur, &pos);
+            fmat_premul_rotation(&rot, &cur);
+            cur.t[0] += pos.t[0]; cur.t[1] += pos.t[1]; cur.t[2] += pos.t[2];
+            if (k < max) { out[k].n = n; out[k].p[0] = cur.t[0]; out[k].p[1] = cur.t[1]; out[k].p[2] = cur.t[2]; k++; }
+            n = n->child;
+        }
+        if (sp == 0) break;
+        sp--; n = stack_n[sp]; cur = stack_m[sp];
+    }
+    return k;
+}
+
+static const i32 *wpos_of(const wpos_t *w, i32 nw, const obc_node_t *n) {
+    for (i32 i = 0; i < nw; i++) if (w[i].n == n) return w[i].p;
+    return NULL;
+}
+
+static i64 cam_z(const shadow_cam_t *c, const i32 p[3]) {
+    return (((i64)p[0] * c->R[2] + (i64)p[1] * c->R[5] + (i64)p[2] * c->R[8]) >> 14) + c->T[2];
+}
+
+void wade_foam(entity_t *e, i32 clipz, const shadow_cam_t *cam, u32 *fb, i32 fb_w, i32 fb_h,
+               const bmap_t *bg, const u8 *pal, const u8 *grd) {
+    obc_node_t *root = EROOT(e);
+    i32 lv = e->raw.d[0xE68 >> 2];
+    if (!root || !lv) return;
+    static wpos_t w[128];
+    i32 nw = world_walk(root, w, 128);
+
+    /* The joints at the surface: a bone under it whose parent is above. */
+    const i32 *joint[4];
+    i32 nj = 0;
+    for (i32 i = 0; i < ENTITY_BONE_SLOTS && nj < 4; i++) {
+        obc_node_t *b = EBONE(e, i);
+        if (!b || !b->parent) continue;
+        const i32 *pb = wpos_of(w, nw, b), *pp = wpos_of(w, nw, b->parent);
+        if (pb && pp && pb[1] < clipz && pp[1] >= clipz) joint[nj++] = pb;
+    }
+    if (!nj) return;
+
+    i32 bright = 4 * lv / 256, spread = 8 * lv / 256;
+    can_rec_t *rec = (can_rec_t *)e->ptr[0xD50 >> 2];
+    u32 yaw;
+    if (rec && (CAN_FLAGS(rec) & 1) && root->child)
+        yaw = (u16)(root->rot[2] - ((i32)(u16)root->child->rot[0] - (i32)(u16)CAN_ROOT_YAW(rec)));
+    else
+        yaw = (u32)root->rot[2] & 0xFFFF;
+    yaw = (u16)(yaw + 0x4000);
+
+    i64 z0 = cam_z(cam, joint[0]);
+    i32 count = (i32)(z0 / -20000);
+    if (count > 64) count = 64;
+    count = 65 - count;
+    if (count < 10) count = 10;
+
+    s_minx = SH_W; s_miny = SH_H; s_maxx = -1; s_maxy = -1;
+    for (i32 j = 0; j < nj; j++) {
+        for (i32 i = 0; i < count; i++) {
+            i32 a = w_rnd(0xFFFF);
+            i32 d = abs(a - (i32)yaw);
+            if (d > 0x8000) d -= 0x8000;
+            d = d * d / 0x8000;
+            i32 r = 32 * w_rnd((2 * d + 34000) / 32) + 6000;
+            f64 x = joint[j][0] + r * cosine_table[((u32)(a + 8) >> 4) & 0xFFF] / 0x10000;
+            f64 y = joint[j][1] + w_rnd(5000);
+            f64 z = joint[j][2] + r * cosine_table[((u32)(a - 16376) >> 4) & 0xFFF] / 0x10000;
+            spt_t s;
+            project(cam, x, y, z, 0, &s);
+            if (s.flags & SP_BAD) continue;
+            if (s.sx < 0 || s.sx > 638 || s.sy < 0 || s.sy > 478 || s.sx + 1 >= fb_w || s.sy + 1 >= fb_h) continue;
+            static const i32 dx[4] = { 0, 1, 1, 0 }, dy[4] = { 0, 0, 1, 1 };
+            for (i32 q = 0; q < 4; q++) {
+                i32 px = s.sx + dx[q], py = s.sy + dy[q];
+                shade_px(&fb[py * fb_w + px], px, py, bg, pal, grd, w_rnd(spread) + bright + 32);
+            }
+        }
+    }
+}
+
+void wade_ripple(entity_t *e, i32 now, i32 clipz, const shadow_cam_t *cam, u32 *fb, i32 fb_w, i32 fb_h,
+                 const bmap_t *bg, const u8 *pal, const u8 *grd) {
+    obc_node_t *root = EROOT(e);
+    if (!root) return;
+    i32 fade = e->raw.d[0xE68 >> 2];
+    if (!fade && now - e->raw.d[0xE64 >> 2] > 3000) {
+        fade = (now - e->raw.d[0xE64 >> 2] - 3000) / 4;
+        if (fade > 256) fade = 256;
+    }
+    if (fade == 256) return;
+    i32 amp = 256 - fade;
+
+    /* The 129 x 129 ring, eightfold symmetric, rows of 128 (as the original
+     * 128 x 128 bitmap, whose last row and column overlap). */
+    static u8 tex[128 * 130];
+    for (i32 i = 0; i <= 64; i++) {
+        for (i32 j = 0; j <= i; j++) {
+            i32 r2 = ((64 - i) * (64 - i) + (64 - j) * (64 - j)) << 6;
+            i32 v;
+            if (r2 >= 0x40000 || r2 <= 40960) v = 32;
+            else {
+                i32 c = cosine_table[((u32)(r2 - (now << 7) + 8) >> 4) & 0xFFF];
+                v = amp * (c / 4096) / 256 + 32;
+            }
+            tex[i + (j << 7)] = (u8)v;
+            tex[(j << 7) + 128 - i] = (u8)v;
+            tex[i + ((128 - j) << 7)] = (u8)v;
+            tex[((128 - j) << 7) - i + 128] = (u8)v;
+            tex[j + (i << 7)] = (u8)v;
+            tex[j + ((128 - i) << 7)] = (u8)v;
+            tex[(i << 7) - j + 128] = (u8)v;
+            tex[((128 - i) << 7) - j + 128] = (u8)v;
+        }
+    }
+
+    i32 P[3] = { root->pos[0], clipz - 12000, root->pos[2] };
+    const i32 *R = cam->R;
+    f64 c[3];
+    for (i32 k = 0; k < 3; k++)
+        c[k] = (f64)((((i64)P[0] * R[k] + (i64)P[1] * R[3 + k] + (i64)P[2] * R[6 + k]) >> 14) + cam->T[k]);
+    f64 len = sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+    f64 up = len > 0 ? (c[0] * R[3] + c[1] * R[4] + c[2] * R[5]) / 16384.0 / len : 0;   /* world y of the view ray */
+    if (c[2] > -30000) return;
+    spt_t s;
+    s_minx = SH_W; s_miny = SH_H; s_maxx = -1; s_maxy = -1;
+    project(cam, P[0], P[1], P[2], 0, &s);
+    i32 w = (i32)(-28823582 / (i64)c[2]) | 1;
+    i32 h = (i32)(i64)(fabs(up) * (f64)w) | 1;
+
+    /* sub_42B0A6: scaled blit, skipping 32 and pixels already in a shadow. */
+    i32 hw = w / 2, hh = h / 2;
+    if (w >= 320 || h >= 240) return;
+    if (s.sx - hw > 639 || s.sx + hw < 0 || s.sy - hh > 479 || s.sy + hh < 0) return;
+    i32 colt[320], rowt[240];
+    for (i32 i = 0, a = 0; i < w; i++) { a += 8355840 / w; colt[i] = a >> 16; }
+    for (i32 i = 0, a = 0; i < h; i++) { a += 8355840 / h; rowt[i] = a >> 16; }
+    i32 x0 = s.sx - hw, y0 = s.sy - hh, cs = 0, rs = 0, nx = w, ny = h;
+    if (x0 >= 0) { if (x0 + nx > 639) nx = 640 - x0; }
+    else         { nx += x0; cs = -x0; x0 = 0; }
+    if (y0 >= 0) { if (y0 + ny > 479) ny = 480 - y0; }
+    else         { ny += y0; rs = -y0; y0 = 0; }
+    for (i32 y = 0; y < ny; y++) {
+        i32 py = y0 + y;
+        if (py >= fb_h) break;
+        const u8 *trow = &tex[rowt[rs + y] << 7];
+        for (i32 x = 0; x < nx; x++) {
+            i32 px = x0 + x;
+            if (px >= fb_w) break;
+            u8 v = trow[colt[cs + x]];
+            if (v == 32 || s_done[py * SH_W + px]) continue;
+            shade_px(&fb[py * fb_w + px], px, py, bg, pal, grd, v);
+        }
+    }
 }
