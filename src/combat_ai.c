@@ -14,7 +14,7 @@
  *   sub_470BB6 @ 0x470BB6  ai_strike_facing         close/lunge/ranged strike
  *   sub_429695 @ 0x429695  weapon_hits              clefs sphere test
  *   sub_4295E0 @ 0x4295E0  in_hit_window
- *   calculate_entity_damage @ 0x401040              attack_damage
+ *   calculate_entity_damage @ 0x401000              calc_damage (combat_damage.c)
  *   check_entity_special_abilities @ 0x401130       ai_ranged
  *   is_creature_special_level_type  @ 0x401200      st_attacking
  *   is_master_eligible_creature     @ 0x401270      st_hurt
@@ -39,6 +39,7 @@
 #include "lieu_cb.h"
 #include "world.h"                     /* g_world.world_controller */
 #include "fx.h"
+#include "combat.h"
 #include "libsys/graphics/shading.h"   /* cosine_table */
 
 #define ROOT(e)  EROOT(e)
@@ -178,17 +179,12 @@ static i32 ai_play_plain(entity_t *e, i32 st) {
     return 1;
 }
 
-/* calculate_entity_damage(attacker) @ 0x401040: clip damage byte * base * 8 / 100.
- * base = 100; player with a 'Q' weapon: 89 (is_character_type_a) / 64 (type_b).
- * The 'O' weapon counter (consume_action_resource + execute_counter_attack)
- * is hero-only and left out here. */
-static i32 attack_damage(entity_t *a) {
-    i32 base = 100;
-    if (a == g_player_entity && !g_cinematic_mode && ESTR(a, 0xD2)[0] == 'Q') {
-        /* TODO: is_character_type_a(desc[0x97]) -> 0x59, is_character_type_b -> 0x40 */
-    }
-    return ANIM(a) ? (i32)CAN_DAMAGE(ANIM(a)) * base * 8 / 100 : 0;
-}
+/* calculate_entity_damage @ 0x401000 is combat_damage.c's calc_damage
+ * (the 'Q' weapon base 89 / 64 and the 'O' blade wear), reached through
+ * combat_hook_entity_damage. */
+extern i32 combat_hook_entity_damage(entity_t *atk, entity_t *vic);
+extern void sfx_entity_named(const entity_t *e, const c8 *name);
+#define attack_damage(a) combat_hook_entity_damage((a), NULL)
 
 /* check_entity_revival @ 0x402420: standing on a floor zone smaller than
  * 3.6e9 units^2 -> no knock-down (would fall off), use the light hit. */
@@ -255,13 +251,8 @@ static i32 weapon_hits(entity_t *a, entity_t *d) {
     return 0;
 }
 
-/* sub_45C700: enemy energy bar (HUD slot 0 = companion, 1 = secondary),
- * HP*59/1024 px, +0xCE4 = now. Not ported -> hook. */
-static void hud_enemy_bar(entity_t *e) {
-    if (g_combat_flags & 2) return;
-    if (e == g_companion_entity || e == g_secondary_companion_entity) E32(e, 0xCE4) = now_ms();
-    /* TODO HUD */
-}
+/* sub_45C700 @ 0x45C700: enemy energy bar (combat_damage.c). */
+#define hud_enemy_bar(e) combat_enemy_bar(e)
 
 /* ========================================================================
  * sub_470507 — e was struck by g_player_entity.
@@ -274,8 +265,10 @@ static void ai_take_hit(entity_t *e) {
     g_enemy_hits++;
     if (g_hit_bone && !(g_combat_flags & 2))      /* play_sound_at_position @ 0x470564: blood spray */
         fx_blood_start(g_hit_pt[0], g_hit_pt[1], g_hit_pt[2], ROOT(e)->rot[2] + 0x4000);
-    /* play_entity_sound(e, get_sound_id(bone 0x1F/0x22 ? "impactd" : "impacta"))
-     * TODO: needs an exported sfx_entity(e, name) in sfx.c. */
+    {   /* 0x470590: the striking bone of the player's clip picks the sound */
+        i32 sb = ANIM(p) ? *(const i32 *)&ANIM(p)->hdr[0xFC] : 0;
+        sfx_entity_named(e, (sb == 0x1F || sb == 0x22) ? "impactd" : "impacta");
+    }
     if (!(g_combat_flags & 2) && id != 0x1A && id != 0x1B && id != 0x54 && id != 0x19) {
         DHP(e) -= attack_damage(p);
         hud_enemy_bar(e);
@@ -366,8 +359,9 @@ static i32 ai_housekeep(entity_t *e) {
             g_cinematic_mode = 0;
             E32(e, 0x70) = -1;
             d[0x96] = 1;                                      /* drops out of every tick */
-            /* if (id != 0x40) create_model_render_data(e);   TODO
-             * render_entity_with_ui(e, 1);  (bakes the corpse)  TODO */
+            combat_corpse_floor(e);                           /* create_model_render_data, not for 0x40 */
+            /* render_entity_with_ui(e, 1) bakes the corpse into the backdrop;
+             * the port keeps drawing it as an actor. */
             lieu_set_persona_vie(id, 2);                      /* dword_505DD0[id] = 2 */
         }
         return 1;
@@ -556,7 +550,8 @@ static void imp_tick(entity_t *e) {
             if (actor_anim_done(e)) {
                 E32(e, 0x70) = -1;
                 d[0x96] = 1;                             /* drops out of every tick */
-                /* create_model_render_data(e); render_entity_with_ui(e, 1) bake the corpse. TODO */
+                combat_corpse_floor(e);                  /* create_model_render_data */
+                /* render_entity_with_ui(e, 1): the port keeps drawing the corpse. */
                 lieu_set_persona_vie(E32(e, 0xB0), 2);   /* dword_505DD0[id] = 2 */
             }
         }

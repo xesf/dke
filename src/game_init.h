@@ -52,6 +52,9 @@ void *game_init_get_game_context(void);
 
 /* Accessor for g_render_buffer1 (render_buffer1 @ 0x4B720C). */
 bmap_t *game_init_get_render_buffer1(void);
+/* GINETTE.CIF (dword_4DDE1C) and the two enemy-bar images (dword_4DE648). */
+bmap_t *game_init_get_ginette(void);
+bmap_t *game_init_get_health_bmap(i32 slot);
 
 /* Accessor for g_bmap_507474 (dword_507474 @ 0x507474) — 320×240 half-res buffer.
  * Used by initialize_effect_position to sample scene brightness at entity position. */

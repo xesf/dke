@@ -37,7 +37,8 @@ void weapon_detach(entity_t *e, i32 slot);         /* sub_4735A2: object off the
 /* combat_damage.c */
 void combat_anim_message(entity_t *e, i32 type, i32 p);   /* sub_41AED1 0x11/0x15/0x19/0x24 */
 void combat_enemy_bar(entity_t *e);
-void combat_enemy_bar_draw(bmap_t *game_context);
+/* create_model_render_data @ 0x402877: the corpse's body parts become floor. */
+void combat_corpse_floor(entity_t *e);
 void combat_enemy_bar_fb(u32 *fb, i32 fw, i32 fh);
 void combat_regen_tick(void);                  /* update_game_progression */
 void combat_progress_room(void);               /* last_event_check_time = now */

@@ -1,39 +1,11 @@
 /*
- * combat_damage_draft.c -- DRAFT, not compiled. Combat resolution for dke
- * (melee hit test, parry/clash, damage, hit reactions, death, enemy HP bar).
- * Proposed home: src/combat.c + src/combat.h. Every function cites its
- * dkev.exe original. Offsets are the original entity/desc/anim offsets used
- * through the port accessors (E32/EPTR/EDESC/EBONE, can_rec_t hdr).
- *
- * INSERTION POINTS (do these in src/, not done here):
- *  1. actor_move.c anim_messages(): replace the "0x11 / 0x15 ... not ported"
- *     comment with
- *         if (type == 0x11 || type == 0x15 || type == 0x19 || type == 0x24)
- *             combat_anim_message(e, type, p);
- *     (sub_41AED1 @ 0x41BA96 / 0x41BC8F / 0x41C717 / 0x41CB5F).
- *  2. actor_move.c companion_tick(): where "+0xD60 combat AI (sub_4701E0)
- *     not ported" sits, before actor_update(c):
- *         if (E32(c, 0xD60)) combat_npc_tick(c);
- *     (sub_461468 @ 0x46168C calls sub_4701E0 only when +0xD60 != 0; the
- *     damage part is sub_4701E0 -> sub_470A8F, the death part sub_4715D3.)
- *  3. actor_move.c player_tick() (the sub_46642E stand-in), first line:
- *         combat_player_tick();
- *     (sub_46642E @ 0x466935 -> sub_451BF9 / sub_4342C7 combat prologue.)
- *  4. actor_move.c actor_frame(), before the player's actor_update:
- *         combat_regen_tick();          (update_game_progression @ 0x405003)
- *  5. scene.c: export
- *         void scene_hud_refresh(void) { update_player_interface(game_init_get_game_context(), 1); }
- *         i32  scene_score_get(void);  void scene_score_set(i32 v);  (score_counter)
- *     and draw the two enemy bars (update_game_hud case 13 @ 0x467C23) from
- *     combat_enemy_bar_draw().
- *  6. sfx.c: export  void sfx_entity_named(const entity_t *e, const c8 *name)
- *         { sfx_play_entity(e, sfx_get_id(name, g_dir_sfx)); }   (get_sound_id + play_entity_sound)
- *  7. lieu_cb.c: export void lieu_set_death_state(i32 v)
- *         { LIEU_ST(g_lieu_state, 0x194) = v; }   (game_death_state = dword_505DD4)
- *     op 27 -> g_game_exit_code = 3; op 6 -> scene_hud_refresh() / combat_enemy_bar(e);
- *     op 20 -> scene_score_get/set.
- *  8. game_init.c: export the durability tables
- *         i16 *game_init_resource_table(void);   (resource_table @ 0x4DBBE0, 35 x 10 i16)
+ * combat_damage.c -- combat resolution shared by the player and the AI:
+ * damage (calculate_entity_damage), weapon clashes (process_combat_block),
+ * blade wear, ranged shots and projectiles, the enemy energy bars and the
+ * corruption meter (update_game_progression). The player's controller is
+ * combat_player.c, the enemies' brain combat_ai.c; they reach the helpers
+ * here through the combat_hook_* functions. Every function cites its
+ * dkev.exe original.
  */
 
 #include <math.h>
@@ -56,7 +28,6 @@
 
 void combat_enemy_bar(entity_t *e);
 
-/* ---- hooks still to export (see header) -------------------------------- */
 extern void sfx_entity_named(const entity_t *e, const c8 *name);
 extern void scene_hud_refresh(void);
 extern i32  scene_score_get(void);
@@ -66,9 +37,11 @@ extern void lieu_set_persona_vie(i32 id, i32 vie);   /* exists (lieu_cb.c) */
 
 static i32 now_ms(void) { return state ? (i32)state->current_game_time : 0; }
 
-/* debug_flags bit 2 = god mode (no damage), game_state >= 2 = weapons wear. */
-static i32 g_debug_flags  = 0;   /* debug_flags        */
-static i32 g_game_state   = 2;   /* game_state         */
+/* debug_flags (the COMBAT script mode, lieu_cb.c): bit 2 = no damage.
+ * game_state (dword_4ED9B0) is the hero persona being played (sub_46493B,
+ * sub_465278); weapons wear only from persona 2 on. */
+#define g_debug_flags g_combat_flags
+#define g_game_state  actor_hero_id()
 
 /* ---- anim record fields used by combat (CAN header, flag 0x40 clips) ----
  * +0xFA flags: 0x40 = strike clip (has a striker bone and an active window),
@@ -102,12 +75,6 @@ static i32 st_guarding(const entity_t *e) {           /* is_creature_in_special_
     i32 s = E32(e, 0xD04);
     return (s >= 0x10 && s <= 0x15) || (s >= 0x1E && s <= 0x35);
 }
-static i32 st_reacting(const entity_t *e) {           /* is_master_eligible_creature @ 0x40126C */
-    if (!e) return 1;                                  /* NULL counts as "busy" */
-    i32 s = E32(e, 0xD04);
-    return s >= 0x16 && s <= 0x1C && s != 0x17 && s != 0x19;
-}
-
 /* combat_ability_table (OBJETS.TXT, creature_entry_t.flags) by desc+0x97
  * (held weapon class): 4 sabre, 8 hache, 0x10 foudre, 0x20 lance-feu,
  * 0x40 cracker, 0x80 pistolet. */
@@ -132,7 +99,6 @@ static i32 g_blood = 0;            /* sound_enabled  */
 static i32 g_blood_pos[3];         /* sound_param1 (x), sound_param3 (y), sound_param2 (z) */
 static i32 g_spark_pos[3];         /* effect_position_reference (parry spark)            */
 static i32 g_last_block_time = 0;  /* last_block_time */
-static i32 g_damage_counter  = 0;  /* damage_counter / dword_506520 (unused stats) */
 
 static void blood_burst(const entity_t *victim) {
     /* process_entity_damage @ 0x401590 / sub_470507 @ 0x470564: x = param1,
@@ -203,16 +169,6 @@ static i32 spheres_touch(const obc_clefs_t *a, const obc_clefs_t *b, i32 *mid) {
 /* dword_4B44B0: the 15 victim bone slots that can be hit, in test order. */
 static const i32 k_body[15] = { 0x0E, 0x10, 0x0D, 0x0F, 0x09, 0x01, 0x03, 0x02,
                                 0x04, 0x06, 0x05, 0x07, 0x11, 0x0B, 0x0C };
-
-/* sub_4295E0 @ 0x4295E0 — attacker's strike is live this tick. */
-static i32 strike_live(const entity_t *a) {
-    if (E32(a, 0xD18) || E32(a, 0xD1C)) return 0;  /* D18 is never set in dkev */
-    const can_rec_t *r = ANIM(a);
-    if (!r || !(CAN_FLAGS(r) & 0x40)) return 0;
-    i32 w = CAN_WINDOW(r);
-    i32 t = E32(a, 0xC40);                         /* current clip tick */
-    return t >= (w & 0xFFFF) && t <= (w >> 16);
-}
 
 /* sub_429695 @ 0x429695 — striker bone(s) of `a` against the body of `v`.
  * Striker list: bone[anim+0xFC]; +its first child when it is "arme" (0x1F),
@@ -374,13 +330,6 @@ static i32 cramped(const entity_t *e) {
     f64 h = (f64)(*(const i32 *)(z + 0x1F0) - *(const i32 *)(z + 0x1E4));
     return h * w <= 3.6e9;
 }
-/* -1: cramped zone, no fall (caller picks a light reaction);
- * else 0x18, or 0x16 when the persona has no state-0x18 clip ('x'). */
-static i32 knockdown_state(entity_t *v) {
-    i32 wc_floor = g_world.world_controller ? *(const i32 *)((const u8 *)g_world.world_controller + 0x1E0) : 0;
-    if (wc_floor != E32(v, 0x8C) && cramped(v)) return -1;
-    return EDESC(v)[0x1D7] == 'x' ? 0x16 : 0x18;   /* desc+0x117+0x18*8 */
-}
 
 /* Death clip, played at once: D04 = D08 = 0x1A. */
 static void play_death(entity_t *v) {
@@ -390,136 +339,6 @@ static void play_death(entity_t *v) {
     actor_bake_root_yaw(v);                        /* process_entity_state_change */
     if (actor_prepare_anim(v, 0x1A, clip))         /* desc+0x117+0x1A*8 = desc+0x1E7 */
         actor_play_anim(v, can_get_anim(clip), 0);
-}
-
-/* process_entity_damage @ 0x40152B — `a` (enemy) has hit the player `v`. */
-static void damage_player(entity_t *a, entity_t *v) {
-    if (st_reacting(v)) return;                    /* already reeling: invulnerable */
-    g_damage_counter++;
-    if (g_blood && !(g_debug_flags & 2)) blood_burst(v);
-    i32 sb = ANIM(a) ? CAN_STRIKER(ANIM(a)) : 0;
-    sfx_entity_named(v, (sb == 0x1F || sb == 0x22) ? "impactd" : "impacta");
-    i32 pv = PERSONA(v);
-    if (!(g_debug_flags & 2)) {
-        if (pv != 0x1A && pv != 0x1B && pv != 0x54 && pv != 0x19 && pv != 0x28)
-            HP(v) -= calc_damage(a);
-        if (v == g_player_entity) scene_hud_refresh();
-    }
-    if (E32(a, 0xD04) == 0x3C) {                   /* special strike: forced heavy hit + kill */
-        u8 w = EDESC(a)[0x97];
-        E32(v, 0xD04) = (w == 0 || (class_flags(w) & 0x10)) ? 0x1B : 0x1C;
-        if (!(g_debug_flags & 2) && pv != 0x1E && pv != 0x1F && pv != 0x5A && pv != 0x19 &&
-            pv != 0x1A && EDESC(v)[0x98] != 3)
-            HP(v) = 0;
-        return;
-    }
-    if (HP(v) <= 0) {
-        play_death(v);
-        if (v == g_player_entity) lieu_set_death_state(4);   /* game_death_state = 4 */
-        return;
-    }
-    E32(v, 0xC64) -= E32(v, 0xC68);                /* stagger meter (0x10000, step 0x4000) */
-    if (E32(v, 0xC64) <= 0) {
-        if (!(g_debug_flags & 2)) E32(v, 0xC68) = (i32)((f64)E32(v, 0xC68) * 1.125);  /* damage_multiplier */
-        E32(v, 0xC64) = 0x10000;
-        i32 k = knockdown_state(v);
-        if (k >= 0) { E32(v, 0xD04) = k; return; }
-        /* cramped: falls through to the reaction below (0x4018DD) */
-    }
-    if (v != g_player_entity) { E32(v, 0xD04) = 0x16; return; }
-    switch (E32(a, 0xD04)) {                       /* jpt_40195A, by attacker's move */
-    case 7: case 10: case 14: E32(v, 0xD04) = 0x16; break;
-    case 8: case 11:          E32(v, 0xD04) = 0x1B; break;
-    case 9: case 12:          E32(v, 0xD04) = 0x1C; break;
-    default: break;
-    }
-}
-
-/* sub_470507 @ 0x470507 — the player has hit enemy `v`. */
-static void damage_npc(entity_t *v) {
-    entity_t *p = g_player_entity;
-    if (st_reacting(v)) return;
-    g_damage_counter++;
-    if (g_blood && !(g_debug_flags & 2)) blood_burst(v);
-    i32 sb = ANIM(p) ? CAN_STRIKER(ANIM(p)) : 0;
-    sfx_entity_named(v, (sb == 0x1F || sb == 0x22) ? "impactd" : "impacta");
-    i32 pv = PERSONA(v);
-    if (!(g_debug_flags & 2) && pv != 0x1A && pv != 0x1B && pv != 0x54 && pv != 0x19) {
-        HP(v) -= calc_damage(p);
-        combat_enemy_bar(v);
-    }
-    if (E32(p, 0xD04) == 0x3C) {                   /* special strike */
-        if (pv == 0x28) {                          /* boss: stagger only */
-            E32(v, 0xD04) = 0x18; E32(v, 0xD70) = 1; E32(v, 0xC64) = 0x10000;
-            return;
-        }
-        i32 alive = HP(v) > 0;
-        i32 tough = EDESC(v)[0x98] == 3 || pv == 0x1E || pv == 0x1F || pv == 0x5A;
-        u8 w = EDESC(p)[0x97];
-        if (pv == 0x19 || pv == 0x1A || (tough && alive) ||
-            ((w == 0 || (class_flags(w) & 0x10)) && !tough))
-            E32(v, 0xD04) = 0x1B;
-        else
-            E32(v, 0xD04) = 0x1C;
-        if (!(g_debug_flags & 2) && !tough && pv != 0x19 && pv != 0x1A)
-            HP(v) = 0;
-        return;
-    }
-    if (HP(v) <= 0) { play_death(v); return; }
-    if (pv == 0x28) {                              /* boss counts hits instead */
-        E32(v, 0xC64)++;
-        combat_enemy_bar(v);
-        if (E32(v, 0xC64) == 0x10004) {
-            E32(v, 0xD04) = 0x18; E32(v, 0xD70) = 1; E32(v, 0xC64) = 0x10000;
-        } else E32(v, 0xD04) = 0x16;
-        return;
-    }
-    E32(v, 0xC64) -= E32(v, 0xC68);
-    combat_enemy_bar(v);
-    if (E32(v, 0xC64) > 0) { E32(v, 0xD04) = 0x16; return; }
-    if (!(g_debug_flags & 2)) E32(v, 0xC68) = (i32)((f64)E32(v, 0xC68) * 1.125);   /* dbl_4B08B8 */
-    E32(v, 0xC64) = 0x10000;
-    i32 k = knockdown_state(v);
-    E32(v, 0xD04) = k < 0 ? 0x16 : k;
-}
-
-/* process_entity_damage_attempt @ 0x401DAD — enemy `a` vs player `v`. */
-static i32 attempt_on_player(entity_t *a, entity_t *v, i32 dist) {
-    if (!a || !v || HP(v) <= 0 || !st_attacking(a)) return 0;
-    if (has_ranged_weapon(a) && E32(v, 0xC5C) <= dist) {   /* bullet, flagged by the shot */
-        if (!E32(v, 0xD1C)) return 0;
-        damage_player(a, v);
-        E32(v, 0xD1C) = 0;
-        E32(a, 0xC64) = 0x10000;
-        return 1;
-    }                                              /* closer than C5C: melee test below */
-    if (!strike_live(a) || !strike_hits(a, v)) return 0;
-    if (E32(a, 0xD04) == 0x3C) {
-        g_blood = 0;
-        damage_player(a, v);
-        E32(a, 0xC64) = 0x10000;
-        return 1;
-    }
-    if (st_guarding(v)) return 0;                  /* parried: no damage */
-    i32 s = E32(a, 0xD04);
-    if (s < 7 || s > 12) return 0;
-    damage_player(a, v);
-    E32(a, 0xC64) = 0x10000;
-    return 1;
-}
-
-/* sub_470A8F @ 0x470A8F — player vs enemy `v` (from the enemy's AI tick). */
-static i32 attempt_on_npc(entity_t *v) {
-    entity_t *p = g_player_entity;
-    if (!p || !st_attacking(p) || !strike_live(p) || !strike_hits(p, v)) return 0;
-    if (E32(p, 0xD04) != 0x3C) {
-        if (st_guarding(v)) return 0;
-        i32 s = E32(p, 0xD04);
-        if (s < 7 || s > 12) return 0;
-    }
-    damage_npc(v);
-    E32(p, 0xC64) = 0x10000;
-    return 1;
 }
 
 /* process_combat_block @ 0x40199A — player `d` vs enemy `a` weapons meet. */
@@ -539,186 +358,10 @@ static void combat_block(entity_t *d, entity_t *a) {
     weapon_wear(2);
 }
 
-/* end_entity_invulnerability @ 0x401B8D — an action/reaction clip is over:
- * back to idle (5 in combat stance, 0x3B player out of stance, else -5).
- * Finishing the special strike 0x3C adds 100 to score_counter. */
-static i32 finish_action(entity_t *e) {
-    if (!actor_anim_done(e)) {
-        if ((ANIM(e) && (CAN_FLAGS(ANIM(e)) & 0x80)) || st_reacting(e)) return 0;
-    }
-    i32 att = st_attacking(e);
-    if (!(E32(e, 0xD04) != 0 && actor_anim_done(e)) && !(att && E32(e, 0xD18))) return 0;
-    if (e == g_player_entity && E32(e, 0xD04) == 0x3C) {
-        scene_score_set(scene_score_get() + 100);
-        scene_hud_refresh();
-    }
-    E32(e, 0xD18) = 0; E32(e, 0xD08) = 0; E32(e, 0xD04) = 0;
-    actor_bake_root_yaw(e);
-    i32 st = E32(e, 0xD60) ? 5 : (!g_special_mode_active && e == g_player_entity) ? 0x3B : -5;
-    E32(e, 0xC30) = now_ms();
-    c8 clip[16] = {0};
-    if (!actor_prepare_anim(e, st, clip)) return 0;
-    if (!actor_play_anim(e, can_get_anim(clip), 0)) return 0;
-    /* 0x401D1F: when a script holds the player, jump the clip clock to its
-     * end (C28 = now - last key time / divisor) and set +0xE4 = 1. TODO. */
-    return 1;
-}
-
-/* handle_entity_state_transition @ 0x401401 — knock-down 0x18 -> get up 6 ->
- * idle (CEC=0, CF0=1, CF4=CF8=0). */
-static i32 player_getup(entity_t *p) {
-    if (E32(p, 0xD04) == 0x18) {
-        if (actor_anim_done(p)) {
-            c8 clip[16] = {0};
-            actor_bake_root_yaw(p);
-            if (actor_prepare_anim(p, 6, clip)) {
-                E32(p, 0xD08) = 6; E32(p, 0xD04) = 6;
-                actor_play_anim(p, can_get_anim(clip), 0);
-            }
-        }
-        return 1;
-    }
-    if (E32(p, 0xD04) == 6) {
-        if (actor_anim_done(p)) {
-            E32(p, 0xCEC) = 0; E32(p, 0xCF0) = 1;
-            E32(p, 0xD08) = 0; E32(p, 0xD04) = 0;
-            E32(p, 0xCF8) = 0; E32(p, 0xCF4) = 0;
-        }
-        return 1;
-    }
-    return 0;
-}
-
-/* sub_4511D5: every engaged enemy (D60 or CD4) is gone (+0x70 == -1). */
-static i32 enemies_dead(entity_t *c, entity_t *s) {
-    i32 ec = c && (E32(c, 0xD60) || E32(c, 0xCD4));
-    i32 es = s && (E32(s, 0xD60) || E32(s, 0xCD4));
-    if (!ec && !es) return 0;
-    if (ec && E32(c, 0x70) != -1) return 0;
-    if (es && E32(s, 0x70) != -1) return 0;
-    return 1;
-}
-
-/* sub_4512E4 @ 0x4512E4 — player-side state transitions; 1 = skip the rest. */
-static i32 player_transitions(entity_t *p) {
-    entity_t *c = g_companion_entity, *s = g_secondary_companion_entity;
-    if (E32(p, 0xD04) == 0x0F) {                   /* victory pose: wait, then idle */
-        if (actor_anim_done(p)) {
-            E32(p, 0xD08) = 0; E32(p, 0xD04) = 0;
-            E32(p, 0xCEC) = 0; E32(p, 0xCF0) = 1; E32(p, 0xCF8) = 0; E32(p, 0xCF4) = 0;
-        }
-        return 1;
-    }
-    if (enemies_dead(c, s)) {
-        if (c && HP(c) <= 0) E32(c, 0x70) = 2;
-        if (s && HP(s) <= 0) E32(s, 0x70) = 2;
-        E32(p, 0xCF0) = 0; E32(p, 0xCEC) = 0; E32(p, 0xCF8) = 0; E32(p, 0xCF4) = 0;
-        if (g_debug_flags & 4) { E32(p, 0xD08) = 0; E32(p, 0xD04) = 0; return 1; }
-        c8 clip[16] = {0};
-        actor_bake_root_yaw(p);
-        if (actor_prepare_anim(p, 0x0F, clip)) {
-            actor_play_anim(p, can_get_anim(clip), 0);
-            E32(p, 0xD04) = 0x0F; E32(p, 0xD08) = 0x0F;
-            if (ANIM(p)) CAN_FLAGS(ANIM(p)) |= 0x200;   /* hold last frame */
-        }
-        return 1;
-    }
-    if (E32(p, 0xD04) == 0x1D) {                   /* special charge -> strike 0x3C */
-        if (actor_anim_done(p)) {
-            c8 clip[16] = {0};
-            actor_bake_root_yaw(p);
-            if (actor_prepare_anim(p, 0x3C, clip)) {
-                actor_play_anim(p, can_get_anim(clip), 0);
-                E32(p, 0xD08) = 0x3C; E32(p, 0xD04) = 0x3C;
-            }
-        }
-        return 1;
-    }
-    return player_getup(p);
-}
-
-static entity_t *live_enemy(entity_t *e) {         /* sub_450C70 / sub_450CDD */
-    if (!e || !EDESC(e) || EDESC(e)[0x96] || PERSONA(e) == g_cinematic_mode) return NULL;
-    return e;
-}
 static i32 dist_xz(entity_t *a, entity_t *b) {     /* get_entity_distance @ 0x450D4A */
     if (!a || !b) return -1;
     f64 dx = EROOT(a)->pos[0] - EROOT(b)->pos[0], dz = EROOT(a)->pos[2] - EROOT(b)->pos[2];
     return (i32)sqrt(dz * dz + dx * dx);
-}
-
-/* sub_451BF9 @ 0x451C1F..0x451FBB — combat prologue of the player
- * controller (the input-to-attack mapping after it is not in this draft). */
-void combat_player_tick(void) {
-    entity_t *p = g_player_entity;
-    if (!p || !EDESC(p) || HP(p) <= 0) return;
-    entity_t *c = live_enemy(g_companion_entity), *s = live_enemy(g_secondary_companion_entity);
-    i32 dc = dist_xz(p, c), ds = dist_xz(p, s);
-    /* TODO head tracking toward the nearer enemy (sub_450DE8) when in stance,
-     * key 9 toggles special_mode_active, key 'C' (0x43) toggles +0xD60. */
-    if (player_transitions(p)) return;
-    combat_block(p, g_companion_entity);
-    combat_block(p, g_secondary_companion_entity);
-    finish_action(p);
-    if (attempt_on_player(c, p, dc)) return;
-    if (attempt_on_player(s, p, ds)) return;
-    /* ... attack input (sub_451BF9 @ 0x451FBB onward) */
-}
-
-/* sub_4715D3 @ 0x4715D3 (death part) — enemy finished its death clip:
- * becomes a corpse painted into the backdrop. */
-static i32 npc_reactions(entity_t *v) {
-    i32 s = E32(v, 0xD04);
-    if (s == 0x1A || s == 0x1B || s == 0x1C || HP(v) <= 0) {
-        if (!actor_anim_done(v)) return 1;
-        if (HP(v) > 0) {                           /* heavy hit survived */
-            i32 pv = PERSONA(v);
-            if (pv != 0x1E && pv != 0x1F && pv != 0x5A && (EDESC(v)[0x98] == 3 || pv == 0x19)) {
-                E32(v, 0xCEC) = 0; E32(v, 0xCF0) = 1; E32(v, 0xD08) = 0; E32(v, 0xD04) = 0;
-                E32(v, 0xCF8) = 0; E32(v, 0xCF4) = 0;
-            } else {
-                c8 clip[16] = {0};
-                actor_bake_root_yaw(v);
-                if (actor_prepare_anim(v, 6, clip)) {   /* get up */
-                    E32(v, 0xD08) = 6; E32(v, 0xD04) = 6;
-                    actor_play_anim(v, can_get_anim(clip), 0);
-                }
-            }
-            return 1;
-        }
-        g_cinematic_mode = 0;
-        E32(v, 0x70) = -1;                         /* stop drawing the live model */
-        EDESC(v)[0x96] = 1;                        /* dead: actor_update/control skip it */
-        /* TODO if (PERSONA(v) != 0x40) create_model_render_data(v) @ 0x402877:
-         *      add a "sol" floor zone from the corpse's transformed bounds to
-         *      render_buffer_pool (the sol%02d list).
-         * TODO render_entity_with_ui(v, 1) @ 0x4024AF: render the corpse once
-         *      into render_buffer1 / render_buffer2 (baked into the backdrop). */
-        lieu_set_persona_vie(PERSONA(v), 2);       /* dword_505DD0[persona] = 2 */
-        return 1;
-    }
-    if (s == 0x0F) return 1;
-    if (HP(g_player_entity) <= 0) {                /* player dead: enemy taunts, frozen */
-        c8 clip[16] = {0};
-        E32(v, 0xCF0) = 0; E32(v, 0xCEC) = 0; E32(v, 0xCF8) = 0; E32(v, 0xCF4) = 0;
-        E32(v, 0xD04) = 0x0F; E32(v, 0xD08) = 0x0F;
-        actor_bake_root_yaw(v);
-        if (actor_prepare_anim(v, 0x0F, clip)) actor_play_anim(v, can_get_anim(clip), 0);
-        if (ANIM(v)) CAN_FLAGS(ANIM(v)) |= 0x200;
-        return 1;
-    }
-    /* 0x4718DD..: 0x18 -> 6 -> 0 like player_getup (TODO, same shape). */
-    return 0;
-}
-
-/* sub_4701E0 @ 0x4701E0, combat part only. The AI that chooses moves
- * (D44 block / D48 attack rolls from desc+0x9B..0x9E scaled by HP every
- * 250 ms, sub_46FB40 / sub_4711F9 / sub_470E54 / sub_470BB6) is not here. */
-void combat_npc_tick(entity_t *c) {
-    if (!c || !EDESC(c) || EDESC(c)[0x96]) return;
-    if (attempt_on_npc(c)) return;                 /* sub_470A8F */
-    if (npc_reactions(c)) return;                  /* sub_4715D3 */
-    /* TODO AI */
 }
 
 /* =========================================================================
@@ -1092,8 +735,6 @@ void combat_anim_message(entity_t *e, i32 type, i32 p) {
  * Overlay record type 13 at (10 + 30*slot, 10), shown 2000 ms after the last
  * hit (entity+0xCE4), drawn by update_game_hud case 13 @ 0x467C23.
  * ========================================================================= */
-extern bmap_t *game_init_get_ginette(void);        /* TODO export */
-extern bmap_t *game_init_get_health_bmap(i32 slot);/* TODO export */
 
 void combat_enemy_bar(entity_t *e) {
     if (g_debug_flags & 2) return;
@@ -1110,13 +751,69 @@ void combat_enemy_bar(entity_t *e) {
     ls_bit_move(dst, src, 0, 0, src->width, src->height, 0, 0, 0);
     ls_fill_rect(dst, 7, 9, 0x0C, 59 - v + 9, 0x7F);
 }
-/* Call from the HUD pass (update_game_hud @ 0x4674F9). */
-void combat_enemy_bar_draw(bmap_t *game_context) {
-    entity_t *e[2] = { g_companion_entity, g_secondary_companion_entity };
-    for (i32 i = 0; i < 2; i++) {
-        if (!e[i] || !E32(e[i], 0xCE4) || now_ms() - E32(e[i], 0xCE4) > 2000) continue;
-        bmap_t *b = game_init_get_health_bmap(i);
-        if (b) ls_bit_move(game_context, b, 0, 0, b->width, b->height, 10 + 30 * i, 10, 0);
+/* =========================================================================
+ * create_model_render_data @ 0x402877: a corpse (any persona but 64)
+ * becomes floor. Over the body parts in bone slots 1, 9, 17, 2 and 3 the
+ * vertices of their first atom are put in world space; for each part one
+ * square floor zone (flag 1, 4 corners) at the part's top (largest y)
+ * spans its x/z bounds and joins the level's floor list
+ * (render_buffer_pool, 110 slots), so whoever walks over the body steps
+ * onto it. finalize_render_data @ 0x458A57 fills the edge normals
+ * (x, z * 1024 / length) and lengths.
+ * ========================================================================= */
+static void sol_finalize(u8 *z) {
+    i32 n = *(i32 *)(z + 0x1D8);
+    i32 *pt = (i32 *)(z + 0x14), *nrm = (i32 *)(z + 0xD4), *len = (i32 *)(z + 0x194);
+    for (i32 i = 0; i < n; i++) {
+        i32 j = (i + 1 < n) ? i + 1 : 0;              /* the last edge closes the loop */
+        f64 dx = (f64)(pt[3 * j] - pt[3 * i]), dz = (f64)(pt[3 * j + 2] - pt[3 * i + 2]);
+        f64 l = dz * dz + dx * dx;
+        if (l == 0.0) continue;
+        l = sqrt(l);
+        nrm[3 * i] = (i32)(dx * 1024.0 / l);
+        nrm[3 * i + 2] = (i32)(dz * 1024.0 / l);
+        len[i] = (i32)l;
+    }
+}
+
+void combat_corpse_floor(entity_t *e) {
+    static const i32 k_slots[5] = { 1, 9, 17, 2, 3 };
+    if (!e || !EROOT(e) || PERSONA(e) == 64) return;
+    for (i32 k = 0; k < 5; k++) {
+        obc_node_t *n = EBONE(e, k_slots[k]);
+        const atm_atom_t *a = n ? n->atom[0] : NULL;
+        if (!a || !a->verts || !a->faces) continue;
+        fmat_t m;
+        node_matrix(EROOT(e), n, &m);
+        i32 x0 = 0x7F7F7F7F, z0 = 0x7F7F7F7F, x1 = (i32)0x80808081, z1 = (i32)0x80808081, y1 = (i32)0x80808081;
+        for (i32 f = 0; f < a->face_count; f++) {
+            const i32 *fc = a->faces + (size_t)f * ATM_FACE_STRIDE;
+            for (i32 j = 0; j < fc[ATM_FACE_VCNT] && j < 4; j++) {
+                const i32 *v = a->verts + (size_t)fc[ATM_FACE_IDX + j] * ATM_VERT_STRIDE;
+                i32 w[3] = { v[0], v[1], v[2] };
+                fmat_transform_point(&m, w);
+                if (w[0] < x0) x0 = w[0];
+                if (w[0] > x1) x1 = w[0];
+                if (w[2] < z0) z0 = w[2];
+                if (w[2] > z1) z1 = w[2];
+                if (w[1] > y1) y1 = w[1];
+            }
+        }
+        if (g_world.num_stairs >= WORLD_MAX_STAIRS) return;
+        u8 *z = (u8 *)calloc(1, sizeof(sol_limit_t) > SOL_LIMIT_SIZE ? sizeof(sol_limit_t) : SOL_LIMIT_SIZE);
+        if (!z) return;
+        *(u32 *)z |= 1;
+        i32 *pt = (i32 *)(z + 0x14);
+        const i32 c[4][2] = { { x0, z0 }, { x1, z0 }, { x1, z1 }, { x0, z1 } };
+        for (i32 i = 0; i < 4; i++) { pt[3 * i] = c[i][0]; pt[3 * i + 1] = y1; pt[3 * i + 2] = c[i][1]; }
+        i32 *h = (i32 *)(z + 0x1D4);
+        h[0] = 1; h[1] = 4;                                /* +0x1D4, vertex count */
+        h[2] = x0; h[3] = y1; h[4] = z0;                   /* +0x1DC bounds */
+        h[5] = x1; h[6] = y1; h[7] = z1;
+        h[8] = (x1 + x0) / 2; h[9] = y1; h[10] = (z1 + z0) / 2;
+        h[11] = (i32)0x88001C9C; h[12] = 0x7E38E38C;       /* -2013235812, 2117592124 */
+        sol_finalize(z);
+        g_world.stair_zones[g_world.num_stairs++] = (sol_limit_t *)z;
     }
 }
 

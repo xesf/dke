@@ -1096,6 +1096,9 @@ entity_t *actor_pos_perso(i32 id, i32 x, i32 z, i32 facing, i32 vie,
         if (vie == 2 && radius != -1) {
             E32(e, 0x70) = 0;
             if (EDESC(e)) EDESC(e)[0x96] = 1;
+            /* 0x464312: render_entity_with_ui(e, 0) bakes the corpse (the port
+             * draws it as an actor); create_model_render_data makes it floor. */
+            combat_corpse_floor(e);
         }
         break;
     case 4:
