@@ -23,9 +23,8 @@
  *    them behind the queue would stagger level setup over ~40 frames. They
  *    stay immediate until the scene side can cope with staggered setup.
  *
- * Effects that need engine subsystems dke has not ported (positional audio,
- * 2D anim playback, object meshes) record their state in the small
- * registries below and log once, so scripts still advance.
+ * Objects, 2D anims and sounds live in object.c, anim2d.c and sfx.c; the
+ * callbacks here only translate the script's arguments.
  */
 
 #include <string.h>
@@ -668,10 +667,7 @@ static void cb_combat(i32 id, i32 mode) {
     n->num5C = mode;
 }
 /* Defined further down with the object registry / spawn helpers. */
-typedef struct lieu_obj_s lieu_obj_t;
-static const lieu_obj_t *obj_lookup(const c8 *name);
 static i32 spawn_get_world(i32 id, i32 *wx, i32 *wz);
-static i32 obj_world(const lieu_obj_t *o, i32 *x, i32 *z);
 
 /*
  * slot 15 sub_44599B @ 0x44599B "DirectionPerso" — is the player looking at
@@ -695,8 +691,7 @@ static i32 cb_direction_perso(i32 a) {
         c8 name[16];
         if (v > 1000) snprintf(name, sizeof(name), "IM%02d", v - 1000);
         else          snprintf(name, sizeof(name), "OB%02d", v);
-        const lieu_obj_t *o = obj_lookup(name);
-        if (!o || !obj_world(o, &tx, &tz)) return 1;
+        if (!object_pos_xz(name, &tx, &tz)) return 1;   /* get_entity_character +0xD8/+0xDC */
     }
 
     double dx = (double)(tx - px), dz = (double)(tz - pz);
@@ -1859,73 +1854,6 @@ static const lieu_cb_t g_lieu_cb_impl = {
     .divers_empile            = cb_divers_empile,
 };
 
-/* -------------------------------------------------------------------------
- * Script-visible object state.
- *
- * ETATOBJET / LINKOBJET / VIRECOL / the 2D-anim opcodes all mutate engine
- * state dke has not ported (object meshes at dword_4DF5D0, the anim2d slot
- * table at anim_state_531BE0, the collision flag table). We keep the values
- * in these registries so the state is real and queryable rather than lost,
- * and so a later render/audio pass can consume it without re-reversing the
- * scripts.
- * ---------------------------------------------------------------------- */
-#define LIEU_OBJ_MAX 64
-struct lieu_obj_s {
-    c8  name[32];
-    i32 x, y, z;      /* world units (tile x600) */
-    i32 p20, p24, p28;
-    i32 owner;        /* entity the object belongs to, -1 = none */
-    i32 linked_to;    /* LINKOBJET holder id, -1 = unlinked      */
-    i32 used;
-};
-static lieu_obj_t g_objs[LIEU_OBJ_MAX];
-static i32        g_obj_count = 0;
-
-static const lieu_obj_t *obj_lookup(const c8 *name) {
-    if (!name || !name[0]) return NULL;
-    for (i32 i = 0; i < g_obj_count; i++)
-        if (strcmp(g_objs[i].name, name) == 0) return &g_objs[i];
-    return NULL;
-}
-
-/* World position recorded for an object by ETATOBJET. */
-static i32 obj_world(const lieu_obj_t *o, i32 *x, i32 *z) {
-    if (!o) return 0;
-    if (x) *x = o->x;
-    if (z) *z = o->z;
-    return 1;
-}
-
-static lieu_obj_t *obj_find(const c8 *name, i32 create) {
-    if (!name || !name[0]) return NULL;
-    for (i32 i = 0; i < g_obj_count; i++)
-        if (strcmp(g_objs[i].name, name) == 0) return &g_objs[i];
-    if (!create || g_obj_count >= LIEU_OBJ_MAX) return NULL;
-    lieu_obj_t *o = &g_objs[g_obj_count++];
-    memset(o, 0, sizeof(*o));
-    snprintf(o->name, sizeof(o->name), "%s", name);
-    o->owner = -1;
-    o->linked_to = -1;
-    o->used = 1;
-    return o;
-}
-
-/* VIRECOL flag table (engine: per-level collision/state flags). */
-#define LIEU_FLAG_MAX 128
-static i32 g_flags[LIEU_FLAG_MAX];
-
-/* 2D anim slots driven by PLAYANIM / PAUSEANIM / LOADANIM / FREEANIM.
- * 0 = free, 1 = loaded, 2 = playing, 3 = paused. */
-#define LIEU_ANIM_SLOTS 20
-static i32 g_anim_slot[LIEU_ANIM_SLOTS];
-
-static void objs_clear(void) {
-    memset(g_objs, 0, sizeof(g_objs));
-    g_obj_count = 0;
-    memset(g_flags, 0, sizeof(g_flags));
-    memset(g_anim_slot, 0, sizeof(g_anim_slot));
-}
-
 /* Live world X/Z of persona `id` (sub_44411D -> entity +0x50 node). */
 static i32 spawn_get_world(i32 id, i32 *wx, i32 *wz) {
     entity_t *e = actor_find(id);
@@ -2047,7 +1975,10 @@ i32 lieu_action_dispatch(lieu_action_t *n, u32 now_ms) {
         if (g_dlg_pile < 0) g_dlg_pile = -g_dlg_pile - 1;
         if (n->num5C == 0xFFFF)                /* wait for the current clip */
             return actor_anim_done(e);
-        if (n->actor == -2) return 1;          /* 2D anim player not ported */
+        if (n->actor == -2) {                  /* 0x44AA79: slot 30 starts playing */
+            anim2d_set_mode(30, 1);
+            return 1;
+        }
         g_pile_actor[pile] = n->actor;         /* dword_4B53F0[pile] */
         e = actor_find(n->actor);
         if (!e) return 0;
@@ -2304,14 +2235,9 @@ i32 lieu_action_dispatch(lieu_action_t *n, u32 now_ms) {
      * `default:` (drop its "not wired" log for these). */
 
     case LA_ETATOBJET: {                       /* case 6 @ 0x44B00F */
-        lieu_obj_t *o = obj_find(n->name, 1);
-        if (o) {
-            /* asm writes entity+0xCC/0xD0/0xD4 = node+0x14/0x18/0x1C and
-             * entity+0xE0/0xE4/0xE8/0xEC = node+0x20/0x24/0x28/0x54. */
-            o->x = n->x; o->y = n->y; o->z = n->z;
-            o->p20 = n->p20; o->p24 = n->p24; o->p28 = n->p28;
-            o->owner = n->actor;
-        }
+        /* asm writes entity+0xCC/0xD0/0xD4 = node+0x14/0x18/0x1C and
+         * entity+0xE0/0xE4/0xE8/0xEC = node+0x20/0x24/0x28/0x54
+         * (object_etat). */
         {
             /* Inventory states (a6 <= -2, and phase 3 of a pickup) run in
              * inventory.c and may keep the action waiting. 0x44B0F6 applies
@@ -2396,11 +2322,6 @@ i32 lieu_action_dispatch(lieu_action_t *n, u32 now_ms) {
         return 1;
 
     case LA_ANIMOBJET: {                       /* case 0x13 */
-        if (n->aux_state == 0) {
-            n->aux_state = 1;
-            lieu_obj_t *o = obj_find(n->name, 1);
-            if (o) { o->p20 = n->p20; o->p24 = n->p24; o->p28 = n->p28; }
-        }
         /* sub_412B94 runs it; the action completes once it has finished. */
         return object_anim(n->name, n->p20, n->p24, n->p28, n->duration, now_ms);
     }
@@ -2428,15 +2349,12 @@ i32 lieu_action_dispatch(lieu_action_t *n, u32 now_ms) {
         if (id >= 0 && id < g_world.num_collisions) z = g_world.collision_zones[id];
         if (id < 0 && -id - 1 < g_world.num_stairs) z = g_world.stair_zones[-id - 1];
         if (z) { if (n->p4C) z->flags |= 1; else z->flags &= ~1u; }
-        if (id >= 0 && id < LIEU_FLAG_MAX) g_flags[id] = n->p4C;
         scene_rebuild_nav();
         print("lieu_act: VIRECOL %d = %d%s\n", id, n->p4C, z ? "" : " (no polygon)");
         return 1;
     }
 
     case LA_LINKOBJET: {                       /* case 0x20 @ 0x44B... */
-        lieu_obj_t *lo = obj_find(n->name, 1);
-        if (lo) lo->linked_to = n->actor;
         entity_t *holder = actor_find(n->actor);               /* sub_44411D */
         game_object_t *obj = object_get(n->name);              /* sub_475BB6 */
         if (!holder || !EDESC(holder)) {
@@ -2453,23 +2371,19 @@ i32 lieu_action_dispatch(lieu_action_t *n, u32 now_ms) {
     }
 
     case LA_PLAYANIM:                          /* case 0x23 */
-        if (n->id48 >= 0 && n->id48 < LIEU_ANIM_SLOTS) g_anim_slot[n->id48] = 2;
         anim2d_start(n->id48 + 10, n->flag70);           /* frame 0, loop = +0x70 */
         return 1;
 
     case LA_PAUSEANIM:                         /* case 0x24 */
-        if (n->id48 >= 0 && n->id48 < LIEU_ANIM_SLOTS) g_anim_slot[n->id48] = 3;
         anim2d_set_frame(n->id48 + 10, n->p6C, n->flag70);   /* 0 hold, -1 off */
         return 1;
 
     case LA_LOADANIM:                          /* case 0x26 -> sub_44313F */
-        if (n->id48 >= 0 && n->id48 < LIEU_ANIM_SLOTS) g_anim_slot[n->id48] = 1;
         anim2d_load_named(g_lieu_level, n->id48, n->name);
         return 1;
 
     case LA_FREEANIM:                          /* case 0x27 */
-        if (n->id48 >= 0 && n->id48 < LIEU_ANIM_SLOTS) g_anim_slot[n->id48] = 0;
-        print("lieu_act: FREEANIM slot=%d\n", n->id48);
+        anim2d_free_named(n->id48);                      /* sub_4432D7 */
         return 1;
 
     case LA_BLOQUE:                            /* case 0x14 @ 0x44BC8D */
@@ -2551,7 +2465,6 @@ void lieu_enter(i32 level_id) {
     /* dword_505C40 is game-wide: only a new game clears it (lieu_new_game). */
     zones_clear();   /* engine memsets dword_506C80 to -1 before INIT arms */
     ents_clear();    /* reset entity alive/HP/visibility state              */
-    objs_clear();    /* object/flag/anim-slot registries                    */
     lieu_action_reset();  /* drop stale actions + object timers            */
     g_spawn_count = 0;
     g_op9c_counter = 0;
@@ -2571,8 +2484,7 @@ void lieu_enter(i32 level_id) {
 
     /* ST(0x194) is game_death_state (dword_505DD4): the hero being played,
      * 0..3 (DKE.CFG FirstPerso = 0 for a new game). INIT only plays SC22 for
-     * the value 4. ST_START_POINT(1) = 1 selects trig00's fresh-entry setup.
-     * TODO: take both from the engine's game state once hero swaps exist. */
+     * the value 4. ST_START_POINT(1) = 1 selects trig00's fresh-entry setup. */
     LIEU_ST(g_lieu_state, 0x194) = actor_hero_id();
     /* +0x0C is dword_505C4C, the per-frame action-key flag sub_449F9F
      * writes (see lieu_detect_zone); it is not a constant. */

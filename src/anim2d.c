@@ -157,7 +157,11 @@ static i32 slot_load(anim2d_slot_t *s, const c8 *vpath) {
     return 1;
 }
 
+static i32 g_cam_level = 1, g_cam_camera = 0;   /* for FreeAnim's reload */
+
 void anim2d_load_camera(i32 level, i32 camera) {               /* sub_4130FB */
+    g_cam_level = level;
+    g_cam_camera = camera;
     for (i32 i = 0; i < ANIM2D_SLOTS; i++) slot_clear(&g_slots[i]);
     /* Prefix 'N' (night) is used only when N%02d.DAT exists; level files
      * ship 'L' only, so the day set is loaded. */
@@ -171,7 +175,7 @@ void anim2d_load_camera(i32 level, i32 camera) {               /* sub_4130FB */
     }
     /* sub_44313F: the named anims come back in slots 10.., idle. */
     for (i32 k = 0; k < g_named_n && 10 + k < ANIM2D_SLOTS; k++) {
-        if (!anim2d_load_slot(10 + k, level, g_named[k], 0)) continue;
+        if (!g_named[k][0] || !anim2d_load_slot(10 + k, level, g_named[k], 0)) continue;
         g_slots[10 + k].frame = 0;
         g_slots[10 + k].enabled = 0;
     }
@@ -214,6 +218,12 @@ void anim2d_start(i32 slot, i32 loop) {                        /* case 35 */
     if (slot < 0 || slot >= ANIM2D_SLOTS) return;
     anim2d_slot_t *s = &g_slots[slot];
     s->frame = 0; s->enabled = 1; s->ani.mode = 0; s->loop = loop;
+}
+
+/* +0x934, the slot mode: 0 plays (loops with +0x940), 1 plays once and
+ * stops on the last frame, 2 holds the current frame. */
+void anim2d_set_mode(i32 slot, i32 mode) {
+    if (slot >= 0 && slot < ANIM2D_SLOTS) g_slots[slot].ani.mode = mode;
 }
 
 void anim2d_set_frame(i32 slot, i32 frame, i32 hold) {         /* case 36 */
@@ -259,6 +269,32 @@ void anim2d_draw(u32 *fb, i32 fb_w, i32 fb_h, const u8 *pal, u32 now_ms) {   /* 
             }
             s->last = now_ms;
         }
+    }
+}
+
+/* sub_4432D7 @ 0x4432D7 "FreeAnim": -10 frees every slot and the named
+ * list. Otherwise named anim n is dropped and the camera's anims reloaded;
+ * the other named slots (10 + i) keep their loop, enabled, frame and mode
+ * (+0x940 / +0x93C / +0x91C / +0x934). */
+void anim2d_free_named(i32 n) {
+    if (n == -10) {
+        for (i32 i = 0; i < ANIM2D_SLOTS; i++) slot_clear(&g_slots[i]);
+        memset(g_named, 0, sizeof(g_named));
+        g_named_n = 0;
+        return;
+    }
+    if (n < 0 || n >= 20 || !g_named[n][0]) return;
+    i32 loop[20], en[20], fr[20], mode[20];
+    for (i32 i = 0; i < 20; i++) {
+        const anim2d_slot_t *t = &g_slots[10 + i];
+        loop[i] = t->loop; en[i] = t->enabled; fr[i] = t->frame; mode[i] = t->ani.mode;
+    }
+    g_named[n][0] = '\0';
+    anim2d_load_camera(g_cam_level, g_cam_camera);
+    for (i32 i = 0; i < 20; i++) {
+        if (!g_named[i][0]) continue;
+        anim2d_slot_t *t = &g_slots[10 + i];
+        t->loop = loop[i]; t->enabled = en[i]; t->frame = fr[i]; t->ani.mode = mode[i];
     }
 }
 

@@ -69,6 +69,8 @@ void anim2d_load_named(i32 level, i32 n, const c8 *name);
 /* Script control (sub_44A58B cases 35 / 36). */
 void anim2d_start(i32 slot, i32 loop);
 void anim2d_set_frame(i32 slot, i32 frame, i32 hold);
+void anim2d_set_mode(i32 slot, i32 mode);   /* +0x934 */
+void anim2d_free_named(i32 n);              /* sub_4432D7 FreeAnim; -10 = all */
 
 /* sub_413857 @ 0x413857: advance (by the clip's fps against now_ms) and
  * blit every enabled slot onto the 32-bit framebuffer. */
