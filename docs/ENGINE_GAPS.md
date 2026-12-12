@@ -116,8 +116,10 @@ address in a comment.
 
 - Done: colour-key texels. Material flag 0x200 (only P28 "CHEVEUX2" in the data) skips texels equal to the low flag byte (0x495B56).
 - Done: faces crossing the near plane are cut at cz = -32768 (0x49A790) in the in-game batch path, with shade and texel interpolated. The older single-model paths still drop them.
-- Matrix pose blend for CAN flag 0x800: 0041553F, 0041560C, 00492AC0 to 00492F30. The original turns the relative rotation by
-  a fraction of its axis-angle; the port lerps the angles instead. Small difference; port it only with a visual check.
+- Done: matrix pose blend for CAN flag 0x800 (sub_415021, 0041553F, 0041560C, 00492AC0 to 00492F30, snapshot at
+  0x465E65). The outgoing clip's pose is kept as per-bone matrices at entity +0x240, and each frame the bone turns
+  from it toward the new pose by the blend fraction along the shortest rotation. Only one clip in the 5857 of the
+  game has the flag: `g00dia08`, whose 2000 ms blend now runs linearly from the snapshot instead of easing.
 - Done (`src/shadow.c`): actor shadows, the first pass of `update_game_hud` 00466D4F. Level 1 is the bone shadow
   (sub_433670), 2 and 3 the mesh shadow (`render_entity_bounds` 00416F70): low-detail atoms cast along the light
   direction, or full atoms cast from the light point. The setting `dword_4B7240` defaults to 4 as in the exe, which takes

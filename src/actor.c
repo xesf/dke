@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 #include "libsys/common.h"
 #include "libsys/graphics/shading.h"
@@ -465,6 +466,142 @@ static i32 anim_foot_phase(entity_t *e, const can_rec_t *r, void *foot) {
     return -1;
 }
 
+/* =========================================================================
+ * Matrix pose blend, CAN flag 0x800 (sub_415021 branch, play_entity_animation
+ * 0x465E65). Each bone keeps, at entity +0x240 + 72 * i, the rotation of the
+ * outgoing clip's pose when the clip started (identity for bone 0 and for
+ * bones at rest); the blend goes from it to the new pose along the shortest
+ * rotation, S * (S^T * T)^t, instead of lerping the three angles.
+ * ========================================================================= */
+typedef f64 m3_t[9];
+
+/* sub_492CF0 @ 0x492CF0: rotation from three angles (radians). */
+static void m3_from_angles(m3_t m, f64 a, f64 b, f64 c) {
+    f64 ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b), cc = cos(c), sc = sin(c);
+    m[0] = cc * cb;
+    m[3] = -sc;
+    m[6] = -(cc * sb);
+    m[4] = cc * ca;
+    m[5] = cc * sa;
+    m[1] = sc * cb * ca - sb * sa;
+    m[2] = sc * sa * cb + sb * ca;
+    m[7] = -(sa * cb + ca * (sb * sc));
+    m[8] = cb * ca - (sb * sc) * sa;
+}
+
+/* sub_492C60 @ 0x492C60: the same from BAM words (0x8000 = pi). */
+static void m3_from_bam(m3_t m, u16 a, u16 b, u16 c) {
+    const f64 k = 0.000030517578125 * 3.141592653589793;
+    m3_from_angles(m, a * k, b * k, c * k);
+}
+
+/* sub_492BF0 @ 0x492BF0: out = b * a (row-major); out may alias. */
+static void m3_mul(const f64 *a, const f64 *b, f64 *out) {
+    m3_t r;
+    for (i32 i = 0; i < 3; i++)
+        for (i32 k = 0; k < 3; k++)
+            r[3 * i + k] = b[3 * i] * a[k] + b[3 * i + 1] * a[3 + k] + b[3 * i + 2] * a[6 + k];
+    memcpy(out, r, sizeof(r));
+}
+
+/* sub_492DA0 @ 0x492DA0: squared distance between two matrices. */
+static f64 m3_dist(const f64 *a, const f64 *b) {
+    f64 d = 0;
+    for (i32 i = 0; i < 9; i++) d += (a[i] - b[i]) * (a[i] - b[i]);
+    return d;
+}
+
+/* sub_492F30 @ 0x492F30: the angles of m; of the two solutions, the one
+ * that rebuilds m closest. */
+static void m3_angles(const f64 *m, f64 *a, f64 *b, f64 *c) {
+    f64 h = sqrt(m[5] * m[5] + m[4] * m[4]);
+    f64 a1, b1, c1, a2, b2, c2;
+    m3_t t;
+    if (fabs(h) <= 0.000001) { b1 = 0.0; a1 = atan2(-m[7], m[8]); }
+    else                     { a1 = atan2(m[5], m[4]); b1 = atan2(-m[6], m[0]); }
+    c1 = atan2(-m[3], h);
+    m3_from_angles(t, a1, b1, c1);
+    f64 d1 = m3_dist(m, t);
+    if (fabs(-h) <= 0.000001) { b2 = 0.0; a2 = atan2(-m[7], m[8]); }
+    else                      { a2 = atan2(m[5], m[4]); b2 = atan2(-m[6], m[0]); }
+    c2 = atan2(-m[3], -h);
+    m3_from_angles(t, a2, b2, c2);
+    if (m3_dist(m, t) < d1) { a1 = a2; b1 = b2; c1 = c2; }
+    *a = a1; *b = b1; *c = c1;
+}
+
+static f64 det2(f64 a, f64 b, f64 c, f64 d) { return a * d - c * b; }   /* sub_415C99 */
+
+/* sub_41599C @ 0x41599C: the rotation axis of m, solving (m - I) v = 0 with
+ * one component set to 1, then normalised. */
+static void m3_axis(const f64 *m, f64 v[3]) {
+    f64 a = m[0] - 1.0, b = m[3], c = m[6], d = m[1], e = m[4] - 1.0, f = m[7];
+    f64 d1 = det2(b, e, c, f);
+    v[0] = v[1] = v[2] = 0;
+    if (d1 != 0.0) {
+        v[0] = 1.0; v[1] = det2(-a, -d, c, f) / d1; v[2] = det2(b, e, -a, -d) / d1;
+    } else {
+        f64 d2 = det2(a, d, c, f);
+        if (d2 != 0.0) {
+            v[0] = det2(-b, -e, c, f) / d2; v[1] = 1.0; v[2] = det2(a, d, -b, -e) / d2;
+        } else {
+            f64 d3 = det2(a, d, b, e);
+            if (d3 != 0.0) { v[0] = det2(-c, -f, b, e) / d3; v[1] = det2(a, d, -c, -f) / d3; v[2] = 1.0; }
+            else v[0] = 1.0;                         /* original: left as it was */
+        }
+    }
+    f64 n = sqrt(fabs(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+    for (i32 k = 0; k < 3; k++) v[k] /= n;
+}
+
+/* sub_41560C @ 0x41560C: out = m^t, turning by t times its angle about its
+ * own axis (small rotations: t times each angle). */
+static void m3_power(const f64 *m, f64 *out, f64 t) {
+    f64 a, b, c;
+    m3_angles(m, &a, &b, &c);
+    if (sqrt(fabs(c * c + a * a + b * b)) < 0.0001) {
+        m3_from_angles(out, a * t, b * t, c * t);
+        return;
+    }
+    f64 ax[3];
+    m3_axis(m, ax);
+    f64 p[3];
+    if (ax[0] == 0.0 && ax[1] == 0.0) { p[0] = 0.0; p[1] = ax[1]; p[2] = -ax[2]; }
+    else                              { p[0] = ax[1]; p[1] = -ax[0]; p[2] = 0.0; }
+    f64 n = 1.0 / sqrt(fabs(p[1] * p[1] + p[2] * p[2] + p[0] * p[0]));
+    m3_t F = { ax[0], ax[1], ax[2], n * p[0], p[1] * n, p[2] * n, 0, 0, 0 };
+    F[6] = F[5] * ax[1] - F[4] * ax[2];
+    F[7] = ax[2] * F[3] - F[5] * ax[0];
+    F[8] = F[4] * ax[0] - ax[1] * F[3];
+    m3_t Ft = { F[0], F[3], F[6], F[1], F[4], F[7], F[2], F[5], F[8] };   /* sub_492AC0 */
+    m3_t k;
+    m3_mul(Ft, m, k);                                 /* m * F^T */
+    m3_mul(k, F, k);                                  /* F * m * F^T */
+    m3_angles(k, &a, &b, &c);
+    m3_from_angles(out, a * t, b, c);
+    m3_mul(F, out, out);                              /* out * F */
+    m3_mul(out, Ft, out);                             /* F^T * out * F */
+}
+
+/* sub_41553F @ 0x41553F: S * (S^T * T)^t. */
+static void m3_blend(const f64 *S, const f64 *T, f64 *out, f64 t) {
+    m3_t St = { S[0], S[3], S[6], S[1], S[4], S[7], S[2], S[5], S[8] };
+    m3_mul(T, St, out);                               /* S^T * T */
+    m3_power(out, out, t);
+    m3_mul(out, S, out);                              /* S * out */
+}
+
+/* sub_492EB0 @ 0x492EB0: angles back to BAM words. */
+static void m3_to_bam(const f64 *m, i32 *a, i32 *b, i32 *c) {
+    f64 x, y, z;
+    m3_angles(m, &x, &y, &z);
+    *a = (u16)(i64)(x * 32768.0 * 0.3183098861837907);
+    *b = (u16)(i64)(y * 32768.0 * 0.3183098861837907);
+    *c = (u16)(i64)(z * 32768.0 * 0.3183098861837907);
+}
+
+#define BLEND_M3(e, i) ((f64 *)&(e)->raw.b[0x240 + 72 * (i)])
+
 i32 actor_play_anim(entity_t *e, can_rec_t *rec, i32 keep_phase) { /* 0x465BDF */
     if (!e || !rec) return 0;
     const u8 *d = EDESC(e);
@@ -489,9 +626,24 @@ i32 actor_play_anim(entity_t *e, can_rec_t *rec, i32 keep_phase) { /* 0x465BDF *
     can_rec_t *cur = (can_rec_t *)EPTR(e, 0xD50);
     if (cur) {
         if (CAN_FLAGS(rec) & 0x800) {
-            /* 465E65: snapshot the current keyframe as per-bone blend
-             * matrices (sub_492C60) — the matrix blend path is not ported,
-             * so the per-angle lerp in actor_blend_pose is used instead. */
+            /* 0x465E65: the outgoing clip's pose now, as per-bone start
+             * matrices for the matrix blend (bone 0 and bones at rest:
+             * identity, +0xBD0 flag 0). */
+            static i16 snap[103];
+            memset(snap, 0, sizeof(snap));
+            anim_sample(cur, snap, E32(e, 0xC40));
+            for (i32 i = 0; i < 34; i++) {
+                const i16 *a = &snap[i * 3 + 1];
+                if (i && (a[0] || a[1] || a[2])) {
+                    E8(e, 0xBD0 + i) = 1;
+                    m3_from_bam(BLEND_M3(e, i), (u16)a[0], (u16)a[1], (u16)a[2]);
+                } else {
+                    E8(e, 0xBD0 + i) = 0;
+                    f64 *m = BLEND_M3(e, i);
+                    memset(m, 0, 72);
+                    m[0] = m[4] = m[8] = 1.0;
+                }
+            }
         }
         E32(e, 0xD4C) = (CAN_FLAGS(cur) & 0x1000) ? (CAN_BLEND(cur) >> 16) : 0;
         if ((CAN_FLAGS(cur) & 0x80) && 0 /* is_master_eligible_creature */) {
@@ -637,6 +789,18 @@ void actor_blend_pose(entity_t *e, const i16 *pose, i32 t) {  /* 0x415021 */
         return;
     }
     i32 w = (t << 10) / (dur ? dur : 1), iw = 0x400 - w;
+    if (r && (CAN_FLAGS(r) & 0x800)) {
+        EF32(e, 0xBF4) = (f32)((f64)w / 1024.0);
+        for (i32 j = 0; j < 34; j++) {
+            obc_node_t *n = EBONE(e, j);
+            if (!n) continue;
+            m3_t T, out;
+            m3_from_bam(T, (u16)pose[j * 3 + 1], (u16)pose[j * 3 + 2], (u16)pose[j * 3 + 3]);
+            m3_blend(BLEND_M3(e, j), T, out, EF32(e, 0xBF4));
+            m3_to_bam(out, &n->rot[0], &n->rot[1], &n->rot[2]);
+        }
+        return;
+    }
     for (i32 j = 0; j < 34; j++) {
         obc_node_t *n = EBONE(e, j);
         if (!n) continue;
