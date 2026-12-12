@@ -48,6 +48,7 @@ void scene_release(void);
 void scene_set_combat_meter(i32 v);
 /* sub_45619D: rebuild the navigation grid (after VireCol). */
 void scene_rebuild_nav(void);
+i32  scene_render_mode(void);   /* render_mode_flag: 1 underwater, 2 camera flash */
 
 /* Arkhan's change of form (sub_42BE0E): mode 0 off, 1 room fade (value =
  * brightness 0..32), 2 both forms on black (value = mix 0..64 toward the

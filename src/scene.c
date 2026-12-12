@@ -159,6 +159,7 @@ static u8 g_brightness_map[768];
 
 /* HUD rendering globals — used by sub_45CD9C and sub_45D0BA. */
 static i32 g_render_mode_flag = 0;     /* render_mode_flag @ 0x4B4528 */
+i32 scene_render_mode(void) { return g_render_mode_flag; }
 static i32 g_hud_active = 0;          /* dword_4B52DC @ 0x4B52DC — -1 = HUD disabled */
 static i32 g_combat_meter = 0;        /* dword_506B9C @ 0x506B9C — current meter value */
 static i32 g_combat_meter_max = 1;    /* dword_506B80 @ 0x506B80 — max meter value */

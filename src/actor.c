@@ -29,6 +29,7 @@
 #include "material.h"
 #include "state.h"
 #include "actor.h"
+#include "scene.h"
 #include "game_init.h"
 #include "inventory.h"
 #include "world.h"
@@ -701,6 +702,7 @@ void actor_update_timing(u32 now) {
         if (fps >= 15.0) target = 0.48;
         if (fps <= 10.0) target = 0.24;
         if (fps > 10.0 && fps < 15.0) target = (fps - 10.0) * 0.24 / 5.0 + 0.24;
+        if (scene_render_mode() == 1) target = 0.24;          /* underwater: half speed */
     }
     f64 diff = target - g_anim_divisor;
     if (diff < 0) diff = -diff;
