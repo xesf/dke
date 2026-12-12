@@ -102,12 +102,9 @@ static bmap_t *g_bmap_4B7200     = NULL;   /* dword_4B7200 @ 004B7200 */
 static void  *g_bmap_507474      = NULL;   /* dword_507474 @ 00507474 */
 
 /* Entity / game-state handles */
-static void *g_game_state         = NULL;   /* game_state (asm sym)     */
-static void *g_game_death_state   = NULL;   /* game_death_state (asm sym) */
 /* g_player_entity moved to player.c — exposed via player.h */
 static void *g_game_context       = NULL;   /* game_context (asm sym)   */
 static void *g_entity_buffer_base = NULL;   /* entity_buffer_base (asm sym) */
-static void *g_dword_4B70E8      = NULL;   /* dword_4B70E8 @ 004B70E8  */
 static void *g_objets_gif         = NULL;   /* dword_4FB1DC @ 004FB1DC  */
 static void *g_flam_mat           = NULL;   /* dword_4FB1E0 @ 004FB1E0  */
 
@@ -257,8 +254,7 @@ static void   *g_dword_4F4DF4   = NULL;   /* dword_4F4DF4 @ 004F4DF4 (INTFANI3 b
 static u8 g_unk_4CFE40[0x2000]  = {0};    /* unk_4CFE40 @ 004CFE40  */
 
 /* -------------------------------------------------------------------------
- * Forward declarations for sub-functions not yet ported.
- * Each has the original address in its comment.
+ * Forward declarations; each has the original address in its comment.
  * ---------------------------------------------------------------------- */
 
 /* HUD / image helpers */
@@ -413,7 +409,7 @@ static void *image_load_compressed(const c8 *virtual_path, void *buf_ignored) {
 }
 
 /* image_load_compressed_free — release a bmap_t returned by image_load_compressed.
- * TODO: call from any cleanup paths once those are ported. */
+ * Unused: the images game_init loads live for the whole run, as in dkev. */
 static void image_load_compressed_free(void *handle) __attribute__((unused));
 static void image_load_compressed_free(void *handle) {
     if (!handle) return;
@@ -567,14 +563,14 @@ static void initialize_resource_slots(void) {
  *   mov  dword_4D7F2C, eax
  *   retn
  *
- * Unported: ls_set_mouse, ls_set_mouse_range (mouse platform layer not yet
- * implemented); image_load_compressed (image loader not yet ported).
+ * ls_set_mouse / ls_set_mouse_range are not needed: the platform layer
+ * owns the pointer and its range (the menu and HUD read sys->motion_x/y).
  * ---------------------------------------------------------------------- */
 
 // 0045D395
 static void initialize_mouse_and_animation(void) {
-    /* TODO: ls_set_mouse(ecx=0, edx=0) @ 45D395+9 — hide/reset cursor */
-    /* TODO: ls_set_mouse_range(0, 0, 0x280, 0x1E0) @ 45D395+16 — set 640×480 range */
+    /* ls_set_mouse(0, 0) and ls_set_mouse_range(0, 0, 640, 480) @ 45D395:
+     * the platform layer keeps the pointer in the 640x480 frame. */
 
     /* Zero mouse-state globals */
     g_dword_4D7F0C = 0;  /* 45D39B */
@@ -584,7 +580,7 @@ static void initialize_mouse_and_animation(void) {
     g_dword_4D7F14 = 0x32; /* 45D3B3 — mouse X offset = 50 */
     g_dword_4D7F18 = 0x62; /* 45D3B9 — mouse Y offset = 98 */
 
-    /* TODO: image_load_compressed @ 45D3BF —
+    /* image_load_compressed @ 45D3BF —
      *   ecx = "DATAS>GLOBAL>IMAGES>INTFANI3.GIF"
      *   edx = ui_health_buffer
      *   result → dword_4F4DF4
@@ -619,10 +615,8 @@ static void initialize_mouse_and_animation(void) {
  *   3. Zeroes word_4D0A40 (0x976 words + stosw ≈ 0x4ED words = ~2.5 KB).
  *   4. Walks unk_4CFFC4..unk_4D0A44 (stride 0x0C, 0x260 entries) to populate
  *      per-glyph bitmask into word_4D0A40 from atlas pixel data.
- *      (The bitmask loop is preserved as a TODO — requires real pixel layout.)
- *
- * Port: steps 1–3 fully ported.  Step 4 glyph bitmask walk is a TODO stub
- * (requires the word_4D0A40 global and unk_4CFFC4 glyph-entry layout).
+ * *
+ * Port: all four steps; subtitle.c draws from the word_4D0A40 masks.
  *
  * desc points to g_unk_4CFE40 (passed as edx from game_finalize).
  * base_name = "DATAS>MENUS>FONTE11".
@@ -845,7 +839,8 @@ static i32 creature_cache_check(const c8 *virtual_path) {
  * 0047257D — sub_47257D (post-process / cache writer).
  *
  * Writes the parsed creature table to a .CTX binary cache.
- * Port: stub — no cache writing needed.
+ * Not needed: the port parses OBJETS.TXT every run (a few ms), so it
+ * writes no .CTX cache.
  * ---------------------------------------------------------------------- */
 static void creature_cache_write(const c8 *virtual_path) {
     (void)virtual_path;
@@ -1412,7 +1407,8 @@ b8 game_init(state_t *state) {
     /* register_player_creature @ 0x40D265 — ECX=1 selects SERPENT creature type.
      * Switch table: 1=SERPENT, 2=POISSON, 3=PIAF, 4=CHSOURIS, 5=TITI, 6=LAME.
      * Each calls setup_creature("PERSOS>", name, ...) to load OME/MAT/OBC.
-     * setup_creature chain not yet ported — log creature selection for now. */
+     * The models are loaded again by effect.c when a creature is placed
+     * (PLACEANIMAL), so the result here is only a warm-up. */
     {
         static const c8 *creature_names[] = {
             NULL, "SERPENT", "POISSON", "PIAF", "CHSOURIS", "TITI", "LAME"
@@ -1526,11 +1522,10 @@ b8 game_init(state_t *state) {
     /* ------------------------------------------------------------------ */
     /* Phase 32 — game_state / game_death_state from dword_4B70E8          */
     /* ------------------------------------------------------------------ */
-    print("game_init: wiring game_state / game_death_state\n");
-    /* dword_4B70E8 is a global entity table not yet in state_t.           *
-     * TODO: wire dword_4B70E8 → game_state → game_death_state @ 46C460   */
-    g_game_state       = g_dword_4B70E8;
-    g_game_death_state = g_game_state;
+    /* game_state = game_death_state = dword_4B70E8 (DKE.CFG FirstPerso,
+     * config_load_dke_cfg 0x45B3FE): the hero to boot with. New game
+     * (sub_43A63D) sets all three back to 0, so the port keeps the hero in
+     * actor_hero_id() (0 at start) and the script copy in lieu_enter. */
 
     /* ------------------------------------------------------------------ */
     /* Phase 33 — sub_46493B — player entity setup                         */
@@ -1635,15 +1630,20 @@ b8 game_init(state_t *state) {
                       g_gouraud_16bit_raw, g_gouraud_16bit_aligned);
             }
         }
-        /* sub_491FD0 @ 0x491FD0 — build gouraud 16-bit colour ramp
-         * (256-entry RGB565/555 interpolation table). Complex palette math — stub. */
+        /* sub_491FD0 @ 0x491FD0 — the gouraud colour ramp for 16-bit
+         * display modes (RGB565/555). Not needed: the port shades in 8-bit
+         * through the palette and converts to 32-bit at the end. */
     }
 
     /* ------------------------------------------------------------------ */
     /* Phase 43 — sub_45B207                                               */
     /* ------------------------------------------------------------------ */
     print("game_init: sub_45B207\n");
-    /* sub_45B207 @ 0x45B207 — small init (stub) */
+    /* sub_45B207 @ 0x45B207 — development hook, not needed: only when
+     * win.ini [DKE] HDISK is not TRUE (is_using_hdd == 0, never on a retail
+     * install) it reads "FirstObject : " and "obj%d : " from DKE.CFG and
+     * hands those objects out (sub_4654CE / sub_42639A). Retail DKE.CFG
+     * has FirstObject : 0 and no obj keys. */
 
     /* ------------------------------------------------------------------ */
     /* Phase 44 — display_weapons_inventory                                */
@@ -1731,7 +1731,7 @@ void game_init_set_ability(i32 creature_id, i32 slot, u8 mask_clear, u8 mask_set
  *
  * Builds file paths for entity mesh data (OME/MAT/OBC), then loads:
  *   - MAT file via mat_load (sub_45018B) — material/texture library
- *   - OBC file (sub_4538FB) — animation/bone cache (TODO: full parser)
+ *   - OBC file (sub_4538FB) — object hierarchy, parsed by obc.c
  *
  * Parameters (original __fastcall + stack):
  *   path_prefix : directory prefix, e.g. "PERSOS>" or "OBJETS>"

@@ -6,17 +6,11 @@
  *
  * Slice C — first pass (skeleton).
  *
- * Scope for this pass:
- *   1. Log the level path being loaded.
- *   2. Read L%02d.INF header bytes into a heap buffer (if present).
- *   3. Set state globals to sane defaults so subsequent code won't crash.
- *   4. Stub all heavy sub-function calls with // TODO: sub_XXXXXX comments.
- *
- * NOT ported in this pass:
- *   - Entity spawn / geometry parsing
- *   - Rendering setup (render_buffer, graphics_context wiring)
- *   - Full world_controller allocation (sub_46D305)
- *   - Texture-library wiring (dword_507480 / can_do_32k)
+ * scene_load_level ports scene_load_level_46DFEC phase by phase (the
+ * "Phase N" blocks below): the L%02d.INF / L%02d.DAT configuration, the
+ * world geometry and floor zones (sub_46D305, world.c), the camera
+ * backgrounds and palettes, the 2D animations (anim2d.c), the persona
+ * placement and the level script (lieu_enter).
  *
  * Asm parameter mapping:
  *   ECX = level_id (var_4 in IDA local frame)
@@ -35,11 +29,10 @@
  * Files loaded (per asm strings):
  *   DATAS>L%02d             — level asset folder existence check
  *   L%02d.INF               — level config header  (read in skeleton pass)
- *   L%02d.DAT               — level geometry data  (TODO)
- *   IMAGES/                 — level image directory (TODO)
- *   PAL/                    — level palette directory (TODO)
- *   ANIM2D/                 — 2-D animations directory (TODO)
- *   IM%02d.OME              — per-level overlay image (TODO)
+ *   L%02d.DAT               — per-camera zbuffer, lights, ambient
+ *   IMAGES/, PAL/           — camera backgrounds and palettes
+ *   ANIM2D/                 — 2-D animations (anim2d.c)
+ *   IM%02d.OME              — level props (object.c, "IM%02d" objects)
  */
 
 #include "gamma.h"
@@ -102,7 +95,7 @@ static i32 g_world_state = 0;
 
 /*
  * world_controller — opaque pointer to the level's world-control block.
- * Allocated/populated by sub_46D305 (TODO stub).
+ * Allocated/populated by sub_46D305 (world.c: g_world.world_controller).
  * 0 = not yet allocated (triggers memset of dword_543C60 in asm).
  * Mirrors asm symbol "world_controller".
  */
@@ -1076,8 +1069,8 @@ void weapon_resolve_conflicts(void *entity, void *weapon_obj) {
  * +0x50 slot. Special cases: weapon "27" → secondary OB54, weapons
  * "23"/"35"/"66"/"68" → FLAM effect, "32" → FLAM2 effect.
  *
- * Dependencies: setup_creature (not ported), particle_effect_buffer (not
- * ported). Structure preserved for when setup_creature lands. */
+ * The FLAM / FLAM2 meshes are loaded here but nothing draws them yet
+ * (the lance-feu flame). */
 void scene_weapon_entity_init(void *degrad_obj) { /* sub_472C5C @ 0x472C5C */
     if (!degrad_obj) return;
     u8 *obj = (u8 *)degrad_obj;
@@ -1148,9 +1141,8 @@ void scene_weapon_entity_init(void *degrad_obj) { /* sub_472C5C @ 0x472C5C */
  * entity+0x178. Resets frame counters on non-"armeb" nodes. When weapon
  * sub-type is 'B', updates creature ability table: clears bit 1, sets bit 2.
  * Finally stores weapon at entity+0xD64 and dispatches animation event.
- *
- * Dependencies: sub_474731 (entity-weapon property sync — not ported),
- * sub_4373EF (animation state dispatch — not ported). */
+ * sub_474731 is weapon_resolve_conflicts below; sub_4373EF is bone_link_slots
+ * (combat_player.c has the same link as bone_link). */
 void scene_weapon_entity_attach(void *entity, void *weapon_obj, i32 full_init) {
     /* sub_473756 @ 0x473756 */
     if (!entity || !weapon_obj) return;
@@ -2640,23 +2632,12 @@ i32 scene_load_level(i32 level_id) {
      * do proper depth un-normalisation and light-position shading. */
     scene_load_dat_config(level_id);
 
-    /* Inventory pass: log the level's object mesh + player mesh. Doesn't
-     * decode geometry yet — just proves the .OME chunk walker is happy
-     * and shows us how many atoms (body parts, objects) each mesh will
-     * need once the ATOMF decoder lands. */
+    /* The player mesh: MATR colours, then every geometry ATOMF. */
     {
-        c8 vpath[64];
         c8 host[512];
         const c8 *base = (state && state->game_path) ? state->game_path : ".";
         ome_file_t ome = {0};
 
-        /* Level object mesh. */
-        snprintf(vpath, sizeof(vpath),
-                 "DATAS>L%02d>IM%02d.OME", level_id, level_id);
-        if (ls_resolve_path(base, vpath, host, (i32)sizeof(host)) &&
-            model_ome_open(host, &ome)) {
-            model_ome_free(&ome);
-        }
         /* Player mesh — decode MATR colours then all geometry ATOMFs. */
         if (ls_resolve_path(base, "PERSOS>P00.OME", host, (i32)sizeof(host)) &&
             model_ome_open(host, &ome)) {
@@ -3673,8 +3654,9 @@ i32 scene_render(system_t *sys) {
 
         /* Player input -> locomotion request, read by sub_4193CC on the next
          * actor tick: forward/back set +0xCEC, left/right set +0xCF4. The
-         * walk/turn clips and their root motion move the actor. Stand-in
-         * for the input handlers sub_451BF9 / sub_4342C7 (not yet ported). */
+         * walk/turn clips and their root motion move the actor. Only the
+         * headless autopilot (DKE_AUTO*) drives it here; live input is
+         * sub_451BF9 / sub_4342C7 in combat_player.c. */
         entity_t *pe = g_player_entity;
         /* The keys stop driving the player while a script holds him: drop
          * the walk/turn they left in +0xCEC/+0xCF4 when the lock starts, or
