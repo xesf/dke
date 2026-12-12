@@ -45,8 +45,12 @@ static void convert_rgb_to_color_space(i32 ri, i32 gi, i32 bi, f64 *hue, f64 *sa
         *hue = 0.0;
     } else {
         f64 v = (r * 2.0 - g - b) / (sqrt((r - b) * (g - b) + (r - g) * (r - g)) * 2.0);
+        /* A grey whose saturation rounds to a hair above 0 gives 0/0 here.
+         * 0x40CB81 tests C0 alone, which an unordered compare also sets, so
+         * the NaN becomes -1.0 (hue pi, the colour stays grey). A plain
+         * "v < -1.0" keeps the NaN and leaves only the blue channel. */
         if (v > 1.0) v = 1.0;
-        if (v < -1.0) v = -1.0;
+        if (!(v >= -1.0)) v = -1.0;
         *hue = acos(v);
         if (g < b) *hue = 6.283185307179586 - *hue;
     }
