@@ -120,6 +120,11 @@ address in a comment.
 
 ### 9. Renderer fidelity
 
+- Done: textured face modes. In play the render mode is always 15 (every `Detail` maps to 15), so ATM face +0x30 & 15
+  indexes `alternative_palette_data` from its third entry. The data has four values: 7 (untextured gouraud, 0x497CD9),
+  15 (textured gouraud, 0x495BFA), 13 (textured, one GRD row from the face normal, 0x496833; the row is written by
+  sub_420D80 at face +0x34) and 12 (texel unshaded, 0x4972E0). Mode 13 is on weapon blades (`arme`, `armeb`), mode 12
+  on three faces of `mildos`; the change is a few pixels on a held sabre.
 - Done: colour-key texels. Material flag 0x200 (only P28 "CHEVEUX2" in the data) skips texels equal to the low flag byte (0x495B56).
 - Done: faces crossing the near plane are cut at cz = -32768 (0x49A790) in the in-game batch path, with shade and texel interpolated. The older single-model paths still drop them.
 - Done: matrix pose blend for CAN flag 0x800 (sub_415021, 0041553F, 0041560C, 00492AC0 to 00492F30, snapshot at

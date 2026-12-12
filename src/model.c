@@ -577,7 +577,8 @@ static void fill_tri_shaded(const model_face_t *face, const mrw_vert_t *A,
             } else {
                 colour = base;
             }
-            i32 idx = grd[(colour * 64 + sh) & 0x3FFF];
+            i32 idx = (face->tex && face->shade_mode == 0) ? colour   /* 0x4972E0 */
+                                                            : grd[(colour * 64 + sh) & 0x3FFF];
             u32 rgb = 0xFF000000u | ((u32)pal[3 * idx + 2] << 16)
                                   | ((u32)pal[3 * idx + 1] << 8) | (u32)pal[3 * idx];
             plot_pixel(fb, fb_w, fb_h, x, y, 0, rgb, NULL, z_bmap);
@@ -768,7 +769,7 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
       else { ln = 1.0/sqrt(ln); Lx*=ln; Ly*=ln; Lz*=ln; } }
 
     static mrw_vert_t P[MRB_MAX_VERTS];
-    static struct { const model_face_t *f; i32 base; i64 key; i32 z; } F[MRB_MAX_FACES];
+    static struct { const model_face_t *f; i32 base; i64 key; i32 z; i32 it; } F[MRB_MAX_FACES];
     i32 nv = 0, nf = 0;
 
     for (i32 it = 0; it < n_items; it++) {
@@ -811,6 +812,7 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
             F[nf].f = face;
             F[nf].base = base;
             F[nf].z = items[it].zval;
+            F[nf].it = it;
             F[nf].key = P[base + face->i0].cz + P[base + face->i1].cz + P[base + face->i2].cz;
         }
     }
@@ -827,6 +829,24 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
         i32 b = F[i].base;
         g_actor_z = F[i].z;
         const mrw_vert_t *va = &P[b + face->i0], *vb = &P[b + face->i1], *vc = &P[b + face->i2];
+        mrw_vert_t flat[3];
+        if (face->tex && face->shade_mode == 1 && items[F[i].it].light_s >= 0 &&
+            va->shade >= 0 && vb->shade >= 0 && vc->shade >= 0) {
+            /* sub_420D80 @ 0x421340: one row for the face, from its normal
+             * with the vertex formula (0x496833 reads it at face +0x34). */
+            const i32 *M = items[F[i].it].m3, *L = items[F[i].it].light;
+            i64 nx = face->fn[0], ny = face->fn[1], nz = face->fn[2];
+            i64 ncx = (nx*M[0] + ny*M[3] + nz*M[6]) >> 14;
+            i64 ncy = (nx*M[1] + ny*M[4] + nz*M[7]) >> 14;
+            i64 ncz = (nx*M[2] + ny*M[5] + nz*M[8]) >> 14;
+            i64 d = ncx * L[0] + ncy * L[1] + ncz * L[2];
+            i64 S = items[F[i].it].light_s;
+            i64 I = d > 0 ? ((d >> 6) * S) >> 9 : (((-d) >> 6) * S) >> 8;
+            i32 row = (i32)((I >> 16) & 0xFF);
+            flat[0] = *va; flat[1] = *vb; flat[2] = *vc;
+            flat[0].shade = flat[1].shade = flat[2].shade = row > 63 ? 63 : row;
+            va = &flat[0]; vb = &flat[1]; vc = &flat[2];
+        }
         if (va->vis + vb->vis + vc->vis == 1 || va->vis + vb->vis + vc->vis == 2) {
             /* Crosses the near plane: cut it, then draw the pieces. */
             const mrw_vert_t *in[3] = { va, vb, vc };
@@ -1039,6 +1059,8 @@ const model_t *model_from_atm_atom(atm_atom_t *atom, const ome_matr_t *matr) {
         const ome_mat_t *mt = ome_matr_slot(matr, slot);
         model_face_t fc = {0};
         fc.two_sided = (f[14] & 0x20) == 0;            /* 0x4215A9 */
+        fc.shade_mode = (u8)(f[ATM_FACE_FLAGS] & 3);
+        fc.fn[0] = f[ATM_FACE_NX]; fc.fn[1] = f[ATM_FACE_NY]; fc.fn[2] = f[ATM_FACE_NZ];
         if (slot < 0 || !mt) {
             /* No material: gouraud on the colour ramp of the palette index
              * at +0x28 (sub_497CD9); +0x5C holds the same colour as RGB. */
