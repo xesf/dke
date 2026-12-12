@@ -63,6 +63,8 @@ void envfx_tick(i32 now) {
     s_level = (now - s_t_start) * (s_target - s_from) / (s_t_end - s_t_start) + s_from;
 }
 
+b8 envfx_camera_flash(void) { return s_frz || s_fgz || s_fbz; }
+
 b8 envfx_underwater(void) { return s_cfg.underwater != 0; }
 
 b8 envfx_active(void) {

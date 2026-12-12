@@ -547,6 +547,7 @@ static void scene_parse_envfx(const c8 *buf) {
         }
     }
     envfx_configure(&cfg);
+    g_render_mode_flag = cfg.underwater;           /* sub_457DD0: "underwater" or 0 */
 }
 
 /*
@@ -557,6 +558,7 @@ static void scene_parse_envfx(const c8 *buf) {
  */
 static void scene_load_dat_config(i32 level_id) {
     envfx_configure(NULL);          /* clear tint/flash of the previous level */
+    g_render_mode_flag = 0;
     const c8 *base = (state && state->game_path) ? state->game_path : ".";
     c8 vpath[64];
     snprintf(vpath, sizeof(vpath), "DATAS>L%02d>%c%02d.DAT",
@@ -719,6 +721,7 @@ static i32 scene_load_camera_backdrop(i32 level_id, i32 camera) {
     g_scene_bg_level = level_id;
     g_scene_camera   = camera;
     envfx_set_camera(camera);                      /* 0x46BE40, 0x40C010 */
+    if (envfx_camera_flash()) g_render_mode_flag = 2;   /* can_do_32k: stays until the next DAT */
     anim2d_load_camera(level_id, camera);          /* sub_4130FB */
     sfx_camera_changed();                          /* sub_46E883 tail */
 

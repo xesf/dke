@@ -44,6 +44,9 @@ void envfx_tick(i32 now);
  * (0x430081, see fx_bubbles_tick). */
 b8   envfx_underwater(void);
 
+/* can_do_32k 0x46BE40: the current camera has a flash colour. */
+b8   envfx_camera_flash(void);
+
 /* Is any of the effects active for the frame? */
 b8   envfx_active(void);
 

@@ -57,7 +57,8 @@ address in a comment.
 - Still to parse in `scene_load_dat_config`: clipzperso/clipzvague/multiclip (levels 30, 38, 39). They only pick the low-detail
   render path for far actors, a speed trade, so they matter most for the planned GPU renderer.
 - Underwater mode (level 35): warp 0042FADF in `envfx.c` and bubbles 00430081 in `fx.c` are in. The bubble spawn period
-  uses time since level start, not the player timer at +0xD5C. `g_render_mode_flag` is still never set (HUD parts).
+  uses time since level start, not the player timer at +0xD5C. `g_render_mode_flag` takes the DAT's `underwater`
+  value (sub_457DD0) and becomes 2 on a camera with a flash colour (can_do_32k), until the next level.
 - Low-detail actor path when multiclip is nonzero: 0042A5E3, 0042B63D, 0042B0A6.
 
 ### 4. Combat effects
