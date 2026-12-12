@@ -144,7 +144,9 @@ address in a comment.
   004168F0). The colour is 206 for a hero, 152 for the companion and 237 for anyone else (dword_4B2AB4), shaded
   per pixel through the GRD at level 64 - row - col (00416950, 00416320 mode 9). A line without a voice lasts
   2000 ms per subtitle line. The debug-only line log (`debug_enabled`) is not kept.
-- Smaller items: edge smoothing (004540AD, 004542FD).
+- Not needed: "edge smoothing" 004542FD / 004540AD. It runs only in 16-bit colour (a 3x3 average where two images
+  differ), and its only reference is the callback table sub_427C2B hands to the minigame DLLs (slot +0x120, beside
+  the font routine sub_416950). The game's own renderer never calls it.
 - Not needed: lip sync. The `bouche`/`coefbouche`/`gauche`/`droite`/`haut gauche`/`haut droite`/`bas` keys pick mouth
   vertices (sub_42DDED), and sub_42D81F moves them by the loudness of the playing voice. It runs from sub_4193CC only
   while entity +0xD88 != 0, and no code in the exe sets +0xD88: it is only cleared, by sub_4193CC and by the window
