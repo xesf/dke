@@ -128,7 +128,12 @@ address in a comment.
   bookkeeping at entity +0x78..+0x84. `DKE_NOSHADOW=1` turns them off.
 - Not needed: per-axis model scale `sub_48FCD0` (node +0x6C/+0x70/+0x74, 8.8 fixed point). Every node of the 223
   loadable `.OME` files holds 256, and the only runtime writer (effect types 3 to 6) writes 0x100.
-- Alpha and shaded 2D blits: 004774BC, 0047776C, 00477BB0, 004781E4, 0047826B, 004782DC.
+- Not needed: the "alpha and shaded 2D blits" are the renderer's blit callbacks, installed for 8-bit mode by
+  `__cfltcvt_init` (misnamed, 0x460CC9) and for 16-bit mode by sub_418679. 00477BB0 and 0047776C are the two shadow
+  composites `render_entity_bounds` picks between (`byte_4DD9C0`): darken through the ramp where the mask is 0xFF,
+  0047776C only over backdrop pixels; `shadow.c` does both in one pass. 004774BC is the depth-tested copy of an
+  actor baked into the backdrop (`render_entity_with_ui` 004024AF, one depth per actor from `calculate_model_scale`);
+  the port depth-tests every actor every frame. 004782DC, 004781E4 and 0047826B are the 16-bit versions.
 - Done: foot ordering on idle restarts (`sub_41AD23`, 0041FB48). The leading foot along the facing becomes the planted
   node +0xF8 when the idle state restarts from a non-idle clip or from state 3.
 - Done: adaptive shadow level (00406B51, 00406C30, in `actor_update_timing`). Every 10 frames, below 17 fps one actor's
