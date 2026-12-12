@@ -83,7 +83,9 @@ address in a comment.
   The port runs the steps one frame at a time instead of a blocking loop, mixes in RGB instead of the 6-bit
   palette (`color_lookup`), and does not give the new form the old one's weapon while it plays. The 16-bit
   path 0042EA19 is not needed (the port always takes the 8-bit one). `DKE_TRANSFORM=<frame>` runs it headless.
-- Done (`src/cjr.c`): the CJR big-animation player for LIEU op 17. CJR files are Autodesk FLC; only DELTA_FLC chunks occur.
+- Done (`src/cjr.c`): the CJR big-animation player for LIEU op 17. CJR files are Autodesk FLC. Frame 0 (palette, BYTE_RUN and
+  stamp chunks) is never applied, by the original either: the animation plays over the room's backdrop, and every later
+  frame of the four files is one DELTA_FLC chunk. So the other chunk decoders (004552A0 to 00455840) need no port.
   Room and camera changes (cases 9, 10) and ESC wait while it runs. The fall offset of sub_454690 is skipped: it writes through
   `dword_4F91CC`, which nothing in the binary ever sets (null), so it looks dead.
 
