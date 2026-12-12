@@ -888,10 +888,8 @@ static void inv_fill_windows(i32 first) {
         w->qty = (S.mode == INV_MODE_PICKUP) ? e->pending : e->qty;
         if (id >= 0 && id < 100) memcpy(w->rest, S.rest_ang[id], sizeof(w->rest));
         memcpy(w->ang, w->rest, sizeof(w->ang));
-        /* TODO engine: 0x100075B0 load OBJETS>%.4s.OME (or .COB / .OBC) and
-         * #OBJETS>%.4s>%.4s.MAT; centre on bbox (0x10007B30); camera eye
-         * distance = (bbox depth << 14) / 0xA00 * ratio[variant*id], doubled
-         * when the child node is "armeb" (0x10007430). */
+        /* 0x100075B0 / 0x10007430: the preview model and its eye
+         * distance are set up by inv_model_load / inv_draw_model. */
         S.dirty |= 1 << k;
     }
 }
@@ -1062,8 +1060,8 @@ i32 inventory_screen_frame(const inv_input_t *in, u32 now_ms) {
         S.prev_ms = now_ms;
     }
     /* draw: background, windows (bg save rb2 (160(k-1),320), model via
-     * create_entity_texture into the 160x160 viewport, spot light + zoom
-     * when selected, frame rb2 (160,0)-(319,158) when equipped, qty/hotkey/
+     * create_entity_texture into the 160x160 viewport, spot light when
+     * selected, frame rb2 (160,0)-(319,158) when equipped, qty/hotkey/
      * ammo badges), list (OBJNAME, font 7, highlight 0x80, rows of windows
      * darkened), thumb, description, spinners, cursor. */
     S.thumb_y = S.count ? 122 + (S.scroll + S.sel - 1) * 180 / S.count : 122;
@@ -1335,8 +1333,26 @@ static void inv_model_load(inv_model_t *m, i32 id) {
     m->id = id;
 }
 
+/* sub_491470 @ 0x491470: a node's bounding radius, the farthest vertex of
+ * its atoms from the node origin (node +0x14). */
+static u32 node_radius(const obc_node_t *n) {
+    f64 best = 0;
+    b8 any = 0;
+    for (i32 l = 0; l < 3; l++) {
+        const atm_atom_t *a = n->atom[l];
+        if (!a || !a->verts) continue;
+        any = 1;
+        for (i32 i = 0; i < a->vert_count; i++) {
+            const i32 *v = a->verts + (size_t)i * ATM_VERT_STRIDE;
+            f64 q = (f64)v[1] * v[1] + (f64)v[2] * v[2] + (f64)v[0] * v[0];
+            if (q > best) best = q;
+        }
+    }
+    return any ? (u32)(i64)sqrt(fabs(best)) : 0;
+}
+
 /* Draw one window's item: centred on its bounds, turned by the window's
- * angles, lit from the viewer, scaled to fit the 160x160 window. */
+ * angles, lit from the viewer, at the original's eye distance. */
 static void inv_draw_model(const inv_model_t *m, const inv_window_t *w, i32 k, i32 sel) {
     if (!m->root || !state) return;
     const u8 *pal = g_bg[0] ? g_bg[0]->palette : NULL;
@@ -1348,15 +1364,24 @@ static void inv_draw_model(const inv_model_t *m, const inv_window_t *w, i32 k, i
     r->rot[0] = r->rot[1] = r->rot[2] = 0;
     i32 mn[3], mx[3];
     obc_node_bounds(r, mn, mx);
-    f64 ex = 0;
-    for (i32 c = 0; c < 3; c++) { f64 h = (mx[c] - mn[c]) / 2.0; ex += h * h; }
-    ex = sqrt(ex);
-    if (ex < 1) ex = 1;
     r->pos[0] = -(mn[0] + mx[0]) / 2; r->pos[1] = -(mn[1] + mx[1]) / 2; r->pos[2] = -(mn[2] + mx[2]) / 2;
 
-    const i32 gscale = 0x8000;
-    f64 fit = sel ? 70.0 : 60.0;                     /* the selected window zooms */
-    i32 D = (i32)(ex * (gscale / 16384.0) * 512.0 / fit);
+    /* 0x10007430: the eye distance. The first node down the child chain
+     * with a bounding radius (sub_491470: farthest vertex) gives
+     * (radius << 14) / 0xA00, doubled when its child is "armeb", times
+     * ratio[variant * id] (variant 2 for a 'Q' item, else 1). The view
+     * cameras (0x10007390) project with scale 0x5DC0. */
+    const i32 gscale = 0x5DC0;
+    const obc_node_t *rn = r;
+    u32 rad = node_radius(rn);
+    while (!rad && rn->child) { rn = rn->child; rad = node_radius(rn); }
+    u32 d = (rad << 14) / 0xA00;
+    if (rn->child && strcmp(rn->child->name, "armeb") == 0) d += d;
+    const c8 *nm = (w->inv_index >= 0 && w->inv_index < INV_SLOTS) ? g_inv[w->inv_index].name : "";
+    i32 vi = (nm[0] == 'Q' ? 2 : 1) * m->id;
+    f64 ratio = (vi >= 0 && vi < 200 && S.ratio[vi] > 0) ? S.ratio[vi] : 1.0;
+    i32 D = (i32)((f64)(i32)d * ratio);
+    if (D < 1) D = 1;
 
     static model_draw_t items[64];
     i32 n = 0;
@@ -1392,7 +1417,9 @@ static void inv_draw_model(const inv_model_t *m, const inv_window_t *w, i32 k, i
         sp--; nd = stack_n[sp]; cur = stack_m[sp];
     }
     model_set_center(WIN_X[k] + 80, WIN_Y[k] + 80);
+    model_set_clip(WIN_X[k], WIN_Y[k], WIN_X[k] + 159, WIN_Y[k] + 159);
     model_render_batch(items, n, gscale, NULL, NULL, pal, g_grd, 0, 0, 0);
+    model_set_clip(0, 0, -1, -1);
     model_set_center(320, 240);
     for (i32 c = 0; c < 3; c++) { r->pos[c] = save_pos[c]; r->rot[c] = save_rot[c]; }
 }

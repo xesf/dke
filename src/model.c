@@ -152,6 +152,16 @@ static i32     g_zstamp_val = 0;
 static i32 g_model_cx = 320, g_model_cy = 240;
 void model_set_center(i32 cx, i32 cy) { g_model_cx = cx; g_model_cy = cy; }
 
+/* Optional clip rectangle (inclusive); x1 < x0 = none. The inventory draws
+ * each item into its own 160x160 viewport (create_entity_texture). */
+static i32 g_clip_x0 = 0, g_clip_y0 = 0, g_clip_x1 = -1, g_clip_y1 = -1;
+void model_set_clip(i32 x0, i32 y0, i32 x1, i32 y1) {
+    g_clip_x0 = x0; g_clip_y0 = y0; g_clip_x1 = x1; g_clip_y1 = y1;
+}
+static inline b8 clipped(i32 x, i32 y) {
+    return g_clip_x1 >= g_clip_x0 && (x < g_clip_x0 || x > g_clip_x1 || y < g_clip_y0 || y > g_clip_y1);
+}
+
 void model_set_zstamp(bmap_t *zb, i32 value) {
     g_zstamp = (value >= 0) ? zb : NULL;
     g_zstamp_val = value;
@@ -161,7 +171,7 @@ static void plot_pixel(u32 *fb, i32 fb_w, i32 fb_h,
                        i32 x, i32 y, i32 depth,
                        u32 colour,
                        const bmap_t *l_bmap, const bmap_t *z_bmap) {
-    if ((u32)x >= (u32)fb_w || (u32)y >= (u32)fb_h) return;
+    if ((u32)x >= (u32)fb_w || (u32)y >= (u32)fb_h || clipped(x, y)) return;
     if (g_actor_z >= 0) {
         if (z_bmap && (u32)g_actor_z < sample_depth(z_bmap, x, y)) return;
         fb[y * fb_w + x] = colour;

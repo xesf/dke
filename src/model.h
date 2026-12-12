@@ -174,6 +174,8 @@ typedef struct {
 
 /* Screen point the batch projects the camera axis to (default 320, 240). */
 void model_set_center(i32 cx, i32 cy);
+/* Clip rectangle for the following draws (inclusive); x1 < x0 turns it off. */
+void model_set_clip(i32 x0, i32 y0, i32 x1, i32 y1);
 
 /* While value >= 0, every pixel drawn in depth mode also writes `value`
  * into zb (object Z stamp). Pass -1 to stop. */
