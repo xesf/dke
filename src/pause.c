@@ -11,9 +11,10 @@
  *   sub_41FAA2             0x41FAA2   stamp an entity with current_game_time
  *   update_entity_animation 0x41FAD1  shift the entity animation clocks by the time since the stamp
  *
- * Port notes: the DirectDraw display mode switch and apply_screen_gamma (0x40ACC0, gamma
- * package) are not ported, the timer history ring (dword_548B70..) is profiler data, and the
- * PrintScreen -> SCnnnnn.PCX capture (ls_save_pcx) is left out.
+ * Port notes: the DirectDraw display mode switch is not ported; render_game_background
+ * (0x40ACC0, the gamma picker's redraw) needs no port, since gamma_apply_pixels corrects every
+ * frame; the timer history ring (dword_548B70..) is profiler data, and the PrintScreen ->
+ * SCnnnnn.PCX capture (ls_save_pcx) is left out.
  *
  * Test hooks: DKE_PAUSE=<frame> presses P at that scene frame (the screen closes by itself
  * after DKE_PAUSE_MS, default 1500); DKE_PAUSE_TYPE=<word> types a cheat word then Enter;

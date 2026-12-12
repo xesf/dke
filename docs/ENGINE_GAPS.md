@@ -47,8 +47,10 @@ address in a comment.
 ### 2. Gamma and colour settings
 
 - Done (`src/gamma.c`, `src/gamecfg.c`, `src/main.c`): the colour picker maths (0040C920, 0040CA80, 0040CBF0) and
-  the `DKE.CFG` keys Brightness, Contrast, Saturation, Detail and Language. Not ported: the DirectDraw gamma ramp
-  `apply_screen_gamma` 0040ACC0.
+  the `DKE.CFG` keys Brightness, Contrast, Saturation, Detail and Language.
+- Not needed: 0040ACC0 is not a DirectDraw gamma ramp (the exe imports no gamma control). It is `render_game_background`,
+  the picker's preview: it redraws the scene through the corrected palette when a slider moves. The port corrects
+  every frame in `gamma_apply_pixels`, so the preview needs no extra step.
 
 ### 3. Level `.DAT` options and render modes
 
