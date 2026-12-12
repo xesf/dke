@@ -2,6 +2,11 @@
 ## A Dark Earth engine changes
 - List of all changes during public version releases
 
+## 0.2.0 - 2026-12-12
+
+### Platforms
+- 5f520d6 feat: Android build (NativeActivity) for phones and handhelds: gamepad, touch as the mouse, AAudio sound; `make android-install`, game data pushed with adb (platforms/android/README.md)
+
 ## 0.1.0 - 2026-12-12
 
 ### Gameplay
