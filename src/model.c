@@ -577,7 +577,7 @@ static void fill_tri_shaded(const model_face_t *face, const mrw_vert_t *A,
             } else {
                 colour = base;
             }
-            i32 idx = (face->tex && face->shade_mode == 0) ? colour   /* 0x4972E0 */
+            i32 idx = face->unshaded ? colour   /* 0x4972E0, 0x490C5E */
                                                             : grd[(colour * 64 + sh) & 0x3FFF];
             u32 rgb = 0xFF000000u | ((u32)pal[3 * idx + 2] << 16)
                                   | ((u32)pal[3 * idx + 1] << 8) | (u32)pal[3 * idx];
@@ -830,7 +830,7 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
         g_actor_z = F[i].z;
         const mrw_vert_t *va = &P[b + face->i0], *vb = &P[b + face->i1], *vc = &P[b + face->i2];
         mrw_vert_t flat[3];
-        if (face->tex && face->shade_mode == 1 && items[F[i].it].light_s >= 0 &&
+        if (face->flat && items[F[i].it].light_s >= 0 &&
             va->shade >= 0 && vb->shade >= 0 && vc->shade >= 0) {
             /* sub_420D80 @ 0x421340: one row for the face, from its normal
              * with the vertex formula (0x496833 reads it at face +0x34). */
@@ -1059,7 +1059,8 @@ const model_t *model_from_atm_atom(atm_atom_t *atom, const ome_matr_t *matr) {
         const ome_mat_t *mt = ome_matr_slot(matr, slot);
         model_face_t fc = {0};
         fc.two_sided = (f[14] & 0x20) == 0;            /* 0x4215A9 */
-        fc.shade_mode = (u8)(f[ATM_FACE_FLAGS] & 3);
+        fc.flat = (f[ATM_FACE_FLAGS] & 3) == 1;
+        fc.unshaded = (f[ATM_FACE_FLAGS] & 3) == 0;
         fc.fn[0] = f[ATM_FACE_NX]; fc.fn[1] = f[ATM_FACE_NY]; fc.fn[2] = f[ATM_FACE_NZ];
         if (slot < 0 || !mt) {
             /* No material: gouraud on the colour ramp of the palette index

@@ -27,10 +27,10 @@ therefore Hex-Rays guesses.
 | In the exe | 1343 |
 | Cited by address or name in `src/` | 637 |
 | Not cited, classified by hand: | 706 |
-| - ported under another name | 211 |
-| - partly ported | 31 |
+| - ported under another name | 222 |
+| - partly ported | 0 |
 | - missing | 0 |
-| - not needed | 464 |
+| - not needed | 484 |
 
 `tools/ida7/classification.json` holds the classification. Agents made it by reading the pseudocode. Large functions
 were read in full; small helpers were judged from name, size and callers. Check a verdict before you rely on it.
@@ -125,7 +125,10 @@ address in a comment.
   indexes `alternative_palette_data` from its third entry. The data has four values: 7 (untextured gouraud, 0x497CD9),
   15 (textured gouraud, 0x495BFA), 13 (textured, one GRD row from the face normal, 0x496833; the row is written by
   sub_420D80 at face +0x34) and 12 (texel unshaded, 0x4972E0). Mode 13 is on weapon blades (`arme`, `armeb`), mode 12
-  on three faces of `mildos`; the change is a few pixels on a held sabre.
+  on a few pieces (the shell casing, the flame, parts of P12, P47, P75, P96); the change is a few pixels on a held
+  sabre. Over all 223 readable `.OME` files the only other modes are 4 (four faces of the flame, colour 251 unshaded,
+  0x490C5E) and 0 (the `box` atoms in the low-detail slot, used only for shadow shapes). No face has the +0x2C flag
+  0x400 that sends 0x490C5E to its table variant 0x4954B0.
 - Done: colour-key texels. Material flag 0x200 (only P28 "CHEVEUX2" in the data) skips texels equal to the low flag byte (0x495B56).
 - Done: faces crossing the near plane are cut at cz = -32768 (0x49A790) in the in-game batch path, with shade and texel interpolated. The older single-model paths still drop them.
 - Done: matrix pose blend for CAN flag 0x800 (sub_415021, 0041553F, 0041560C, 00492AC0 to 00492F30, snapshot at

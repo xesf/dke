@@ -42,10 +42,12 @@ typedef struct {
     u8        two_sided; /* ATM +0x38 bit 0x20 clear: never back-face culled */
     u8        tu[3];
     u16       tv[3];
-    /* ATM +0x30 & 3 for textured faces (the alternative_palette_data
-     * table): 3 gouraud (0x495BFA), 1 one row from the face normal
-     * (0x496833), 0 the texel unshaded (0x4972E0). */
-    u8        shade_mode;
+    /* ATM +0x30 & 3 (the alternative_palette_data table): 3 gouraud
+     * (0x495BFA textured, 0x497CD9 ramp), 1 one row from the face normal
+     * (0x496833), 0 unshaded (0x4972E0 texel, 0x490C5E colour). Zero
+     * here means gouraud, the default. */
+    u8        flat;      /* & 3 == 1 */
+    u8        unshaded;  /* & 3 == 0 */
     i32       fn[3];     /* face normal, Q14 (ATM +0x18) */
 } model_face_t;
 

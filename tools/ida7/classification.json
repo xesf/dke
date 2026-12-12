@@ -933,51 +933,51 @@
   "addr": "00421AA0",
   "name": "sub_421AA0",
   "c_lines": 245,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "model.c:model_render_world / scene.c",
   "what": "World model render pipeline pieces (project, clip, raster setup); ported with approximated shading",
   "callers": "sub_420D80",
-  "impact": "Shading/lighting approximated (clamped key-light band), not engine-exact"
+  "impact": "Screen-edge polygon clipper; the port clips each triangle to the frame per pixel."
  },
  {
   "addr": "00421EC0",
   "name": "sub_421EC0",
   "c_lines": 70,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "model.c:model_render_world / scene.c",
   "what": "World model render pipeline pieces (project, clip, raster setup); ported with approximated shading",
   "callers": "sub_420D80",
-  "impact": "Shading/lighting approximated (clamped key-light band), not engine-exact"
+  "impact": "Screen-edge polygon clipper; the port clips each triangle to the frame per pixel."
  },
  {
   "addr": "004220A0",
   "name": "sub_4220A0",
   "c_lines": 43,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "model.c:model_render_world / scene.c",
   "what": "World model render pipeline pieces (project, clip, raster setup); ported with approximated shading",
   "callers": "sub_420D80",
-  "impact": "Shading/lighting approximated (clamped key-light band), not engine-exact"
+  "impact": "Screen-edge polygon clipper; the port clips each triangle to the frame per pixel."
  },
  {
   "addr": "00422130",
   "name": "sub_422130",
   "c_lines": 27,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "model.c:model_render_world / scene.c",
   "what": "World model render pipeline pieces (project, clip, raster setup); ported with approximated shading",
   "callers": "sub_420D80",
-  "impact": "Shading/lighting approximated (clamped key-light band), not engine-exact"
+  "impact": "Screen-edge polygon clipper; the port clips each triangle to the frame per pixel."
  },
  {
   "addr": "00422180",
   "name": "sub_422180",
   "c_lines": 147,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "model.c:model_render_world / scene.c",
   "what": "World model render pipeline pieces (project, clip, raster setup); ported with approximated shading",
   "callers": "sub_420D80",
-  "impact": "Shading/lighting approximated (clamped key-light band), not engine-exact"
+  "impact": "Screen-edge polygon clipper; the port clips each triangle to the frame per pixel."
  },
  {
   "addr": "004223D0",
@@ -1513,11 +1513,11 @@
   "addr": "0043253A",
   "name": "ls_set_restore_callback",
   "c_lines": 77,
-  "status": "PARTIAL",
-  "port": "libsys/movie.c:ls_play_movie",
+  "status": "PORTED",
+  "port": "src/movie.c",
   "what": "Real ls_play_movie (mislabelled): own CRH decoder; no fade, subtitles, correction, priority threads",
   "callers": "menu trailer, level scripts",
-  "impact": "Missing end fade, subtitles, colour correction"
+  "impact": null
  },
  {
   "addr": "00432742",
@@ -2433,11 +2433,11 @@
   "addr": "0045B361",
   "name": "config_load_dke_cfg_45B361",
   "c_lines": 139,
-  "status": "PARTIAL",
-  "port": "main.c:load_dke_config",
+  "status": "PORTED",
+  "port": "src/main.c, src/gamecfg.c",
   "what": "Parses DKE.CFG; port lacks Brightness/Contrast/Saturation/Language/Detail keys and script var-name table.",
   "callers": "ls_main",
-  "impact": "Detail/render_mode and display tuning from DKE.CFG ignored."
+  "impact": "Detail maps to render mode 15 for every value."
  },
  {
   "addr": "0045B98E",
@@ -6043,21 +6043,21 @@
   "addr": "00490C30",
   "name": "sub_490C30",
   "c_lines": 30,
-  "status": "PARTIAL",
-  "port": "src/model.c:fill_tri_shaded",
+  "status": "PORTED",
+  "port": "src/model.c:fill_tri_shaded (unshaded)",
   "what": "Flat-colour/untextured-flat triangle fill kernel; port draws every face through the shaded gouraud kernel",
   "callers": "sub_490C5E",
-  "impact": "Flat-shaded faces get gouraud ramp instead; small visual differences"
+  "impact": null
  },
  {
   "addr": "00490C5E",
   "name": "sub_490C5E",
   "c_lines": 802,
-  "status": "PARTIAL",
-  "port": "src/model.c:fill_tri_shaded",
+  "status": "PORTED",
+  "port": "src/model.c:fill_tri_shaded (unshaded)",
   "what": "Flat-colour/untextured-flat triangle fill kernel; port draws every face through the shaded gouraud kernel",
   "callers": "table:004B20A0o",
-  "impact": "Flat-shaded faces get gouraud ramp instead; small visual differences"
+  "impact": null
  },
  {
   "addr": "00491420",
@@ -6343,21 +6343,21 @@
   "addr": "004953D0",
   "name": "sub_4953D0",
   "c_lines": 68,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "Flat-colour/untextured-flat triangle fill kernel; port draws every face through the shaded gouraud kernel",
   "callers": "sub_4954B0",
-  "impact": "Flat-shaded faces get gouraud ramp instead; small visual differences"
+  "impact": "Flag 0x400 variant; no face in the data has the flag."
  },
  {
   "addr": "004954B0",
   "name": "sub_4954B0",
   "c_lines": 253,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "Flat-colour/untextured-flat triangle fill kernel; port draws every face through the shaded gouraud kernel",
   "callers": "sub_490C5E",
-  "impact": "Flat-shaded faces get gouraud ramp instead; small visual differences"
+  "impact": "Flag 0x400 variant; no face in the data has the flag."
  },
  {
   "addr": "00495AC8",
@@ -6373,38 +6373,38 @@
   "addr": "00495B56",
   "name": "JUMPOUT",
   "c_lines": 60,
-  "status": "PARTIAL",
-  "port": "src/model.c:fill_tri_shaded",
+  "status": "PORTED",
+  "port": "src/model.c:fill_tri_shaded (key_on)",
   "what": "Colour-key transparent (flag 0x200) pixel-loop variant of textured kernels; port has no index-0 skip",
   "callers": "sub_495BFA",
-  "impact": "Transparent texel faces (grates, leaves, hair cards) draw opaque black/solid"
+  "impact": null
  },
  {
   "addr": "00496738",
   "name": "BYTE1",
   "c_lines": 50,
-  "status": "PARTIAL",
-  "port": "src/model.c:fill_tri_shaded",
+  "status": "PORTED",
+  "port": "src/model.c:fill_tri_shaded (flat)",
   "what": "Colour-key transparent (flag 0x200) pixel-loop variant of textured kernels; port has no index-0 skip",
   "callers": "sub_496833",
-  "impact": "Transparent texel faces (grates, leaves, hair cards) draw opaque black/solid"
+  "impact": null
  },
  {
   "addr": "004967B1",
   "name": "JUMPOUT",
   "c_lines": 49,
-  "status": "PARTIAL",
-  "port": "src/model.c:fill_tri_shaded",
+  "status": "PORTED",
+  "port": "src/model.c:fill_tri_shaded (flat, key_on)",
   "what": "Colour-key transparent (flag 0x200) pixel-loop variant of textured kernels; port has no index-0 skip",
   "callers": "sub_496833",
-  "impact": "Transparent texel faces (grates, leaves, hair cards) draw opaque black/solid"
+  "impact": null
  },
  {
   "addr": "00496833",
   "name": "sub_496833",
   "c_lines": 941,
   "status": "PORTED",
-  "port": "src/model.c:fill_tri_shaded (shade_mode 1)",
+  "port": "src/model.c:fill_tri_shaded (flat)",
   "what": "Textured kernel variants (palette-offset lit / unlit texel) ; port has one lit affine textured kernel",
   "callers": "table:004C76ACo",
   "impact": null
@@ -6413,28 +6413,28 @@
   "addr": "00497188",
   "name": "BYTE1",
   "c_lines": 97,
-  "status": "PARTIAL",
-  "port": "src/model.c:fill_tri_shaded",
+  "status": "PORTED",
+  "port": "src/model.c:fill_tri_shaded (unshaded)",
   "what": "Colour-key transparent (flag 0x200) pixel-loop variant of textured kernels; port has no index-0 skip",
   "callers": "sub_4972E0",
-  "impact": "Transparent texel faces (grates, leaves, hair cards) draw opaque black/solid"
+  "impact": null
  },
  {
   "addr": "00497266",
   "name": "JUMPOUT",
   "c_lines": 48,
-  "status": "PARTIAL",
-  "port": "src/model.c:fill_tri_shaded",
+  "status": "PORTED",
+  "port": "src/model.c:fill_tri_shaded (unshaded, key_on)",
   "what": "Colour-key transparent (flag 0x200) pixel-loop variant of textured kernels; port has no index-0 skip",
   "callers": "sub_4972E0",
-  "impact": "Transparent texel faces (grates, leaves, hair cards) draw opaque black/solid"
+  "impact": null
  },
  {
   "addr": "004972E0",
   "name": "sub_4972E0",
   "c_lines": 936,
   "status": "PORTED",
-  "port": "src/model.c:fill_tri_shaded (shade_mode 0)",
+  "port": "src/model.c:fill_tri_shaded (unshaded)",
   "what": "Textured kernel variants (palette-offset lit / unlit texel) ; port has one lit affine textured kernel",
   "callers": "table:004C76A8o",
   "impact": null
@@ -6453,21 +6453,21 @@
   "addr": "004982F0",
   "name": "sub_4982F0",
   "c_lines": 12,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "Flat-colour/untextured-flat triangle fill kernel; port draws every face through the shaded gouraud kernel",
   "callers": "table:004C768Co",
-  "impact": "Flat-shaded faces get gouraud ramp instead; small visual differences"
+  "impact": "Face mode 5; no face in the data uses it."
  },
  {
   "addr": "00498330",
   "name": "sub_498330",
   "c_lines": 409,
-  "status": "PARTIAL",
-  "port": "src/model.c:model_render_world",
+  "status": "PORTED",
+  "port": "src/model.c:mrw_clip_near",
   "what": "Polygon clip against view frustum/near plane producing new vertices; port only culls and clamps to bbox",
   "callers": "sub_4938E0",
-  "impact": "Triangles crossing near plane are dropped instead of clipped; edge popping"
+  "impact": null
  },
  {
   "addr": "00498C68",
@@ -6623,11 +6623,11 @@
   "addr": "0049A790",
   "name": "sub_49A790",
   "c_lines": 37,
-  "status": "PARTIAL",
-  "port": "src/model.c:model_render_world",
+  "status": "PORTED",
+  "port": "src/model.c:mrw_clip_near",
   "what": "Edge-plane intersection vertex interpolation used by clipper; not ported",
   "callers": "sub_499CE0",
-  "impact": "Same as clipper: no clipped geometry"
+  "impact": null
  },
  {
   "addr": "0049A950",
@@ -6743,111 +6743,111 @@
   "addr": "0049AF50",
   "name": "HIWORD",
   "c_lines": 55,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "Inner pixel-loop pieces of 16-bit kernels (opaque / transparent); port uses RGBA32 path",
   "callers": "sub_49B086",
-  "impact": "Transparency variant missing as for 8-bit"
+  "impact": "16-bit colour kernel; the port renders the 8-bit path."
  },
  {
   "addr": "0049AFE0",
   "name": "JUMPOUT",
   "c_lines": 61,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "Inner pixel-loop pieces of 16-bit kernels (opaque / transparent); port uses RGBA32 path",
   "callers": "sub_49B086",
-  "impact": "Transparency variant missing as for 8-bit"
+  "impact": "16-bit colour kernel; the port renders the 8-bit path."
  },
  {
   "addr": "0049B086",
   "name": "sub_49B086",
   "c_lines": 1126,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "16-bit-colour twin of 8-bit textured/ramp kernel; port shades palette+GRD into RGBA32",
   "callers": "table:004C778Co",
-  "impact": "Colour-depth path absent; visually equal to 8-bit path"
+  "impact": "16-bit colour kernel; the port renders the 8-bit path."
  },
  {
   "addr": "0049BBB8",
   "name": "BYTE1",
   "c_lines": 45,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "Inner pixel-loop pieces of 16-bit kernels (opaque / transparent); port uses RGBA32 path",
   "callers": "sub_49BCC8",
-  "impact": "Transparency variant missing as for 8-bit"
+  "impact": "16-bit colour kernel; the port renders the 8-bit path."
  },
  {
   "addr": "0049BC39",
   "name": "JUMPOUT",
   "c_lines": 53,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "Inner pixel-loop pieces of 16-bit kernels (opaque / transparent); port uses RGBA32 path",
   "callers": "sub_49BCC8",
-  "impact": "Transparency variant missing as for 8-bit"
+  "impact": "16-bit colour kernel; the port renders the 8-bit path."
  },
  {
   "addr": "0049BCC8",
   "name": "sub_49BCC8",
   "c_lines": 941,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "16-bit-colour twin of 8-bit textured/ramp kernel; port shades palette+GRD into RGBA32",
   "callers": "table:004C7784o",
-  "impact": "Colour-depth path absent; visually equal to 8-bit path"
+  "impact": "16-bit colour kernel; the port renders the 8-bit path."
  },
  {
   "addr": "0049C620",
   "name": "BYTE1",
   "c_lines": 50,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "Inner pixel-loop pieces of 16-bit kernels (opaque / transparent); port uses RGBA32 path",
   "callers": "sub_49C727",
-  "impact": "Transparency variant missing as for 8-bit"
+  "impact": "16-bit colour kernel; the port renders the 8-bit path."
  },
  {
   "addr": "0049C6A0",
   "name": "JUMPOUT",
   "c_lines": 47,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "Inner pixel-loop pieces of 16-bit kernels (opaque / transparent); port uses RGBA32 path",
   "callers": "sub_49C727",
-  "impact": "Transparency variant missing as for 8-bit"
+  "impact": "16-bit colour kernel; the port renders the 8-bit path."
  },
  {
   "addr": "0049C727",
   "name": "sub_49C727",
   "c_lines": 936,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "16-bit-colour twin of 8-bit textured/ramp kernel; port shades palette+GRD into RGBA32",
   "callers": "table:004C7780o",
-  "impact": "Colour-depth path absent; visually equal to 8-bit path"
+  "impact": "16-bit colour kernel; the port renders the 8-bit path."
  },
  {
   "addr": "0049D064",
   "name": "BYTE1",
   "c_lines": 67,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "Inner pixel-loop pieces of 16-bit kernels (opaque / transparent); port uses RGBA32 path",
   "callers": "sub_49D110",
-  "impact": "Transparency variant missing as for 8-bit"
+  "impact": "16-bit colour kernel; the port renders the 8-bit path."
  },
  {
   "addr": "0049D110",
   "name": "__OFSUB__",
   "c_lines": 748,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "16-bit-colour twin of 8-bit textured/ramp kernel; port shades palette+GRD into RGBA32",
   "callers": "table:004C776Co",
-  "impact": "Colour-depth path absent; visually equal to 8-bit path"
+  "impact": "16-bit colour kernel; the port renders the 8-bit path."
  },
  {
   "addr": "0049D720",
@@ -6873,11 +6873,11 @@
   "addr": "0049D796",
   "name": "sub_49D796",
   "c_lines": 729,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c:fill_tri_shaded",
   "what": "16-bit-colour twin of 8-bit textured/ramp kernel; port shades palette+GRD into RGBA32",
   "callers": "table:004C7760o",
-  "impact": "Colour-depth path absent; visually equal to 8-bit path"
+  "impact": "16-bit colour kernel; the port renders the 8-bit path."
  },
  {
   "addr": "0049DFCC",
