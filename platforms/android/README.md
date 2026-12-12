@@ -30,6 +30,12 @@ make android-clean
 3. It links the manifest with `aapt2`.
 4. It aligns the APK and signs it with `apksigner`.
 
+The app icon is the game's own logo (`DATAS/MENUS/DKELOGO.CIF`) when the
+build finds the game data in `bin/game`, or in the folder that `DKE_GAME_DIR`
+names. `tools/android_icon.py` decodes it at build time, so the game's art is
+never committed. Without the game data, the build uses the drawn icon in
+`res/`.
+
 To build one ABI only, set `ABIS`, for example `ABIS=arm64-v8a make android`.
 
 To sign with a release key, set `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASS` and

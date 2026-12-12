@@ -1,7 +1,8 @@
 #!/bin/sh
 # Dark Earth — Android APK, built with the SDK's command-line tools only (no
 # Gradle): the NDK compiles libdke.so per ABI, javac and d8 the
-# activity, aapt2 links the manifest and the icon, apksigner signs.
+# activity, aapt2 links the manifest and the icon (the game's logo when
+# the game data is found, see below), apksigner signs.
 #
 #   platforms/android/build.sh [version]     → platforms/android/build/dke.apk
 #
@@ -62,7 +63,19 @@ javac -Xlint:-options --release 11 -classpath "$ANDROID_JAR" -d "$OUT/classes" \
 "$BT/d8" --release --min-api "$MIN_SDK" --lib "$ANDROID_JAR" --output "$OUT/dex" \
     $(find "$OUT/classes" -name '*.class')
 
-"$BT/aapt2" compile --dir "$HERE/res" -o "$OUT/res.zip"
+# The icon: the game's own logo when the player's copy is at hand
+# (DKE_GAME_DIR, default bin/game), else the drawn icon in res/. The logo is
+# made at build time so the game's art never goes into git.
+RES=$HERE/res
+GAME_DIR=${DKE_GAME_DIR:-$HERE/../../bin/game}
+LOGO=$(find "$GAME_DIR" -maxdepth 3 -ipath '*/datas/menus/dkelogo.cif' 2>/dev/null | head -1)
+if [ -n "$LOGO" ]; then
+    rm -rf "$OUT/res-game"
+    python3 "$HERE/../../tools/android_icon.py" --logo "$LOGO" --out "$OUT/res-game" >/dev/null
+    RES=$OUT/res-game
+    echo "Icon from $LOGO"
+fi
+"$BT/aapt2" compile --dir "$RES" -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$ANDROID_JAR" \
     --manifest "$HERE/AndroidManifest.xml" -R "$OUT/res.zip" \
     --min-sdk-version "$MIN_SDK" --target-sdk-version "$TARGET_SDK" \
