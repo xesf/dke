@@ -20,16 +20,17 @@ database (`tools/ida7/names.idc`, `tools/ida7/types.h`) and writes these files t
 The dump does not carry the IDA 9 prototypes and comments: the MCP server cannot export them. Argument types are
 therefore Hex-Rays guesses.
 
-## Coverage (2026-11-01)
+## Coverage (2026-12-12)
 
 | | Functions |
 |---|---|
 | In the exe | 1343 |
 | Cited by address or name in `src/` | 637 |
-| Ported under another name | 132 |
-| Partly ported | 63 |
-| Missing | 68 |
-| Not needed | 443 |
+| Not cited, classified by hand: | 706 |
+| - ported under another name | 211 |
+| - partly ported | 31 |
+| - missing | 0 |
+| - not needed | 464 |
 
 `tools/ida7/classification.json` holds the classification. Agents made it by reading the pseudocode. Large functions
 were read in full; small helpers were judged from name, size and callers. Check a verdict before you rely on it.

@@ -253,31 +253,31 @@
   "addr": "004067EA",
   "name": "update_game_timing_state",
   "c_lines": 108,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/effect.c, src/effect.h",
   "what": "Timer-stack pop after pause/menu: shifts entity, effect, object, world and level timers by the paused duration.",
   "callers": "ls_main,process_menu",
-  "impact": "After pausing or closing a menu, timers jump by the elapsed real time; cooldowns, level timer and animations skip ahead."
+  "impact": null
  },
  {
   "addr": "00406B51",
   "name": "synchronize_entity_combat_modes",
   "c_lines": 44,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/actor.c",
   "what": "Adaptive mesh LOD: lowers or raises entity+0x94 detail level (1..3) from measured frame rate.",
   "callers": "sub_461468",
-  "impact": "No frame-rate-driven LOD change; entity LOD stays at 2. Minor visual only."
+  "impact": null
  },
  {
   "addr": "00406C30",
   "name": "synchronize_entity_combat_modes_up",
   "c_lines": 43,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/actor.c",
   "what": "Adaptive mesh LOD: lowers or raises entity+0x94 detail level (1..3) from measured frame rate.",
   "callers": "sub_461468",
-  "impact": "No frame-rate-driven LOD change; entity LOD stays at 2. Minor visual only."
+  "impact": null
  },
  {
   "addr": "00406D09",
@@ -333,51 +333,51 @@
   "addr": "0040A280",
   "name": "check_keyboard_letter",
   "c_lines": 13,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/pause.c",
   "what": "P-key pause screen: random DATAS>GLOBAL image, key-sequence cheat codes (FORTYTWO easy mode, BIGHEAD/BIGFOOT/DWARF model overrides), PrintScreen PCX save.",
   "callers": "display_pause_screen",
-  "impact": "No pause screen; P does nothing. Cheat/easy mode and model overrides unavailable."
+  "impact": null
  },
  {
   "addr": "0040A2B0",
   "name": "display_pause_screen",
   "c_lines": 289,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/pause.c, src/pause.h",
   "what": "P-key pause screen: random DATAS>GLOBAL image, key-sequence cheat codes (FORTYTWO easy mode, BIGHEAD/BIGFOOT/DWARF model overrides), PrintScreen PCX save.",
   "callers": "process_menu",
-  "impact": "No pause screen; P does nothing. Cheat/easy mode and model overrides unavailable."
+  "impact": null
  },
  {
   "addr": "0040ACC0",
   "name": "render_game_background",
   "c_lines": 36,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/menu/gamma.c, src/pause.c",
   "what": "Gamma picker: brightness, contrast and saturation sliders with mouse, writes DKEGAME.CFG values.",
   "callers": "handle_screen_gamma_picker",
-  "impact": "First-run gamma picker absent; brightness/contrast/saturation are stored but never editable or applied."
+  "impact": null
  },
  {
   "addr": "0040ADE0",
   "name": "handle_screen_gamma_picker",
   "c_lines": 196,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/menu/gamma.c, src/menu/screens.h",
   "what": "Gamma picker: brightness, contrast and saturation sliders with mouse, writes DKEGAME.CFG values.",
   "callers": "menu_process_gamma,process_menu",
-  "impact": "First-run gamma picker absent; brightness/contrast/saturation are stored but never editable or applied."
+  "impact": null
  },
  {
   "addr": "0040B550",
   "name": "apply_ui_theme",
   "c_lines": 282,
-  "status": "PARTIAL",
-  "port": "libsys/graphics/colour_tables.c",
+  "status": "PORTED",
+  "port": "src/envfx.c:envfx_apply_pixels",
   "what": "Builds 16-bit colour LUTs from palette with envred/envgreen/envblue theme tint; port uses direct XRGB so tint is not applied.",
   "callers": "apply_screen_gamma,process_mainmenu_437EB7,render_game_background,sub_42701B,sub_4355E0,sub_43E038,sub_46E883,update_gam",
-  "impact": "Per-level environment colour tint not applied; values small, subtle colour difference."
+  "impact": "The environment tint is applied per pixel at blit time."
  },
  {
   "addr": "0040BCA0",
@@ -393,11 +393,11 @@
   "addr": "0040C010",
   "name": "apply_palette_transformation_2",
   "c_lines": 69,
-  "status": "PARTIAL",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/envfx.c:envfx_apply_pixels",
   "what": "8-bit palette remap with theme tint offsets; tint not applied in port.",
   "callers": "process_mainmenu_437EB7,sub_42701B,sub_43E038,sub_46E883",
-  "impact": "Same env tint gap; subtle."
+  "impact": null
  },
  {
   "addr": "0040C160",
@@ -443,31 +443,31 @@
   "addr": "0040C920",
   "name": "update_palette",
   "c_lines": 49,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/gamma.c, src/gamma.h",
   "what": "Apply brightness, contrast and saturation to palette entries via RGB<->HSI-like conversion.",
   "callers": "update_palette_with_default_colors",
-  "impact": "Gamma/colour settings from DKEGAME.CFG have no effect on rendering."
+  "impact": null
  },
  {
   "addr": "0040CA80",
   "name": "convert_rgb_to_color_space",
   "c_lines": 44,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/gamma.c",
   "what": "Apply brightness, contrast and saturation to palette entries via RGB<->HSI-like conversion.",
   "callers": "apply_screen_gamma,find_closest_palette_colors,sub_427C2B,update_palette",
-  "impact": "Gamma/colour settings from DKEGAME.CFG have no effect on rendering."
+  "impact": null
  },
  {
   "addr": "0040CBF0",
   "name": "process_color_values",
   "c_lines": 72,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/gamma.c",
   "what": "Apply brightness, contrast and saturation to palette entries via RGB<->HSI-like conversion.",
   "callers": "apply_screen_gamma,find_closest_palette_colors,sub_427C2B,update_palette",
-  "impact": "Gamma/colour settings from DKEGAME.CFG have no effect on rendering."
+  "impact": null
  },
  {
   "addr": "0040CE5A",
@@ -523,11 +523,11 @@
   "addr": "00410E8A",
   "name": "run_entity_callback",
   "c_lines": 16,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/combat_damage.c (projectile launch from the bone tip)",
   "what": "Bone-chain leaf world position for flame projectile launch (process_counter_attack).",
   "callers": "process_counter_attack",
-  "impact": "Part of unported enemy flame projectile."
+  "impact": null
  },
  {
   "addr": "00410F49",
@@ -543,41 +543,41 @@
   "addr": "004119B7",
   "name": "handle_input_and_execute_action",
   "c_lines": 13,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/combat_damage.c:combat_projectile_tick",
   "what": "Per-tick wrapper calling process_entity_direction_and_state (flame projectile flight) plus debug J-key counter-attack.",
   "callers": "sub_461468",
-  "impact": "Enemy flame projectile never flies or hits (see combat_damage.c TODO)."
+  "impact": null
  },
  {
   "addr": "00411C27",
   "name": "initialize_entity_positions",
   "c_lines": 28,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/fx.c, src/fx.h",
   "what": "Flame impact: 12 spark entities, 154-particle burst and its per-frame render (update_game_hud effect type 10).",
   "callers": "process_entity_direction_and_state",
-  "impact": "Flame weapon impact has no sparks or particle burst; no damage to player (-100 HP)."
+  "impact": null
  },
  {
   "addr": "00411D09",
   "name": "process_entity_random_transformations",
   "c_lines": 86,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/fx.c, src/fx.h",
   "what": "Flame impact: 12 spark entities, 154-particle burst and its per-frame render (update_game_hud effect type 10).",
   "callers": "process_entity_direction_and_state",
-  "impact": "Flame weapon impact has no sparks or particle burst; no damage to player (-100 HP)."
+  "impact": null
  },
  {
   "addr": "00411FE8",
   "name": "sub_411FE8",
   "c_lines": 248,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/fx.c",
   "what": "Flame impact: 12 spark entities, 154-particle burst and its per-frame render (update_game_hud effect type 10).",
   "callers": "update_game_hud",
-  "impact": "Flame weapon impact has no sparks or particle burst; no damage to player (-100 HP)."
+  "impact": null
  },
  {
   "addr": "00412B73",
@@ -643,41 +643,41 @@
   "addr": "0041553F",
   "name": "sub_41553F",
   "c_lines": 46,
-  "status": "PARTIAL",
-  "port": "actor.c:actor_blend_pose",
+  "status": "PORTED",
+  "port": "src/actor.c:m3_blend",
   "what": "Matrix-based pose blend (flag 0x800) between clips; port uses per-angle lerp only.",
   "callers": "sub_415021",
-  "impact": "Some clip transitions blend with slightly wrong in-between poses; cosmetic."
+  "impact": null
  },
  {
   "addr": "0041560C",
   "name": "sub_41560C",
   "c_lines": 78,
-  "status": "PARTIAL",
-  "port": "actor.c:actor_blend_pose",
+  "status": "PORTED",
+  "port": "src/actor.c:m3_power",
   "what": "Matrix-based pose blend (flag 0x800) between clips; port uses per-angle lerp only.",
   "callers": "sub_41553F",
-  "impact": "Some clip transitions blend with slightly wrong in-between poses; cosmetic."
+  "impact": null
  },
  {
   "addr": "0041599C",
   "name": "sub_41599C",
   "c_lines": 75,
-  "status": "PARTIAL",
-  "port": "actor.c:actor_blend_pose",
+  "status": "PORTED",
+  "port": "src/actor.c:m3_axis",
   "what": "Matrix-based pose blend (flag 0x800) between clips; port uses per-angle lerp only.",
   "callers": "sub_41560C",
-  "impact": "Some clip transitions blend with slightly wrong in-between poses; cosmetic."
+  "impact": null
  },
  {
   "addr": "00415C99",
   "name": "sub_415C99",
   "c_lines": 5,
-  "status": "PARTIAL",
-  "port": "actor.c:actor_blend_pose",
+  "status": "PORTED",
+  "port": "src/actor.c:det2",
   "what": "Matrix-based pose blend (flag 0x800) between clips; port uses per-angle lerp only.",
   "callers": "sub_41599C",
-  "impact": "Some clip transitions blend with slightly wrong in-between poses; cosmetic."
+  "impact": null
  },
  {
   "addr": "00415D80",
@@ -723,61 +723,61 @@
   "addr": "00416320",
   "name": "sub_416320",
   "c_lines": 139,
-  "status": "PARTIAL",
-  "port": "scene.c:scene_render (subtitle block)",
+  "status": "PORTED",
+  "port": "src/subtitle.c:subtitle_draw",
   "what": "Bitmap-glyph subtitle drawing in box 72..635 x 460; port word-wraps with engine font in its own bar.",
   "callers": "sub_416950",
-  "impact": "Subtitle look and position differ from original; text still shown."
+  "impact": null
  },
  {
   "addr": "004168F0",
   "name": "sub_4168F0",
   "c_lines": 28,
-  "status": "PARTIAL",
-  "port": "scene.c:scene_render (subtitle block)",
+  "status": "PORTED",
+  "port": "src/subtitle.c:subtitle_draw",
   "what": "Bitmap-glyph subtitle drawing in box 72..635 x 460; port word-wraps with engine font in its own bar.",
   "callers": "sub_415CC0,sub_416C10,sub_46BAEB,update_display_state",
-  "impact": "Subtitle look and position differ from original; text still shown."
+  "impact": null
  },
  {
   "addr": "00416950",
   "name": "sub_416950",
   "c_lines": 94,
-  "status": "PARTIAL",
-  "port": "scene.c:scene_render (subtitle block)",
+  "status": "PORTED",
+  "port": "src/subtitle.c:subtitle_draw",
   "what": "Bitmap-glyph subtitle drawing in box 72..635 x 460; port word-wraps with engine font in its own bar.",
   "callers": "sub_4168F0,sub_427C2B",
-  "impact": "Subtitle look and position differ from original; text still shown."
+  "impact": null
  },
  {
   "addr": "00417E40",
   "name": "sub_417E40",
   "c_lines": 23,
-  "status": "PARTIAL",
-  "port": "menu/persos.c:prs_fill_tri",
+  "status": "PORTED",
+  "port": "src/shadow.c:fill_tri",
   "what": "Polygon clip and flat fill for entity shadows; ported only for the PERSOS screen.",
   "callers": "check_entity_selection,render_entity_bounds",
-  "impact": "In-game actor shadows are not drawn."
+  "impact": "The port fills the shadow mask with its own rasteriser."
  },
  {
   "addr": "00418300",
   "name": "sub_418300",
   "c_lines": 44,
-  "status": "PARTIAL",
-  "port": "menu/persos.c:prs_fill_tri",
+  "status": "PORTED",
+  "port": "src/shadow.c:fill_tri",
   "what": "Polygon clip and flat fill for entity shadows; ported only for the PERSOS screen.",
   "callers": "sub_417E80",
-  "impact": "In-game actor shadows are not drawn."
+  "impact": "The port fills the shadow mask with its own rasteriser."
  },
  {
   "addr": "00418470",
   "name": "sub_418470",
   "c_lines": 27,
-  "status": "PARTIAL",
-  "port": "menu/persos.c:prs_fill_tri",
+  "status": "PORTED",
+  "port": "src/shadow.c:fill_tri",
   "what": "Polygon clip and flat fill for entity shadows; ported only for the PERSOS screen.",
   "callers": "sub_417E80",
-  "impact": "In-game actor shadows are not drawn."
+  "impact": "The port fills the shadow mask with its own rasteriser."
  },
  {
   "addr": "00418BA3",
@@ -823,41 +823,41 @@
   "addr": "0041FAA2",
   "name": "sub_41FAA2",
   "c_lines": 13,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/pause.c",
   "what": "Entity animation clock resync (set_display_mode / pause resume): shifts entity timers by elapsed time.",
   "callers": "set_display_mode",
-  "impact": "Entity clocks not shifted after pause or display-mode change."
+  "impact": null
  },
  {
   "addr": "0041FAD1",
   "name": "update_entity_animation",
   "c_lines": 16,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/pause.c",
   "what": "Entity animation clock resync (set_display_mode / pause resume): shifts entity timers by elapsed time.",
   "callers": "restore_display_mode,update_game_timing_state",
-  "impact": "Entity clocks not shifted after pause or display-mode change."
+  "impact": null
  },
  {
   "addr": "0041FB48",
   "name": "sub_41FB48",
   "c_lines": 50,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/actor_move.c",
   "what": "Walks bone parent chain for world position of the two foot bones; used by unported sub_41AD23.",
   "callers": "sub_41AD23",
-  "impact": "Walk/run restart foot ordering missing; minor animation foot-sync."
+  "impact": null
  },
  {
   "addr": "0041FF00",
   "name": "sub_41FF00",
   "c_lines": 110,
-  "status": "PARTIAL",
-  "port": "scene.c:scene_load_inf_pitch",
+  "status": "PORTED",
+  "port": "src/scene.c:scene_cam_look",
   "what": "Builds look-at rotation matrices for camera setup (sub_4204BF); port reads Q14 matrices from INF.",
   "callers": "sub_4204BF,sub_42BE0E",
-  "impact": "Only affects levels whose camera is built from the camera object; likely none."
+  "impact": "The camera-object path (sub_4204BF) only builds the CD world cache; the port reads the INF matrices."
  },
  {
   "addr": "0042035A",
@@ -903,11 +903,11 @@
   "addr": "00420990",
   "name": "sub_420D80",
   "c_lines": 167,
-  "status": "PARTIAL",
-  "port": "model.c:model_render_world / scene.c",
+  "status": "PORTED",
+  "port": "src/model.c:model_render_batch",
   "what": "World model render pipeline pieces (project, clip, raster setup); ported with approximated shading",
   "callers": "sub_420D80",
-  "impact": "Shading/lighting approximated (clamped key-light band), not engine-exact"
+  "impact": null
  },
  {
   "addr": "00420CE0",
@@ -1213,101 +1213,101 @@
   "addr": "0042A5E3",
   "name": "sub_42A5E3",
   "c_lines": 276,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/scene.c, src/shadow.c",
   "what": "Low-detail ('multiclip' game_state_flags) actor path: screen bbox plus scaled 128x128 fade sprite for far actors",
   "callers": "update_game_hud",
-  "impact": "Only when level multiclip config nonzero; port always renders full 3D actor"
+  "impact": null
  },
  {
   "addr": "0042B0A6",
   "name": "sub_42B0A6",
   "c_lines": 173,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/shadow.c, src/shadow.h",
   "what": "Low-detail ('multiclip' game_state_flags) actor path: screen bbox plus scaled 128x128 fade sprite for far actors",
   "callers": "update_game_hud",
-  "impact": "Only when level multiclip config nonzero; port always renders full 3D actor"
+  "impact": null
  },
  {
   "addr": "0042B63D",
   "name": "sub_42B63D",
   "c_lines": 142,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/shadow.h",
   "what": "Low-detail ('multiclip' game_state_flags) actor path: screen bbox plus scaled 128x128 fade sprite for far actors",
   "callers": "update_game_hud",
-  "impact": "Only when level multiclip config nonzero; port always renders full 3D actor"
+  "impact": null
  },
  {
   "addr": "0042BC7C",
   "name": "sub_42BC7C",
   "c_lines": 34,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/scene.c",
   "what": "Frame fade/crossfade between two buffers (64-step blend, palette-index darken) for world-tick transitions and dirty-rect blends",
   "callers": "sub_42BE0E (script op 42), update_overlay_effects",
-  "impact": "Script op 42 world step is TODO in lieu_cb; scripted fade-ins/crossfades absent"
+  "impact": null
  },
  {
   "addr": "0042BD44",
   "name": "sub_42BD44",
   "c_lines": 35,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/lieu_cb.c, src/scene.c",
   "what": "Frame fade/crossfade between two buffers (64-step blend, palette-index darken) for world-tick transitions and dirty-rect blends",
   "callers": "sub_42BE0E (script op 42), update_overlay_effects",
-  "impact": "Script op 42 world step is TODO in lieu_cb; scripted fade-ins/crossfades absent"
+  "impact": null
  },
  {
   "addr": "0042D03F",
   "name": "sub_42D03F",
   "c_lines": 189,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/fx.c",
   "what": "Per-frame 32-particle blood spray with gravity, z-tested vs depth buffer",
   "callers": "update_game_hud (case 0xA), play_sound_at_position",
-  "impact": "No blood particle spray on hits (TODO in combat_damage.c)"
+  "impact": null
  },
  {
   "addr": "0042EA19",
   "name": "sub_42EA19",
   "c_lines": 132,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "Frame fade/crossfade between two buffers (64-step blend, palette-index darken) for world-tick transitions and dirty-rect blends",
   "callers": "sub_42BE0E (script op 42), update_overlay_effects",
-  "impact": "Script op 42 world step is TODO in lieu_cb; scripted fade-ins/crossfades absent"
+  "impact": "16-bit path of the transform crossfade; the port always takes the 8-bit one."
  },
  {
   "addr": "0042EE82",
   "name": "sub_42EE82",
   "c_lines": 122,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/lieu_cb.c, src/scene.c",
   "what": "Frame fade/crossfade between two buffers (64-step blend, palette-index darken) for world-tick transitions and dirty-rect blends",
   "callers": "sub_42BE0E (script op 42), update_overlay_effects",
-  "impact": "Script op 42 world step is TODO in lieu_cb; scripted fade-ins/crossfades absent"
+  "impact": null
  },
  {
   "addr": "0042F31B",
   "name": "sub_42F31B",
   "c_lines": 41,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/fx.c, src/fx.h",
   "what": "Underwater/flash render modes: rising bubbles, wavy full-screen distortion, palette flicker",
   "callers": "sub_461468, update_overlay_effects, render_entity_with_ui",
-  "impact": "Levels with underwater config lack bubbles and wave distortion; render_mode_flag never set"
+  "impact": null
  },
  {
   "addr": "0042F565",
   "name": "sub_42F565",
   "c_lines": 94,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/envfx.c, src/envfx.h",
   "what": "Underwater/flash render modes: rising bubbles, wavy full-screen distortion, palette flicker",
   "callers": "sub_461468, update_overlay_effects, render_entity_with_ui",
-  "impact": "Levels with underwater config lack bubbles and wave distortion; render_mode_flag never set"
+  "impact": null
  },
  {
   "addr": "0042FA6D",
@@ -1323,21 +1323,21 @@
   "addr": "0042FADF",
   "name": "render_fullscreen_effect",
   "c_lines": 131,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/envfx.c, src/envfx.h",
   "what": "Underwater/flash render modes: rising bubbles, wavy full-screen distortion, palette flicker",
   "callers": "sub_461468, update_overlay_effects, render_entity_with_ui",
-  "impact": "Levels with underwater config lack bubbles and wave distortion; render_mode_flag never set"
+  "impact": null
  },
  {
   "addr": "00430081",
   "name": "sub_430081",
   "c_lines": 96,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/envfx.h, src/fx.c",
   "what": "Underwater/flash render modes: rising bubbles, wavy full-screen distortion, palette flicker",
   "callers": "sub_461468, update_overlay_effects, render_entity_with_ui",
-  "impact": "Levels with underwater config lack bubbles and wave distortion; render_mode_flag never set"
+  "impact": null
  },
  {
   "addr": "0043057C",
@@ -1353,61 +1353,61 @@
   "addr": "004305EF",
   "name": "sub_4305EF",
   "c_lines": 154,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/fx.c",
   "what": "Scaled transparent sprite blit for screen-space effect entity types 6-8",
   "callers": "update_game_hud",
-  "impact": "Billboard/sprite effect entities (types 6-8) not drawn"
+  "impact": null
  },
  {
   "addr": "00430D06",
   "name": "close_font",
   "c_lines": 10,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/movie.c (subtitles)",
   "what": "Cinematic subtitle (SBT) font load, render and cleanup",
   "callers": "ls_init_movie, ls_play_movie",
-  "impact": "Movie subtitles not shown"
+  "impact": null
  },
  {
   "addr": "004311BE",
   "name": "close_sbt",
   "c_lines": 21,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/movie.c (subtitles)",
   "what": "Cinematic subtitle (SBT) font load, render and cleanup",
   "callers": "ls_init_movie, ls_play_movie",
-  "impact": "Movie subtitles not shown"
+  "impact": null
  },
  {
   "addr": "00431216",
   "name": "draw_sbt_32k",
   "c_lines": 23,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/libsys/movie.c",
   "what": "Cinematic subtitle (SBT) font load, render and cleanup",
   "callers": "ls_init_movie, ls_play_movie",
-  "impact": "Movie subtitles not shown"
+  "impact": null
  },
  {
   "addr": "00431298",
   "name": "ls_extern_sbt",
   "c_lines": 101,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/movie.c (subtitles)",
   "what": "Cinematic subtitle (SBT) font load, render and cleanup",
   "callers": "ls_init_movie, ls_play_movie",
-  "impact": "Movie subtitles not shown"
+  "impact": null
  },
  {
   "addr": "004314A2",
   "name": "clear_sbt_32k",
   "c_lines": 5,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/movie.c (subtitles)",
   "what": "Cinematic subtitle (SBT) font load, render and cleanup",
   "callers": "ls_init_movie, ls_play_movie",
-  "impact": "Movie subtitles not shown"
+  "impact": null
  },
  {
   "addr": "004314CB",
@@ -1453,11 +1453,11 @@
   "addr": "00431D38",
   "name": "cine_set_movie_correction_32k",
   "c_lines": 55,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/libsys/movie.c",
   "what": "Movie colour correction (brightness/contrast/gamma) lookup tables",
   "callers": "init_decompress, ls_set_movie_correction",
-  "impact": "Cinematic colour correction not applied; minor visual difference"
+  "impact": null
  },
  {
   "addr": "0043213E",
@@ -1553,21 +1553,21 @@
   "addr": "00432799",
   "name": "ls_set_movie_subtitles",
   "c_lines": 10,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/libsys/movie.h",
   "what": "Cinematic subtitle (SBT) font load, render and cleanup",
   "callers": "ls_init_movie, ls_play_movie",
-  "impact": "Movie subtitles not shown"
+  "impact": null
  },
  {
   "addr": "004327B2",
   "name": "ls_set_movie_correction",
   "c_lines": 30,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/libsys/movie.c, src/libsys/movie.h",
   "what": "Movie colour correction (brightness/contrast/gamma) lookup tables",
   "callers": "init_decompress, ls_set_movie_correction",
-  "impact": "Cinematic colour correction not applied; minor visual difference"
+  "impact": null
  },
  {
   "addr": "00432846",
@@ -1583,41 +1583,41 @@
   "addr": "00432A3B",
   "name": "cine_modify_rgb",
   "c_lines": 55,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/libsys/movie.c",
   "what": "Movie colour correction (brightness/contrast/gamma) lookup tables",
   "callers": "init_decompress, ls_set_movie_correction",
-  "impact": "Cinematic colour correction not applied; minor visual difference"
+  "impact": null
  },
  {
   "addr": "00432BE1",
   "name": "cine_get_hsi_value",
   "c_lines": 40,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/libsys/movie.c",
   "what": "Movie colour correction (brightness/contrast/gamma) lookup tables",
   "callers": "init_decompress, ls_set_movie_correction",
-  "impact": "Cinematic colour correction not applied; minor visual difference"
+  "impact": null
  },
  {
   "addr": "00432D7D",
   "name": "cine_get_rgb_value",
   "c_lines": 72,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/libsys/movie.c",
   "what": "Movie colour correction (brightness/contrast/gamma) lookup tables",
   "callers": "init_decompress, ls_set_movie_correction",
-  "impact": "Cinematic colour correction not applied; minor visual difference"
+  "impact": null
  },
  {
   "addr": "004330DD",
   "name": "cp_play_fade",
   "c_lines": 115,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/libsys/movie.c, src/libsys/movie.h",
   "what": "cp_play_fade: fade out last movie frame after playback",
   "callers": "ls_play_movie",
-  "impact": "Movies end without fade-out"
+  "impact": null
  },
  {
   "addr": "00434042",
@@ -1823,21 +1823,21 @@
   "addr": "0044D68C",
   "name": "sub_44D68C",
   "c_lines": 11,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/pause.c, src/sfx.c",
   "what": "Pause and resume all 50 sound channels around the pause screen (P key)",
   "callers": "process_input_command",
-  "impact": "No pause screen or pause key in port"
+  "impact": null
  },
  {
   "addr": "0044D6C9",
   "name": "sub_44D6C9",
   "c_lines": 11,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/pause.c, src/sfx.c",
   "what": "Pause and resume all 50 sound channels around the pause screen (P key)",
   "callers": "process_input_command",
-  "impact": "No pause screen or pause key in port"
+  "impact": null
  },
  {
   "addr": "0044D74B",
@@ -2073,21 +2073,21 @@
   "addr": "004540AD",
   "name": "sub_4540AD",
   "c_lines": 64,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "3x3 edge smoothing blend of 16bpp bitmaps (entity edge anti-alias); only reached via game-context vtable slot 288.",
   "callers": "sub_4542FD",
-  "impact": "Entity silhouettes lack the original edge smoothing; cosmetic."
+  "impact": "Edge smoothing: 16-bit only, reached only through the minigame DLL callback table."
  },
  {
   "addr": "004542FD",
   "name": "sub_4542FD",
   "c_lines": 53,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "3x3 edge smoothing blend of 16bpp bitmaps (entity edge anti-alias); only reached via game-context vtable slot 288.",
   "callers": "sub_427C2B",
-  "impact": "Entity silhouettes lack the original edge smoothing; cosmetic."
+  "impact": "Edge smoothing: 16-bit only, reached only through the minigame DLL callback table."
  },
  {
   "addr": "00454644",
@@ -2113,131 +2113,131 @@
   "addr": "00454690",
   "name": "sub_454690",
   "c_lines": 63,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/cjr.h, src/scene.c",
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "update_game_hud",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": null
  },
  {
   "addr": "00454810",
   "name": "sub_454810",
   "c_lines": 146,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/cjr.c, src/cjr.h",
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "sub_446E19",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": null
  },
  {
   "addr": "00454C30",
   "name": "sub_454C30",
   "c_lines": 27,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "sub_454690",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": "CJR frame 0 decoder; frame 0 is never applied."
  },
  {
   "addr": "00454CB0",
   "name": "sub_454CB0",
   "c_lines": 77,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/cjr.c, src/cjr.h",
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "sub_454E00",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": null
  },
  {
   "addr": "00454E00",
   "name": "sub_454E00",
   "c_lines": 55,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/cjr.h",
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "sub_454690",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": null
  },
  {
   "addr": "004552A0",
   "name": "sub_4552A0",
   "c_lines": 77,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "sub_454CB0",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": "CJR chunk type 4, only in frame 0, which is never applied."
  },
  {
   "addr": "004553B0",
   "name": "sub_4553B0",
   "c_lines": 177,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/cjr.c, src/cjr.h",
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "sub_454CB0",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": null
  },
  {
   "addr": "004555A0",
   "name": "sub_4555A0",
   "c_lines": 73,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "sub_454CB0",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": "CJR chunk type 11, absent from the data."
  },
  {
   "addr": "004556A0",
   "name": "sub_4556A0",
   "c_lines": 94,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "sub_454CB0",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": "CJR chunk type 12, absent from the data."
  },
  {
   "addr": "004557A0",
   "name": "cine_clear_movie_background__",
   "c_lines": 5,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "sub_454CB0, sub_4557B0",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": "CJR chunk type 13, absent from the data."
  },
  {
   "addr": "004557B0",
   "name": "sub_4557B0",
   "c_lines": 73,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "sub_454CB0",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": "CJR chunk type 15, only in frame 0, which is never applied."
  },
  {
   "addr": "00455840",
   "name": "sub_455840",
   "c_lines": 23,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "sub_454CB0",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": "CJR chunk type 16, absent from the data."
  },
  {
   "addr": "00455890",
   "name": "sub_455890",
   "c_lines": 9,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "CJR big-animation player: open/close .CJR+.OFF, per-frame chunk decoders, bounds, bonus-mode player drop motion.",
   "callers": "sub_41CCB7, sub_44A58B, sub_454CB0",
-  "impact": "CJR big animations never play; LIEU op 17 is a TODO; effect type 12 draws nothing."
+  "impact": "CJR chunk type 18 (stamp), only in frame 0."
  },
  {
   "addr": "00455E53",
@@ -2343,11 +2343,11 @@
   "addr": "00457DD0",
   "name": "sub_457DD0",
   "c_lines": 214,
-  "status": "PARTIAL",
-  "port": "scene.c:scene_load_dat_config",
+  "status": "PORTED",
+  "port": "src/scene.c:scene_load_dat_config",
   "what": "Parses level .DAT: cameras, light, clipz, colorlight, flash, env, multiclip; port reads only ncamera/ambient/zbuffer/light.",
   "callers": "sub_46D305",
-  "impact": "Clip-Z person/wave, coloured lights, flashes and env fades absent."
+  "impact": null
  },
  {
   "addr": "00458A57",
@@ -2623,21 +2623,21 @@
   "addr": "0046034D",
   "name": "sub_46034D",
   "c_lines": 18,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/combat_ai.c",
   "what": "P92 flying imp AI helpers (hit test on player, apply offset and animation); called from sub_45FD40.",
   "callers": "sub_45FD40",
-  "impact": "Flying imp enemy (type 0x5C) has no AI."
+  "impact": null
  },
  {
   "addr": "004603CB",
   "name": "sub_4603CB",
   "c_lines": 17,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/actor.h, src/actor_move.c",
   "what": "P92 flying imp AI helpers (hit test on player, apply offset and animation); called from sub_45FD40.",
   "callers": "sub_45FD40",
-  "impact": "Flying imp enemy (type 0x5C) has no AI."
+  "impact": null
  },
  {
   "addr": "004608A0",
@@ -2663,11 +2663,11 @@
   "addr": "00461AF6",
   "name": "sub_461AF6",
   "c_lines": 35,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/actor_move.c",
   "what": "Clears per-entity +0xD88 flag for player and companions, or sets viewport state 2.",
   "callers": "none (indirect/table)",
-  "impact": "Minor; stale flag state across scene resets."
+  "impact": null
  },
  {
   "addr": "00465830",
@@ -2793,11 +2793,11 @@
   "addr": "0046D0AF",
   "name": "sub_46C930",
   "c_lines": 10,
-  "status": "PARTIAL",
-  "port": "scene.c:scene_load_camera_backdrop",
+  "status": "PORTED",
+  "port": "src/model.c:plot_pixel (z_bmap)",
   "what": "Loads camera Z-depth image into render_buffer2; port loads Z but leaves it unused.",
   "callers": "sub_46D0AF, update_visual_effects",
-  "impact": "No depth occlusion of actors behind scenery."
+  "impact": "Actors are depth-tested against the camera Z image."
  },
  {
   "addr": "0046F89E",
@@ -2823,31 +2823,31 @@
   "addr": "0047306E",
   "name": "sub_47306E",
   "c_lines": 34,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "Saves per-level object position and rotation into table 4DCDA0 (34 levels x 6 variants).",
   "callers": "sub_4731C6",
-  "impact": "Dropped object positions not remembered across level changes."
+  "impact": "Keeps a dropped item position until the level is released; the per-level object reset does the same."
  },
  {
   "addr": "0047347E",
   "name": "sub_47347E",
   "c_lines": 29,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "Saves per-level object position and rotation into table 4DCDA0 (34 levels x 6 variants).",
   "callers": "process_menu",
-  "impact": "Dropped object positions not remembered across level changes."
+  "impact": "Debug object editor."
  },
  {
   "addr": "0047404E",
   "name": "sub_472B47",
   "c_lines": 99,
-  "status": "PARTIAL",
-  "port": "scene.c:scene_weapon_entity_attach",
+  "status": "PORTED",
+  "port": "src/combat_player.c:weapon_link",
   "what": "Attaches object to entity (detaches previous, picks armeb chain, zeroes offsets); port covers sub_473756 form only.",
   "callers": "sub_41AED1",
-  "impact": "Item equip path may miss detach of previous item."
+  "impact": null
  },
  {
   "addr": "00474900",
@@ -2923,41 +2923,41 @@
   "addr": "00476E86",
   "name": "sub_476E86",
   "c_lines": 33,
-  "status": "MISSING",
+  "status": "SKIP",
   "port": null,
   "what": "On level load marks object slots from other levels for removal and clears carried-over flags.",
   "callers": "scene_load_savegame_level_43B9ED",
-  "impact": "Object slots may persist wrongly between levels."
+  "impact": "Keeps a dropped item position until the level is released; the per-level object reset does the same."
  },
  {
   "addr": "004774BC",
   "name": "sub_4774BC",
   "c_lines": 220,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "libsys/graphics/graphic.c:ls_bit_move",
   "what": "Pointer-table sprite blit kernels (8bpp and 16bpp, plain/shaded/alpha); port has copy and colour-key only.",
   "callers": "__cfltcvt_init",
-  "impact": "Alpha and shaded 2D blits not implemented."
+  "impact": "Blit callback: depth-tested copy of a baked actor; the port depth-tests every frame."
  },
  {
   "addr": "0047776C",
   "name": "sub_47776C",
   "c_lines": 387,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "libsys/graphics/graphic.c:ls_bit_move",
   "what": "Pointer-table sprite blit kernels (8bpp and 16bpp, plain/shaded/alpha); port has copy and colour-key only.",
   "callers": "__cfltcvt_init",
-  "impact": "Alpha and shaded 2D blits not implemented."
+  "impact": "Blit callback: shadow composite, done in shadow.c."
  },
  {
   "addr": "00477BB0",
   "name": "sub_477BB0",
   "c_lines": 272,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "libsys/graphics/graphic.c:ls_bit_move",
   "what": "Pointer-table sprite blit kernels (8bpp and 16bpp, plain/shaded/alpha); port has copy and colour-key only.",
   "callers": "__cfltcvt_init",
-  "impact": "Alpha and shaded 2D blits not implemented."
+  "impact": "Blit callback: shadow composite, done in shadow.c."
  },
  {
   "addr": "00477E28",
@@ -2993,31 +2993,31 @@
   "addr": "004781E4",
   "name": "sub_4781E4",
   "c_lines": 55,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "libsys/graphics/graphic.c:ls_bit_move",
   "what": "Pointer-table sprite blit kernels (8bpp and 16bpp, plain/shaded/alpha); port has copy and colour-key only.",
   "callers": "sub_418679",
-  "impact": "Alpha and shaded 2D blits not implemented."
+  "impact": "16-bit blit callback."
  },
  {
   "addr": "0047826B",
   "name": "sub_47826B",
   "c_lines": 45,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "libsys/graphics/graphic.c:ls_bit_move",
   "what": "Pointer-table sprite blit kernels (8bpp and 16bpp, plain/shaded/alpha); port has copy and colour-key only.",
   "callers": "sub_418679",
-  "impact": "Alpha and shaded 2D blits not implemented."
+  "impact": "16-bit blit callback."
  },
  {
   "addr": "004782DC",
   "name": "sub_4782DC",
   "c_lines": 220,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "libsys/graphics/graphic.c:ls_bit_move",
   "what": "Pointer-table sprite blit kernels (8bpp and 16bpp, plain/shaded/alpha); port has copy and colour-key only.",
   "callers": "sub_418679",
-  "impact": "Alpha and shaded 2D blits not implemented."
+  "impact": "16-bit blit callback."
  },
  {
   "addr": "004785BC",
@@ -3733,21 +3733,21 @@
   "addr": "00480260",
   "name": "ls_resume_sound",
   "c_lines": 23,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/sfx.c, src/sfx.h",
   "what": "Pause/resume the sound buffers when the P key pause screen opens/closes",
   "callers": "process_menu",
-  "impact": "In-game pause (P) does not silence sound or show the pause screen"
+  "impact": null
  },
  {
   "addr": "004802B0",
   "name": "ls_pause_sound",
   "c_lines": 24,
-  "status": "MISSING",
-  "port": null,
+  "status": "PORTED",
+  "port": "src/sfx.c, src/sfx.h",
   "what": "Pause/resume the sound buffers when the P key pause screen opens/closes",
   "callers": "process_menu",
-  "impact": "In-game pause (P) does not silence sound or show the pause screen"
+  "impact": null
  },
  {
   "addr": "00480300",
@@ -5893,11 +5893,11 @@
   "addr": "0048FCD0",
   "name": "sub_48FCD0",
   "c_lines": 28,
-  "status": "PARTIAL",
+  "status": "SKIP",
   "port": "src/model.c",
   "what": "Per-axis 8.8 scale of model matrix (default 256) not applied in port renderer",
   "callers": "sub_498330",
-  "impact": "Scaled models would render at unit size; most use 256"
+  "impact": "Every node scale is 256 in the data."
  },
  {
   "addr": "0048FDA0",
@@ -6123,61 +6123,61 @@
   "addr": "00492AC0",
   "name": "sub_492AC0",
   "c_lines": 96,
-  "status": "PARTIAL",
-  "port": "src/actor.c:actor_blend_pose",
+  "status": "PORTED",
+  "port": "src/actor.c:m3_power (transpose)",
   "what": "Double-precision 3x3 matrix inverse/multiply/Euler helpers for slerp pose blend; port lacks that blend branch",
   "callers": "sub_41560C",
-  "impact": "Clips with CAN flag 0x800 get plain angle lerp; wrong rotation paths or pops"
+  "impact": null
  },
  {
   "addr": "00492BF0",
   "name": "sub_492BF0",
   "c_lines": 42,
-  "status": "PARTIAL",
-  "port": "src/actor.c:actor_blend_pose",
+  "status": "PORTED",
+  "port": "src/actor.c:m3_mul",
   "what": "Double-precision 3x3 matrix inverse/multiply/Euler helpers for slerp pose blend; port lacks that blend branch",
   "callers": "sub_41553F",
-  "impact": "Clips with CAN flag 0x800 get plain angle lerp; wrong rotation paths or pops"
+  "impact": null
  },
  {
   "addr": "00492CF0",
   "name": "sub_492CF0",
   "c_lines": 28,
-  "status": "PARTIAL",
-  "port": "src/actor.c:actor_blend_pose",
+  "status": "PORTED",
+  "port": "src/actor.c:m3_from_angles",
   "what": "Double-precision 3x3 matrix inverse/multiply/Euler helpers for slerp pose blend; port lacks that blend branch",
   "callers": "sub_41560C",
-  "impact": "Clips with CAN flag 0x800 get plain angle lerp; wrong rotation paths or pops"
+  "impact": null
  },
  {
   "addr": "00492DA0",
   "name": "sub_492DA0",
   "c_lines": 36,
-  "status": "PARTIAL",
-  "port": "src/actor.c:actor_blend_pose",
+  "status": "PORTED",
+  "port": "src/actor.c:m3_dist",
   "what": "Double-precision 3x3 matrix inverse/multiply/Euler helpers for slerp pose blend; port lacks that blend branch",
   "callers": "sub_492F30",
-  "impact": "Clips with CAN flag 0x800 get plain angle lerp; wrong rotation paths or pops"
+  "impact": null
  },
  {
   "addr": "00492EB0",
   "name": "sub_492EB0",
   "c_lines": 23,
-  "status": "PARTIAL",
-  "port": "src/actor.c:actor_blend_pose",
+  "status": "PORTED",
+  "port": "src/actor.c:m3_to_bam",
   "what": "Double-precision 3x3 matrix inverse/multiply/Euler helpers for slerp pose blend; port lacks that blend branch",
   "callers": "sub_415021",
-  "impact": "Clips with CAN flag 0x800 get plain angle lerp; wrong rotation paths or pops"
+  "impact": null
  },
  {
   "addr": "00492F30",
   "name": "sub_492F30",
   "c_lines": 61,
-  "status": "PARTIAL",
-  "port": "src/actor.c:actor_blend_pose",
+  "status": "PORTED",
+  "port": "src/actor.c:m3_angles",
   "what": "Double-precision 3x3 matrix inverse/multiply/Euler helpers for slerp pose blend; port lacks that blend branch",
   "callers": "sub_41560C",
-  "impact": "Clips with CAN flag 0x800 get plain angle lerp; wrong rotation paths or pops"
+  "impact": null
  },
  {
   "addr": "004930F0",
@@ -6403,11 +6403,11 @@
   "addr": "00496833",
   "name": "sub_496833",
   "c_lines": 941,
-  "status": "PARTIAL",
-  "port": "src/model.c:fill_tri_shaded",
+  "status": "PORTED",
+  "port": "src/model.c:fill_tri_shaded (shade_mode 1)",
   "what": "Textured kernel variants (palette-offset lit / unlit texel) ; port has one lit affine textured kernel",
   "callers": "table:004C76ACo",
-  "impact": "Unlit or palette-tinted texture modes render with standard GRD shading"
+  "impact": null
  },
  {
   "addr": "00497188",
@@ -6433,11 +6433,11 @@
   "addr": "004972E0",
   "name": "sub_4972E0",
   "c_lines": 936,
-  "status": "PARTIAL",
-  "port": "src/model.c:fill_tri_shaded",
+  "status": "PORTED",
+  "port": "src/model.c:fill_tri_shaded (shade_mode 0)",
   "what": "Textured kernel variants (palette-offset lit / unlit texel) ; port has one lit affine textured kernel",
   "callers": "table:004C76A8o",
-  "impact": "Unlit or palette-tinted texture modes render with standard GRD shading"
+  "impact": null
  },
  {
   "addr": "00497C20",
