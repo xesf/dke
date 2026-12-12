@@ -2,7 +2,31 @@
 ## A Dark Earth engine changes
 - List of all changes during public version releases
 
-## Unreleased
+## 0.1.0 - 2026-12-12
+
+### Gameplay
+- 9907242 fix: every hit on an enemy uses the full damage rule ('Q' weapon base, blade wear, impact sound, enemy energy bar); corpses become floor zones; the COMBAT no-damage bit reaches the damage code
+- 7509240 feat: the corruption meter rises and its level-script events fire (update_game_progression)
+- 515fc4a feat: a second held object and the object exchange messages between characters; LinkObjet takes and releases objects
+- 9da1df9 fix: EtatObjet inventory states apply to every object except scenery props
+- 7e60cfc feat: companion distance tests for walking and idle fidgets
+- 525b3aa feat: Arkhan's change of form, with the room fade, camera move and crossfade
+- 8d7f530 feat: a broken blade drops from the hand as a projectile
+- 4c62250 feat: underwater animations play at half speed
+- 0ddd2b4 feat: wading in water levels (clipped bodies, foam, wave rings)
+- 7c500f1 fix: foot ordering when the idle animation restarts
+
+### Graphics
+- fc3a981 feat: inventory item previews use the original camera distance and are clipped to their windows
+- 09ab219 fix: grey parts of character models no longer turn blue (NaN hue clamp in the colour correction)
+- a27e784 feat: actor shadows; colour correction for movies
+- f54e7f7 feat: the shadow level adapts to the frame rate
+- d56791b feat: dialogue subtitles in the game font, with speaker colours
+- 2af5dd5, 54716eb feat: flat, unshaded textured and flat-colour face modes
+- ac39814 feat: matrix pose blend between animations (CAN flag 0x800)
+- aa5f07b feat: render mode from the level's underwater key and camera flash
+
+### Earlier in this release
 - a875b55 feat: blood spray, smoke puffs, flame burst and the enemy flame projectile; 83acec7 flying imp (P92) AI
 - 5ee1805 feat: P pauses the game (PAUSED screen, cheat words, sound pause) and pauses/menus/inventory no longer advance game timers
 - 2ef6bfb feat: first-run gamma picker (handle_screen_gamma_picker); 291613b brightness, contrast and saturation from DKEGAME.CFG applied to the frame
