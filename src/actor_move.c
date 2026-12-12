@@ -833,10 +833,26 @@ static i32 slope_state(entity_t *e) {                         /* sub_418EE5 */
     return 0;
 }
 
+/* get_entity_distance @ 0x450D4A: XZ distance, -1 when either is NULL. */
+static i32 entity_distance(const entity_t *a, const entity_t *b) {
+    if (!a || !b || !EROOT(a) || !EROOT(b)) return -1;
+    f64 dx = EROOT(a)->pos[0] - EROOT(b)->pos[0], dz = EROOT(a)->pos[2] - EROOT(b)->pos[2];
+    return (i32)sqrt(dz * dz + dx * dx);
+}
+
 static void loco_forward(entity_t *e) {                      /* sub_419B2C */
     i32 st;
     if (D60_SET(e)) {
-        st = 1;   /* the companion-proximity walk (state 63) needs get_entity_distance */
+        st = 1;
+        if (e == g_player_entity && E32(e, 0xB0) >= 1 && E32(e, 0xB0) <= 3) {
+            /* 0x419BA0: walk beside a companion (63) when one is close; the
+             * range is wider when not already walking (state 1). */
+            i32 d1 = entity_distance(g_player_entity, g_companion_entity);
+            i32 d2 = entity_distance(g_player_entity, g_secondary_companion_entity);
+            i32 r = E32(e, 0xD58) == 1 ? 180000 : 210000;
+            if (((d1 > 0 && d1 < r) || (d2 > 0 && d2 < r)) && EDESC(g_player_entity)[0x30F] != 120)
+                st = 63;
+        }
         if (E32(e, 0xD58) != st) E32(e, 0xCF0) = 0;
     } else if (E32(e, 0xD0C) != 0) {
         st = (E32(e, 0xD0C) == 1) ? -11 : -13;
@@ -912,6 +928,11 @@ static void foot_order(entity_t *e) {
     else          { EPTR(e, 0x238) = r; EPTR(e, 0x23C) = l; }
 }
 
+/* 0x41A1F0: a live companion within 300000 holds off the idle fidgets. */
+static b8 companion_far(const entity_t *c) {
+    return !c || !EDESC(c) || EDESC(c)[0x96] || entity_distance(g_player_entity, c) > 300000;
+}
+
 static void loco_idle(entity_t *e) {                         /* sub_41A194 */
     c8 clip[16] = {0};
     i32 st;
@@ -919,10 +940,9 @@ static void loco_idle(entity_t *e) {                         /* sub_41A194 */
         st = 5;
     } else {
         st = (!g_special_mode_active && e == g_player_entity && E32(e, 0xB0) < 4) ? 59 : -5;
-        if (!g_player_movement_locked && actor_anim_done(e) &&
-            e == g_player_entity && E32(e, 0xB0) <= 3 && E32(e, 0xC78) == 0) {
-            /* Companions within 300000 suppress the fidgets; that distance
-             * test is not ported, so fidgets play whenever idle runs out. */
+        if (!lieu_loading() && !g_player_movement_locked && actor_anim_done(e) &&
+            e == g_player_entity && E32(e, 0xB0) <= 3 && E32(e, 0xC78) == 0 &&
+            companion_far(g_companion_entity) && companion_far(g_secondary_companion_entity)) {
             if (E32(e, 0xE4) != 0) {
                 E32(e, 0xCF0) = 1;
             } else {
