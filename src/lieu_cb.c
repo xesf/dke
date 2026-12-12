@@ -2692,6 +2692,9 @@ void lieu_object_timer(i32 id) {        /* op 4: event4(id)                */
 void lieu_pending_event(i32 v, i32 phase) { /* op 5: event5(v, phase)      */
     lieu_call(LIEU_OP_CALL5, v, phase);
 }
+void lieu_event6_fire(i32 k) {          /* op 6: event6(k), update_game_progression */
+    lieu_call(LIEU_OP_CALL6, k, 0);
+}
 
 /* Read/write the live state buffer (so the engine can populate the fields
  * handler guards read: 0xC, 0x18, 0x194 submode, 0x964 phase, ...). */

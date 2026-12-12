@@ -40,6 +40,7 @@ void combat_enemy_bar(entity_t *e);
 void combat_enemy_bar_draw(bmap_t *game_context);
 void combat_enemy_bar_fb(u32 *fb, i32 fw, i32 fh);
 void combat_regen_tick(void);                  /* update_game_progression */
+void combat_progress_room(void);               /* last_event_check_time = now */
 void combat_projectile_reset(void);            /* level load: the flame projectile off */
 void combat_projectile_tick(void);             /* process_entity_direction_and_state @ 0x411333 */
 i32  combat_projectile_draw(effect_draw_t *out);   /* the flying fireball (OB54), or 0 */

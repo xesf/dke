@@ -51,6 +51,7 @@
 #include "effect.h"
 #include "fx.h"
 #include "combat.h"
+#include "lieu_cb.h"
 #include "inventory.h"
 
 void combat_enemy_bar(entity_t *e);
@@ -1120,20 +1121,76 @@ void combat_enemy_bar_draw(bmap_t *game_context) {
 }
 
 /* =========================================================================
- * Regeneration — update_game_progression @ 0x405003 (HP part).
- * Persona 2: +1 HP / 2 s; persona 3: +1 HP / 1 s (and boss 0x28 refilled to
- * 0x3FF; in world_state 0x2B the companion regains 50 / s). Score_counter
- * (the darkness meter, 0..0x3FF) rises 1 per 20 s, or per 40 s at full HP;
- * event_callback(6, 0..4) at thresholds 0x1C2 / 0x3B6 / 0x1F4 / 0x3FF.
+ * update_game_progression @ 0x405003: the infected hero (persona 2 or 3)
+ * regains energy, and score_counter (the corruption meter, 0..0x3FF)
+ * creeps up: 1 per 20 s (2 for persona 3), 1 per 40 s at full energy. Half
+ * a second after each room change the level script gets event 6 with:
+ *   0  the meter reached 450        2  it reached 950
+ *   1  persona 2 above 500, alone   3  persona 3 under 450, alone
+ *   4  persona 3 at 0x3FF
+ * "Alone" = no live companion within 300000 and no +0xC78 in progress.
  * ========================================================================= */
+static i32 s_last_energy, s_last_score, s_last_event_check, s_score_level;
+
+/* last_event_check_time = now (sub_46E883 camera change, 0x46DFEC level). */
+void combat_progress_room(void) { s_last_event_check = now_ms(); }
+
+static b8 companion_near(entity_t *c) {
+    return c && EDESC(c) && !EDESC(c)[0x96] && dist_xz(g_player_entity, c) < 300000;
+}
+
 void combat_regen_tick(void) {
-    static i32 last_hp = 0;
     entity_t *p = g_player_entity;
     if (!p || !EDESC(p) || HP(p) <= 0) return;
     i32 pv = PERSONA(p), t = now_ms();
-    if (pv == 2 && t - last_hp >= 2000 && HP(p) < 0x3FF) { last_hp = t; HP(p)++; scene_hud_refresh(); }
-    if (pv == 3 && t - last_hp >= 1000) { last_hp = t; if (HP(p) < 0x3FF) { HP(p)++; scene_hud_refresh(); } }
-    /* TODO score_counter timers + event_callback (update_game_progression @ 0x4050CF..0x40563C). */
+    if (pv == 0 || pv == 1) return;
+    i32 ws = state ? (i32)state->current_level_id : 0;         /* world_state */
+    i32 sc = scene_score_get();
+    if (pv == 2) {
+        if (t - s_last_energy >= 2000 && HP(p) < 1023) { s_last_energy = t; HP(p)++; scene_hud_refresh(); }
+        if (HP(p) == 1023) {
+            if (t - s_last_score >= 40000 && sc < 1023) { s_last_score = t; scene_score_set(++sc); scene_hud_refresh(); }
+        } else if (t - s_last_score >= 20000 && sc < 1023) {
+            s_last_score = t; scene_score_set(++sc); scene_hud_refresh();
+        }
+    }
+    if (pv == 3) {
+        entity_t *c = g_companion_entity;
+        if (c && EDESC(c) && PERSONA(c) == 40 && HP(c) < 1023) HP(c) = 1023;
+        if (t - s_last_energy >= 1000) {
+            s_last_energy = t;
+            if (HP(p) < 1023) { HP(p)++; scene_hud_refresh(); }
+            if (ws == 43 && c && EDESC(c) && HP(c) < 1023) { HP(c) += 50; combat_enemy_bar(c); }
+        }
+        if (HP(p) == 1023) {
+            if (t - s_last_score >= 40000 && sc < 1023) { s_last_score = t; scene_score_set(++sc); scene_hud_refresh(); }
+        } else if (t - s_last_score >= 20000 && sc < 1023) {
+            s_last_score = t; sc += 2; scene_score_set(sc); scene_hud_refresh();
+        }
+    }
+    if (t - s_last_event_check < 500) return;
+    if (sc >= 450 && s_score_level < 450) {
+        lieu_event6_fire(0);
+        s_score_level = sc;
+        return;
+    }
+    if (sc >= 950 && s_score_level < 950) {
+        lieu_event6_fire(2);
+        s_score_level = sc;
+        return;
+    }
+    s_score_level = sc;
+    b8 alone = !companion_near(g_companion_entity) && !companion_near(g_secondary_companion_entity) &&
+               !E32(p, 0xC78);
+    if (sc > 500 && pv == 2 && !g_player_movement_locked) {
+        if (!alone) return;
+        lieu_event6_fire(1);
+    }
+    if (sc < 450 && pv == 3 && !g_player_movement_locked && (ws < 40 || ws > 44)) {
+        if (!alone) return;
+        lieu_event6_fire(3);
+    }
+    if (sc >= 1023 && pv == 3) lieu_event6_fire(4);
 }
 
 /* =========================================================================

@@ -162,6 +162,7 @@ void lieu_exit(void);
 void lieu_zone_trigger(i32 zone_id);   /* op 3: trigger[zone_id]  */
 void lieu_object_timer(i32 id);        /* op 4: event4(id)        */
 void lieu_pending_event(i32 v, i32 phase); /* op 5: event5(v, phase)  */
+void lieu_event6_fire(i32 k);              /* op 6: event6(k) (corruption meter) */
 
 /* Pointer to a field in the live state buffer, so engine code can set the
  * guards handlers read (e.g. *lieu_state_slot(0x194) = submode). */

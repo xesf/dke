@@ -746,6 +746,7 @@ static i32 scene_load_camera_backdrop(i32 level_id, i32 camera) {
     if (envfx_camera_flash()) g_render_mode_flag = 2;   /* can_do_32k: stays until the next DAT */
     anim2d_load_camera(level_id, camera);          /* sub_4130FB */
     sfx_camera_changed();                          /* sub_46E883 tail */
+    combat_progress_room();                        /* sub_46E883: last_event_check_time */
 
     /* Character shade ramp: DATAS>L<lvl>>PAL>FL<lvl>C<cam>L0.GRD (256*64 =
      * 16384 bytes). Maps (base palette index, light level) -> shaded palette
