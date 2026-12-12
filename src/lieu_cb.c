@@ -2135,12 +2135,14 @@ i32 lieu_action_dispatch(lieu_action_t *n, u32 now_ms) {
 
     case LA_CINEMA:                            /* case 3 @ 0x44CAF9 */
         /* sub_444BF7 plays synchronously in dkev, so the pile is stalled for
-         * the whole movie. The port plays from scene_render: hold the node
-         * until the movie has been taken and finished if exact pile timing
-         * matters (TODO: lieu_movie_done()); completing at once is the
-         * current behaviour. */
-        cinema_play(n->name);
-        return 1;
+         * the whole movie. The port plays from scene_render (blocking), so
+         * the node holds until the movie has been taken and played. */
+        if (n->aux_state == 0) {
+            cinema_play(n->name);
+            n->aux_state = 1;
+            return 0;
+        }
+        return !g_lieu_movie_pending;
 
     case LA_KILLPERSO:                         /* case 4: never queued */
     case LA_AJOUTEZONE:                        /* case 12: never queued */
@@ -2258,20 +2260,23 @@ i32 lieu_action_dispatch(lieu_action_t *n, u32 now_ms) {
          *   d = player - o; f = dist / |d|; t = o + d*f
          *   sub_4558A0(&player.pos, &t) == 0 -> CC0/CC4 = t, else player pos
          *   CBC = 1; CC8 = sub_4440A6(&o, &t) (heading); C44 = 1. done.
-         * TODO: the object struct at +0xD8/+0xDC is the dkev object slot
-         * (game_object_t has no such fields yet); sub_4558A0 is the path /
-         * collision check; heading assumed = bam_angle(o - t). */
+         * The object position is its polygon centre or its placement. */
         entity_t *p = g_player_entity;
         i32 ox = 0, oz = 0;
-        if (!p || !EROOT(p) || !object_pos_xz(n->name, &ox, &oz)) return 1;  /* TODO object_pos_xz */
+        if (!p || !EROOT(p) || !object_pos_xz(n->name, &ox, &oz)) return 1;
         double dx = EROOT(p)->pos[0] - ox, dz = EROOT(p)->pos[2] - oz;
         double len = sqrt(dx * dx + dz * dz);
         double f = len > 0 ? n->x / len : 0;
-        i32 tx = ox + (i32)(dx * f), tz = oz + (i32)(dz * f);
+        i32 t[3] = { (i32)(ox + dx * f), 0, (i32)(oz + dz * f) };      /* __ftol(o + d*f) */
+        i32 tx = t[0], tz = t[2];
+        if (actor_corridor_blocked(EROOT(p)->pos, t)) {            /* sub_4558A0 */
+            tx = EROOT(p)->pos[0];
+            tz = EROOT(p)->pos[2];
+        }
         E32(p, 0xCC0) = tx;
         E32(p, 0xCC4) = tz;
         E32(p, 0xCBC) = 1;
-        E32(p, 0xCC8) = bam_angle(ox - tx, oz - tz);
+        E32(p, 0xCC8) = bam_angle(ox - t[0], oz - t[2]);           /* sub_4440A6(&o, &t) */
         E32(p, 0xC44) = 1;
         return 1;
     }

@@ -388,6 +388,8 @@ static i32 corridor_blocked(const i32 *from, const i32 *to) {
     return 0;
 }
 
+i32 actor_corridor_blocked(const i32 *from, const i32 *to) { return corridor_blocked(from, to); }
+
 /* sub_418810 @ 0x418810 — move the root to (x, z) through collision. */
 static void actor_move_to(entity_t *e, i32 x, i32 z) {
     obc_node_t *g = ROOT(e);

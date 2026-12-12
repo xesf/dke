@@ -142,6 +142,8 @@ i32 actor_steer(entity_t *e, i32 x, i32 z);
 
 /* sub_4593F7 over the solid col%02d obstacles: 1 = (x, z) is blocked. */
 i32 actor_obstacle_at(i32 x, i32 z);
+/* sub_4558A0: 1 = a solid polygon blocks the corridor from -> to (x, _, z). */
+i32 actor_corridor_blocked(const i32 *from, const i32 *to);
 
 /* sub_461468 @ 0x46162B..0x461851, the actor part of the game tick: update
  * the three actors in the original order, run the player's walk, drain the
