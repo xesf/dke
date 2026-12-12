@@ -976,6 +976,7 @@ i16 *lieu_tab509b40(void) { return g_tab_509B40; }
 
 static i32 g_dword_505D70 = 0;   /* op 18: hit-reaction delay by weapon   */
 static i32 g_dword_4B2B98 = 0;   /* op 15                                 */
+i32 lieu_give_hand(void) { return g_dword_4B2B98; }
 static c8  g_byte_507260[0x10];  /* op 40: "s" + clip name                */
 
 /* ------------------------------------------------------------------------ */
@@ -2216,7 +2217,7 @@ i32 lieu_action_dispatch(lieu_action_t *n, u32 now_ms) {
                     inv[i] = 0;
                 }
                 if (corpse) {                  /* strip the corpse's weapon */
-                    /* TODO objects: sub_474462(corpse, corpse+0xD68, 1). */
+                    weapon_unlink(corpse, NULL, 1);   /* sub_474462(corpse+0xD68, corpse, 1) */
                     game_object_t *w = (game_object_t *)EPTR(corpse, 0xD64);
                     weapon_detach(corpse, 0);  /* sub_4735A2: the weapon's nodes leave the hand */
                     if (w) object_world_remove(w->name);   /* sub_472B47 */
@@ -2441,27 +2442,8 @@ i32 lieu_action_dispatch(lieu_action_t *n, u32 now_ms) {
             print("lieu_act: LINKOBJET %s: persona %d unusable\n", n->name, n->actor);
             return 1;
         }
-        i16 *row = (n->actor >= 0 && n->actor < LO_TAB509B40_ROWS) ? &g_tab_509B40[n->actor * 8] : NULL;
-        i32 nn = 0;
-        if (n->name[0] && n->name[1] && n->name[2]) nn = atoi(n->name + 2);
-        i32 variant = n->name[4] ? (n->name[4] - 'A') : 0;     /* sub_471BDF: letter + 1 */
-        variant = (variant < 0 ? 0 : variant) + 1;
-        if (n->num5C) {                                        /* sub_47404E: take */
-            if (obj) weapon_link(holder, obj, n->p54);
-            if (row && obj) {
-                for (i32 i = 0; i < 8; i++)
-                    if (row[i] % 100 == nn && (row[i] / 100 == variant || !(row[i] / 100))) goto have;
-                for (i32 i = 0; i < 8; i++)
-                    if (!row[i]) { row[i] = (i16)(nn + 100 * variant); break; }
-            have:;
-            }
-        } else {                                               /* sub_474462: let go */
-            weapon_unlink(holder);
-            if (obj) object_world_remove(n->name);
-            if (row)
-                for (i32 i = 0; i < 8; i++)
-                    if (row[i] % 100 == nn && (row[i] / 100 == variant || !(row[i] / 100))) row[i] = 0;
-        }
+        if (n->num5C) { if (obj) weapon_link(holder, obj, n->name, n->p54); }   /* sub_47404E */
+        else          weapon_unlink(holder, n->name, 1);                         /* sub_474462 */
         return 1;
     }
 

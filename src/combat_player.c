@@ -40,6 +40,7 @@
 #include "obc.h"
 #include "object.h"
 #include "lieu_cb.h"
+#include "inventory.h"
 
 #include "libsys/graphics/shading.h"   /* i16 cosine_table[] = the asm sine_table (same indexing as actor_move.c) */
 
@@ -899,28 +900,196 @@ void weapon_attach(entity_t *e, game_object_t *o, i32 full) {
     else                              bone_link(e, DESC_HAND(e), 0x1F);  /* persona hand */
 }
 
-/* LinkObjet with b != 0 (sub_47404E): `e` takes object `o` in the palm bone `hand`. */
-void weapon_link(entity_t *e, game_object_t *o, i32 hand) {
-    if (!e || !o || !o->root || !EDESC(e)) return;
-    game_object_t *old = (game_object_t *)EPTR(e, 0xD64);
-    if (old && old != o) {                                   /* sub_472B47(old) */
-        weapon_detach(e, 0);
-        EPTR(e, 0xD64) = NULL;
-    }
-    s_hand_override = hand;
-    weapon_attach(e, o, 1);
-    s_hand_override = -1;
-    snprintf(ESTR(e, 0xD8), 8, "%s", o->name);               /* +0xD8 = (v6+168) copied to +216 */
+/* word_509B40: the objects each persona holds, 8 per persona, as
+ * id + 100 * (instance letter + 1) (sub_471BDF); 0 = free. */
+static i16 *linked_row(entity_t *e) {
+    i32 id = E32(e, 0xB0);
+    return (id >= 0 && id < 0x80) ? lieu_tab509b40() + id * 8 : NULL;
+}
+static i32 linked_code(const c8 *name, i32 *num) {
+    *num = (name && name[0] && name[1]) ? atoi(name + 2) : 0;
+    i32 v = (name && name[0] && name[4]) ? name[4] - 'A' : 0;
+    return v + 1;                                           /* sub_471BDF */
+}
+static i16 *linked_find(i16 *row, i32 num, i32 var) {
+    for (i32 i = 0; row && i < 8; i++)
+        if (row[i] % 100 == num && (row[i] / 100 == var || !(row[i] / 100))) return &row[i];
+    return NULL;
+}
+static void linked_add(entity_t *e, const c8 *name) {
+    i16 *row = linked_row(e);
+    i32 num, var = linked_code(name, &num);
+    if (!row || linked_find(row, num, var)) return;
+    for (i32 i = 0; i < 8; i++)
+        if (!row[i]) { row[i] = (i16)(num + 100 * var); return; }
+}
+static void linked_del(entity_t *e, const c8 *name) {
+    i16 *row = linked_row(e);
+    i32 num, var = linked_code(name, &num);
+    for (i32 i = 0; row && i < 8; i++)
+        if (row[i] % 100 == num && (row[i] / 100 == var || !(row[i] / 100))) row[i] = 0;
 }
 
-/* LinkObjet with b == 0 (sub_474462): `e` lets go of what it holds. */
-void weapon_unlink(entity_t *e) {
-    if (!e) return;
-    game_object_t *o = (game_object_t *)EPTR(e, 0xD64);
-    if (!o) return;
-    weapon_detach(e, 0);
-    EPTR(e, 0xD64) = NULL;
+extern void weapon_resolve_conflicts(void *entity, void *weapon_obj);   /* sub_474731 (scene.c) */
+
+/* sub_47404E @ 0x47404E (edx = object, ecx = actor, arg = palm bone): the
+ * actor carries object instance `name` as its second object (+0xD68). The
+ * object's "arme" node takes bone slot 31 for the player, 26 (acces4) for
+ * anyone else, under the palm bone `hand` (+0xE0). */
+void weapon_link(entity_t *e, game_object_t *o, const c8 *name, i32 hand) {
+    if (!e || !o || !EDESC(e) || !name) return;
+    if (EPTR(e, 0xD68) != o && EPTR(e, 0xD68) && ESTR(e, 0xD8)[0])
+        object_world_remove(ESTR(e, 0xD8));                 /* sub_472B47(old) */
+    i32 slot = e == g_player_entity ? 31 : 26;
+    obc_node_t *root = o->root;
+    if (root) {
+        EPTR(e, 0xFC + slot * 4) = root->child ? root->child->child : root;
+        for (obc_node_t *n = root; n; n = n->child)        /* grip at the palm */
+            if (strcmp(n->name, "armeb") != 0) n->pos[0] = n->pos[1] = n->pos[2] = 0;
+    }
+    obc_node_t *w = EBONE(e, slot);
+    if (w) w->rot[0] = w->rot[1] = w->rot[2] = 0;
+    object_world_remove(name);                              /* byte_4DCCC0: &= ~2, |= 4 */
+    if (EPTR(e, 0xD68) && strcmp(name, ESTR(e, 0xD8)) != 0)
+        print("combat: persona %d takes %s while holding %s\n", E32(e, 0xB0), name, ESTR(e, 0xD8));
+    snprintf(ESTR(e, 0xD8), 8, "%s", name);
+    E32(e, 0xE0) = hand;
+    bone_link(e, hand, slot);                               /* sub_4373EF */
+    weapon_resolve_conflicts(e, o);                         /* sub_474731 */
+    EPTR(e, 0xD68) = o;
+    linked_add(e, name);
+}
+
+/* sub_474462 @ 0x474462 (edx = object, ecx = actor, arg = flags): the
+ * actor lets go of its second object; `name` is the object instance (NULL:
+ * the one it carries). Flag 2 puts the instance back where it stood in the
+ * world, else it leaves the world; flag 1 also drops it from the persona's
+ * list. An empty name skips both (message 0x16 blanks it on purpose). */
+static void link_drop(entity_t *e, const c8 *name, i32 flags) {
+    if (!e || !EDESC(e)) return;
+    c8 nm[8];
+    snprintf(nm, sizeof(nm), "%s", name ? name : ESTR(e, 0xD8));
+    game_object_t *o = nm[0] ? object_get(nm) : (game_object_t *)EPTR(e, 0xD68);
+    weapon_detach(e, 1);                                    /* sub_4735A2(e, 1) */
+    EPTR(e, 0xD68) = NULL;
+    if (flags & 2) {                                        /* sub_46F7B5: back in place */
+        i32 v = nm[4] ? nm[4] - 'A' : 0;
+        if (o && !o->is_prop && v >= 0 && v < OBJ_VARIANTS) o->var_on[v] = 1;
+    } else if (nm[0]) {
+        object_world_remove(nm);                            /* sub_472B47 */
+    }
+    if (e == g_player_entity) {
+        EPTR(e, 0x178) = NULL;
+        g_held_variant = g_held_weapon_id = 0;
+    } else {
+        EPTR(e, 0x164) = NULL;
+    }
     ESTR(e, 0xD8)[0] = 0;
+    if ((flags & 1) && nm[0]) linked_del(e, nm);
+}
+
+void weapon_unlink(entity_t *e, const c8 *name, i32 flags) { link_drop(e, name, flags); }
+
+i32 weapon_take(game_object_t *o);
+i32 weapon_holster(game_object_t *o, i32 mode);
+
+/* sub_41AED1 messages 0x16, 0x1E, 0x21..0x23: objects change hands in the
+ * middle of a clip. `e` plays the clip, `p` is the message parameter. */
+void weapon_exchange_message(entity_t *e, i32 type, i32 p) {
+    entity_t *pl = g_player_entity;
+    if (!e || !pl || !EDESC(pl)) return;
+    i32 palm = lieu_give_hand() == 1 ? 27 : 28;             /* dword_4B2B98 (DIVERS 15) */
+    if (type == 0x16) {                                     /* 0x41B2C8: exchange with the player */
+        game_object_t *mine = (game_object_t *)EPTR(pl, 0xD64);
+        game_object_t *theirs = (game_object_t *)EPTR(e, 0xD68);
+        c8 my_name[8], their_name[8];
+        snprintf(my_name, sizeof(my_name), "%s", ESTR(pl, 0xD2));
+        snprintf(their_name, sizeof(their_name), "%s", theirs ? ESTR(e, 0xD8) : "");
+        if (theirs && my_name[0] && mine) {                 /* swap */
+            inv_remove_one(my_name);                        /* sub_426A24 */
+            inv_sort();                                     /* sub_427816 */
+            inv_add_stack(their_name);       /* sub_42639A */
+            weapon_detach(pl, 0);                           /* sub_4735A2(player, 0) */
+            link_drop(e, "", 1);                            /* name blanked: stays out of the world */
+            weapon_resolve_conflicts(pl, theirs);           /* sub_474731 */
+            EPTR(pl, 0xD64) = theirs;
+            weapon_attach(pl, theirs, 1);                   /* sub_473756(player, obj, 1) */
+            weapon_link(e, mine, my_name, palm);
+            snprintf(ESTR(pl, 0xD2), 8, "%s", their_name);
+            snprintf(ESTR(e, 0xD8), 8, "%s", my_name);
+            DESC_WEAPON(pl) = (u8)atoi(their_name + 2);
+            g_held_weapon_id = DESC_WEAPON(pl);
+            g_held_variant = (DESC_WEAPON(pl) && ESTR(pl, 0xD6)[0]) ? ESTR(pl, 0xD6)[0] - 'A' : 0;   /* sub_471B80 */
+            inv_set_equipped(their_name, 1);                /* sub_426BB5(obj, 1) */
+        } else if (theirs) {                                /* they give */
+            link_drop(e, NULL, 1);
+            inv_sort();
+            inv_add_stack(their_name);
+            weapon_take(theirs);                            /* sub_47398A */
+        } else if (my_name[0] && mine) {                    /* the player gives */
+            inv_remove_one(my_name);
+            weapon_holster(mine, 3);                        /* sub_473DBC(obj, 3) */
+            weapon_link(e, mine, my_name, palm);
+        } else {
+            print("combat: message 0x16 with nothing to exchange\n");
+        }
+        return;
+    }
+    if (type == 0x1E) {                                     /* 0x41B87E: put the object away */
+        const c8 *nm = e == pl ? ESTR(pl, 0xD2) : ESTR(e, 0xD8);
+        game_object_t *o = nm[0] ? object_get(nm) : NULL;
+        if (!o) return;
+        c8 name[8];
+        snprintf(name, sizeof(name), "%s", nm);
+        if (p == 0) {                                       /* used up */
+            if (e == pl) inv_remove_one(name);
+            else         linked_del(e, name);
+        }
+        if (e == pl) {
+            if (strncmp(name + 2, ESTR(pl, 0xD4), 2) == 0) weapon_holster(o, 1);
+            else print("combat: bad message 0x1E in %s\n", ESTR(pl, 0xC4));
+        } else {
+            link_drop(e, NULL, 0);
+        }
+        return;
+    }
+    if (type == 0x21) {                                     /* 0x41B9AA: OBnn to the left palm */
+        c8 name[8];
+        snprintf(name, sizeof(name), "OB%02d", p);
+        game_object_t *o = object_get(name);
+        if (o) weapon_link(pl, o, name, 28);
+        return;
+    }
+    if (type == 0x22) {                                     /* 0x41B9E2: back where it was */
+        link_drop(pl, NULL, 3);
+        return;
+    }
+    if (type == 0x23) {                                     /* 0x41B0A2: the companions swap */
+        entity_t *a = g_companion_entity, *b = g_secondary_companion_entity;
+        if (!a || !b) return;
+        c8 na[8], nb[8];
+        snprintf(na, sizeof(na), "%s", ESTR(a, 0xD8));
+        snprintf(nb, sizeof(nb), "%s", ESTR(b, 0xD8));
+        snprintf(ESTR(a, 0xD8), 8, "%s", nb);
+        snprintf(ESTR(b, 0xD8), 8, "%s", na);
+        void *t = EPTR(a, 0xD68); EPTR(a, 0xD68) = EPTR(b, 0xD68); EPTR(b, 0xD68) = t;
+        t = EPTR(a, 0x164); EPTR(a, 0x164) = EPTR(b, 0x164); EPTR(b, 0x164) = t;
+        weapon_detach(a, 1);
+        weapon_detach(b, 1);
+        entity_t *self = a == e ? a : b, *other = a == e ? b : a;
+        bone_link(self, 27, 26);
+        E32(e, 0xE0) = 27;
+        i32 ns = 0, vs = na[0] ? linked_code(na, &ns) : 0;
+        i32 no = 0, vo = nb[0] ? linked_code(nb, &no) : 0;
+        /* 0x41B1E0: the clip actor's list trades the companion's old object
+         * for the second companion's, the other list the reverse (as the
+         * exe does it, whichever of the two plays the clip). */
+        i16 *hit = linked_find(linked_row(self), ns, vs);
+        if (hit) *hit = (i16)(no + 100 * vo);
+        hit = linked_find(linked_row(other), no, vo);
+        if (hit) *hit = (i16)(ns + 100 * vs);
+        return;
+    }
 }
 
 /* sub_4735A2 @ 0x4735A2 (ecx = actor, edx = slot 0/1): give the object its

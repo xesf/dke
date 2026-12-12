@@ -540,6 +540,13 @@ void inv_weapon_break(c8 *name) {
     inv_set_equipped(name, 1);
 }
 
+/* sub_42639A(obj, dword_4DB850[5 * sub_47286D(obj)], 0): one stack of `name`. */
+i32 inv_add_stack(const c8 *name) {
+    i32 id = inv_name_id(name);
+    const obj_record_t *r = id ? obj_rec(id) : NULL;
+    return inv_add(name, r ? r->nbobj : 1, 0);
+}
+
 /* Names of the items held (autoplay). Returns the count written. */
 i32 inv_list(c8 (*out)[8], i32 max) {
     i32 n = 0;

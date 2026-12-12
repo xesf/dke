@@ -533,10 +533,12 @@ static void anim_messages(entity_t *e, i32 tick) {
             sample_at_message(e, mt);
         }
         /* 0x11 / 0x15 shots, 0x19 parry sparks, 0x24 weapon wear
-         * (combat_damage.c); 0x16 / 0x1E / 0x21..0x23 object exchanges are
-         * not ported. */
+         * (combat_damage.c); 0x16 / 0x1E / 0x21..0x23 objects changing
+         * hands (combat_player.c). */
         if (type == 0x11 || type == 0x15 || type == 0x19 || type == 0x24)
             combat_anim_message(e, type, p);
+        if (type == 0x16 || type == 0x1E || (type >= 0x21 && type <= 0x23))
+            weapon_exchange_message(e, type, p);
         if (type == 0x1A) {                                  /* 0x41C781 */
             c8 an[16];
             snprintf(an, sizeof(an), "L%02dA%02d", (state ? state->current_level_id : 1), p);

@@ -61,6 +61,8 @@ void inv_load_state(const inv_save_t *s);
 
 /* DIVERS op 5: weapon charge in percent (b == -1 reads, else sets). */
 i32  inv_resource_pct(const c8 *name, i32 b);
+/* sub_42639A with the object's nbobj: one stack of `name`. */
+i32  inv_add_stack(const c8 *name);
 /* sub_426A24: take one away (name = object name, letter at [4]). */
 void inv_remove_one(c8 *obj_name);
 /* sub_427816: held object first, linked objects grouped. */

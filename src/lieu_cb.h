@@ -168,6 +168,8 @@ void lieu_pending_event(i32 v, i32 phase); /* op 5: event5(v, phase)  */
 i32 *lieu_state_slot(i32 off);
 /* word_509B40: item rows (8 i16 each, 0x80 rows), for the save game. */
 i16 *lieu_tab509b40(void);
+/* dword_4B2B98 (DIVERS 15): 1 = objects are handed over to the right palm. */
+i32  lieu_give_hand(void);
 
 /* byte_507260: the text Divers(DV_ANIM_NAME) returns a pointer to. */
 const c8 *lieu_divers_text(void);

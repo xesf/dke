@@ -1032,7 +1032,7 @@ static void bone_link_slots(void *entity, i32 src_slot, i32 dst_slot) {
  * companion, secondary companion) already holds it. If so, detaches it
  * from the conflicting entity and clears their weapon fields.
  * ECX=entity (new holder), EDX=weapon_obj. */
-static void weapon_resolve_conflicts(void *entity, void *weapon_obj) {
+void weapon_resolve_conflicts(void *entity, void *weapon_obj) {
     /* sub_474731 @ 0x474731 */
     if (!entity || !weapon_obj) return;
 
@@ -3030,6 +3030,8 @@ i32 scene_fx_floor(i32 x, i32 z) { return actor_floor_height(x, z, NULL); }
 /* sub_473756: the weapon an actor holds (bone slot 0x1F) and its materials. */
 static obc_node_t       *g_held_node = NULL;
 static const ome_matr_t *g_held_matr = NULL;
+static obc_node_t       *g_link_node = NULL;    /* second object (+0xD68) */
+static const ome_matr_t *g_link_matr = NULL;
 
 /* initialize_effect_position: the light-map byte under the ground point
  * (root x, ground_y, root z) * 0.75, the actor's +0x64. */
@@ -3121,6 +3123,7 @@ static i32 scene_collect_tree(obc_node_t *root, const ome_matr_t *matr, i32 zv, 
             cur.t[0] += pos.t[0]; cur.t[1] += pos.t[1]; cur.t[2] += pos.t[2];
             /* A held weapon's atoms use the weapon object's materials. */
             if (n == g_held_node && g_held_matr) mt = g_held_matr;
+            if (n == g_link_node && g_link_matr) mt = g_link_matr;
             const model_t *m = n->atom[0] ? model_from_atm_atom(n->atom[0], mt) : NULL;
             if (clipz && ((f64)cur.t[2] - pl_z) * nz + ((f64)cur.t[1] - pl_y) * ny < 0.0) m = NULL;
             if (m && n_items < max_items) {
@@ -3146,11 +3149,18 @@ static i32 scene_collect_actor(entity_t *e, model_draw_t *items, i32 n_items, i3
     game_object_t *held = (game_object_t *)EPTR(e, 0xD64);
     g_held_node = held ? EBONE(e, 0x1F) : NULL;
     g_held_matr = held ? &held->matr : NULL;
+    /* sub_47404E: the player's second object also sits in slot 31 (and
+     * wins over the weapon there), anyone else's in 26. */
+    game_object_t *link = (game_object_t *)EPTR(e, 0xD68);
+    g_link_node = link ? EBONE(e, e == g_player_entity ? 0x1F : 0x1A) : NULL;
+    g_link_matr = link ? &link->matr : NULL;
     i32 n = scene_collect_tree(EROOT(e), actor_matr(E32(e, 0xB0)), zv, E32(e, 0x8C),
                                items, n_items, max_items,
                                E32(e, 0xE94) != 0xFFFF, E32(e, 0xE98));
     g_held_node = NULL;
     g_held_matr = NULL;
+    g_link_node = NULL;
+    g_link_matr = NULL;
     return n;
 }
 
@@ -3857,9 +3867,11 @@ i32 scene_render(system_t *sys) {
                 game_object_t *o = object_slot(oi);
                 if (!o || !o->root || (o->flags & OBJ_F_FREE)) continue;
                 /* Held by an actor: drawn with that actor. */
-                if ((g_player_entity && EPTR(g_player_entity, 0xD64) == o) ||
-                    (g_companion_entity && EPTR(g_companion_entity, 0xD64) == o) ||
-                    (g_secondary_companion_entity && EPTR(g_secondary_companion_entity, 0xD64) == o)) continue;
+                b8 held_obj = 0;
+                entity_t *hold[3] = { g_player_entity, g_companion_entity, g_secondary_companion_entity };
+                for (i32 hi = 0; hi < 3; hi++)
+                    if (hold[hi] && (EPTR(hold[hi], 0xD64) == o || EPTR(hold[hi], 0xD68) == o)) held_obj = 1;
+                if (held_obj) continue;
                 i32 live = object_animating(o);
                 for (i32 v = 0; v < (o->is_prop ? 1 : OBJ_VARIANTS); v++) {
                     if (!o->is_prop) {
