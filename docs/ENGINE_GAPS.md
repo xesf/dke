@@ -101,7 +101,9 @@ address in a comment.
   `byte_4DCCC0`; a new game clears them. Not saved: dropped-item positions and object timers (the scripts re-place
   objects), effect records.
 - Done: ranged shots take ammo (sub_475990) and stop at walls (get_distance_between_points); sabres and axes wear
-  and break into their 'Q' copy (consume_action_resource, execute_counter_attack). The flying blade is not drawn.
+  and break into their 'Q' copy (consume_action_resource, execute_counter_attack). The broken blade becomes the
+  projectile (process_counter_attack, a3 = 0, mode -16384): it has no ground speed, so it drops from the hand and
+  vanishes 12000 above the floor.
 
 ### 8. Objects across levels
 

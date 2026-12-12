@@ -307,6 +307,8 @@ static void parry_sparks(void) { g_spark_active = 1; g_spark_t0 = now_ms(); }
  * Callers: cost 1 per landed player hit (calculate_entity_damage, needs the
  * striker bone >= 0x1F = weapon) and per anim message 0x24; cost 2 per clash.
  * ========================================================================= */
+static void blade_launch(entity_t *p, obc_node_t *blade, const ome_matr_t *matr);
+
 static void weapon_wear(i32 cost) {
     entity_t *p = g_player_entity;
     if (!p || ESTR(p, 0xD2)[0] != 'O' || (g_debug_flags & 2) || g_cinematic_mode || g_game_state < 2)
@@ -318,10 +320,14 @@ static void weapon_wear(i32 cost) {
     if (sscanf(o->name + 2, "%2d", &id) != 1 || id == 5 || id == 61 || id == 62) return;
     if (!(class_flags(id) & 0x0C)) return;
     /* process_counter_attack(.., 0) @ 0x410F76: the blade ("armeb", the
-     * last node of the weapon chain) comes off. The flying piece is not drawn. */
+     * last node of the weapon chain) comes off and flies as the projectile. */
     obc_node_t *n = o->root;
     while (n && n->child) n = n->child;
-    if (n && n->parent && strcmp(n->name, "armeb") == 0) n->parent->child = NULL;
+    if (n && n->parent && strcmp(n->name, "armeb") == 0) {
+        blade_launch(p, n, &o->matr);
+        n->parent->child = NULL;
+        n->parent = NULL;
+    }
     c8 old[8];
     memcpy(old, o->name, sizeof(old));
     inv_weapon_break(o->name);                             /* also renames o->name to 'Q' */
@@ -924,6 +930,38 @@ static void flame_launch(entity_t *e) {
     memcpy(g_fl.trail, t->pos, sizeof(g_fl.trail));
     if (ANIM(e) && (CAN_FLAGS(ANIM(e)) & 1) && sr->child)
         g_fl.heading = (sr->rot[2] - (sr->child->rot[0] - CAN_ROOT_YAW(ANIM(e)))) & 0xFFFF;
+    else
+        g_fl.heading = (sr->rot[2] & 0xFFFF) + 0x4000;
+    if (!ray_to_wall(pl, g_fl.start, &g_fl.range)) g_fl.range = 0.0;
+    g_fl.t0 = now_ms();
+    g_fl.active = 1;
+}
+
+/* process_counter_attack @ 0x410F76, a3 = 0: the broken blade becomes the
+ * projectile, thrown backward (mode -16384: no rise, the ground distance
+ * runs against the heading) at speed 1.0 and falls under gravity 5 until it
+ * is 12000 above the floor. No flame trail, no impact. Its world position is
+ * taken before it is cut from the weapon. */
+static void blade_launch(entity_t *p, obc_node_t *blade, const ome_matr_t *matr) {
+    entity_t *pl = g_player_entity;
+    if (!p || !EROOT(p) || !blade || !pl) return;
+    const obc_node_t *sr = EROOT(p);
+    fmat_t tm;
+    node_matrix(EROOT(p), blade, &tm);                  /* run_entity_callback(p, 31, ..) */
+    g_fl.speed = 1.0 * 3.662109375;
+    g_fl.grav  = 5.0;
+    g_fl.mode  = -16384;
+    g_fl.root  = blade;
+    g_fl.matr  = matr;
+    blade->rot[0] = sr->rot[0]; blade->rot[1] = sr->rot[1]; blade->rot[2] = sr->rot[2];
+    blade->pos[0] = tm.t[0]; blade->pos[1] = tm.t[1]; blade->pos[2] = tm.t[2];
+    blade->raw_88[2] = tm.t[0]; blade->raw_88[3] = tm.t[1]; blade->raw_88[4] = tm.t[2];
+    g_fl.hcos = (f64)cosine_table[(((u32)g_fl.mode + 8u) >> 4) & 0xFFF] * 0.00006103515625;
+    g_fl.vsin = (f64)cosine_table[(((u32)g_fl.mode - 16376u) >> 4) & 0xFFF] * 0.00006103515625;
+    memcpy(g_fl.start, blade->pos, sizeof(g_fl.start));
+    memcpy(g_fl.trail, blade->pos, sizeof(g_fl.trail));
+    if (ANIM(p) && (CAN_FLAGS(ANIM(p)) & 1) && sr->child)
+        g_fl.heading = (sr->rot[2] - (sr->child->rot[0] - CAN_ROOT_YAW(ANIM(p)))) & 0xFFFF;
     else
         g_fl.heading = (sr->rot[2] & 0xFFFF) + 0x4000;
     if (!ray_to_wall(pl, g_fl.start, &g_fl.range)) g_fl.range = 0.0;
