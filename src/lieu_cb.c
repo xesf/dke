@@ -2309,11 +2309,12 @@ i32 lieu_action_dispatch(lieu_action_t *n, u32 now_ms) {
             o->owner = n->actor;
         }
         {
-            /* Item inventory states (a6 <= -2, and phase 3 of a pickup)
-             * run in inventory.c and may keep the action waiting. */
+            /* Inventory states (a6 <= -2, and phase 3 of a pickup) run in
+             * inventory.c and may keep the action waiting. 0x44B0F6 applies
+             * them to any object; only the "IM" props return before. */
             i32 s_pre = n->name[0] == 'S';
             const c8 *nm = s_pre ? n->name + 1 : n->name;
-            i32 item = (nm[0] == 'O' || nm[0] == 'Q') && nm[1] == 'B';
+            i32 item = strncmp(nm, "IM", 2) != 0;
             if (item && (n->actor <= -2 || n->actor == 3)) {
                 etat_item_t it;
                 snprintf(it.name, sizeof(it.name), "%s", nm);

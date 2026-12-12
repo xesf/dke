@@ -226,8 +226,8 @@ void object_etat(const c8 *name, i32 x, i32 y, i32 z,
         break;
     case 1: case 2:
         break;
-    default:
-        print("object: EtatObjet %s state %d (inventory) not ported\n", nm, a6);
+    default:            /* 0x44B11E: states outside -6..2 do nothing; the
+                         * inventory ones went to etat_objet_item */
         break;
     }
 }
