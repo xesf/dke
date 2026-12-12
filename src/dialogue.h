@@ -25,6 +25,7 @@ i32 dlg_is_active(void);
 
 /* Current subtitle text, or NULL if none showing. */
 const c8 *dlg_active_text(void);
+i32 dlg_active_kind(void);   /* dword_4B2AB4: SUBTITLE_HERO / _COMPANION / _OTHER */
 
 /* Language int (DKE.CFG Language) -> 2-letter folder code, e.g. 2 -> "US". */
 const c8 *dlg_lang_code(i32 id);

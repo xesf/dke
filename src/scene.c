@@ -57,6 +57,7 @@
 #include "libsys/file_system.h"
 #include "libsys/movie.h"
 #include "dialogue.h"
+#include "subtitle.h"
 #include "gamecfg.h"
 #include "libsys/graphics/graphic.h"
 #include "libsys/graphics/font.h"
@@ -3951,13 +3952,16 @@ i32 scene_render(system_t *sys) {
         }
     }
 
-    /* Dialogue subtitle (current spoken line): full-width black caption bar
-     * across the bottom with word-wrapped white text, mirroring the engine's
-     * update_display_state (dkev sub_416AC0): wrap, black fill (palette idx
-     * 0), then draw lines inset a few px. Held until the player advances. */
+    /* Dialogue subtitle (current spoken line): update_display_state
+     * (0x416AC0, subtitle.c), held until the line's timer runs out. */
     {
         const c8 *sub = dlg_active_text();
-        if (sub && sub[0] && g_gamecfg.subtitles) {     /* byte_4B60AC (sub_415CC0) */
+        if (sub && sub[0] && g_gamecfg.subtitles &&
+            subtitle_draw(fb, fb_w, fb_h, sub, dlg_active_kind(),
+                          g_scene_bg_bmap ? g_scene_bg_bmap->palette : NULL,
+                          g_scene_grd_loaded ? g_scene_grd : NULL)) {
+            /* update_display_state: drawn in the game font. */
+        } else if (sub && sub[0] && g_gamecfg.subtitles) {   /* no FONTE11: debug font */
             i32 fw = state ? state->graphic.width  : 640;
             i32 fh = state ? state->graphic.height : 480;
             const i32 lineh = 18;                 /* font cell height        */

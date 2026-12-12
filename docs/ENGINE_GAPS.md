@@ -131,7 +131,12 @@ address in a comment.
 - Done: adaptive shadow level (00406B51, 00406C30, in `actor_update_timing`). Every 10 frames, below 17 fps one actor's
   +0x94 drops by one (not below 1), above 30 fps one rises (up to 3). Levels start at 2 on each level load, so a fast
   machine reaches the full point-light shadow for every actor. +0x90 (the mesh render mode) is only ever set to 2.
-- Smaller items: edge smoothing (004540AD, 004542FD), subtitle box and font (00416320, 004168F0, 00416950).
+- Done (`src/subtitle.c`): dialogue subtitles in the game font. Lines wrap at 520 pixels of FONTE11 widths
+  (sub_4166A0), in a black box from x 72 to 635 ending at y 460, 19 pixels a line (update_display_state 00416AC0,
+  004168F0). The colour is 206 for a hero, 152 for the companion and 237 for anyone else (dword_4B2AB4), shaded
+  per pixel through the GRD at level 64 - row - col (00416950, 00416320 mode 9). A line without a voice lasts
+  2000 ms per subtitle line. The debug-only line log (`debug_enabled`) is not kept.
+- Smaller items: edge smoothing (004540AD, 004542FD).
 - Not needed: lip sync. The `bouche`/`coefbouche`/`gauche`/`droite`/`haut gauche`/`haut droite`/`bas` keys pick mouth
   vertices (sub_42DDED), and sub_42D81F moves them by the loudness of the playing voice. It runs from sub_4193CC only
   while entity +0xD88 != 0, and no code in the exe sets +0xD88: it is only cleared, by sub_4193CC and by the window

@@ -21,6 +21,8 @@
 #include "actor.h"
 #include "entity.h"
 #include "obc.h"
+#include "subtitle.h"
+#include "gamecfg.h"
 
 #define DLG_BUF     (96 * 1024)
 
@@ -28,6 +30,7 @@ static c8   g_buf[DLG_BUF];
 static i32  g_buf_len = 0;
 static i32  g_loaded_lvl = -1;
 static c8   g_active[256];
+static i32  g_kind = SUBTITLE_HERO;   /* dword_4B2AB4: speaker kind, text colour */
 static u32  g_start_ms    = 0;   /* world_timer @ line start              */
 static u32  g_duration_ms = 0;   /* dword_4FF098: 0 = no line showing     */
 static i32  g_ctx_level = 1;
@@ -127,7 +130,12 @@ u32 dlg_start(const c8 *code, i32 speaker, u32 now_ms) {
     i32 x = 0, z = 0;
     if (e && EROOT(e)) { x = EROOT(e)->pos[0] / 600; z = EROOT(e)->pos[2] / 600; }
     u32 dur = sfx_voice_play(e, code, x, z);
-    if (!dur) dur = 0xFA0;
+    /* dword_4B2AB4 (0x46BCF4): heroes 1, the companion 4, others 5. */
+    if (speaker >= 4) g_kind = (e && e == g_companion_entity) ? SUBTITLE_COMPANION : SUBTITLE_OTHER;
+    else              g_kind = speaker == -1 ? SUBTITLE_OTHER : SUBTITLE_HERO;
+    /* No voice: 4000 ms, which update_display_state turns into 2000 ms a
+     * line when the subtitles are shown. */
+    if (!dur) dur = g_gamecfg.subtitles ? 2000u * (u32)subtitle_wrap(text, 520, NULL) : 0xFA0;
     g_start_ms    = now_ms;
     g_duration_ms = dur;
     print("dlg: '%s' -> \"%s\" (%.1fs)\n", code, g_active, dur / 1000.0);
@@ -153,5 +161,7 @@ void dlg_tick(i32 level, const c8 *root, const c8 *lang, u32 now_ms, i32 advance
 const c8 *dlg_active_text(void) {
     return g_active[0] ? g_active : NULL;
 }
+
+i32 dlg_active_kind(void) { return g_kind; }
 
 i32 dlg_is_active(void) { return g_duration_ms != 0; }

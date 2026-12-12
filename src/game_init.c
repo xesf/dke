@@ -734,6 +734,12 @@ static void sub_415FB0(const c8 *base_name, u8 *desc) {
     print("sub_415FB0: font descriptor built (using FONTE11 atlas)\n");
 }
 
+/* The FONTE11 tables sub_415FB0 builds: dword_4CFE44 (x, y, width per
+ * character, 3 dwords each, 255 entries) and word_4D0A40 (19 row masks per
+ * character, bit n = column n). */
+const i32 *game_init_font_glyphs(void) { return (const i32 *)(g_unk_4CFE40 + 4); }
+const u16 *game_init_font_mask(void)   { return (const u16 *)g_word_4D0A40; }
+
 /* -------------------------------------------------------------------------
  * text_find_value — port of sub_461CA7.
  *
