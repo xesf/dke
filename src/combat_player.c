@@ -1,15 +1,8 @@
 /*
- * combat_player_draft.c -- DRAFT, not wired into the build.
- *
- * Player side of combat and held weapons for the dke C port.
- * Written against src/entity.h (E32/EPTR/EROOT/EBONE/EDESC), src/actor.h
- * (actor_prepare_anim / actor_play_anim / actor_anim_done /
- * actor_bake_root_yaw / can_get_anim) and src/object.h (game_object_t).
- *
- * Proposed home: a new src/combat.c (+ combat.h), with the small pieces
- * marked "INSERT INTO <file>" moved into existing files. Every function
- * cites its original address. Unported dependencies are declared as
- * combat_hook_* externs with a TODO; stub them to 0 first.
+ * combat_player.c -- the player side of combat and held weapons: the two
+ * input schemes (sub_451BF9, sub_4342C7), being hit, drawing, holstering
+ * and swapping weapons. Every function cites its original address; the
+ * combat_hook_* functions are implemented in combat_damage.c.
  *
  * Persona state indices used here (desc+0x117+st*8 for st >= 0):
  *    1/2 combat walk fwd/back   3/4 combat turn R/L      5 combat idle
@@ -41,6 +34,7 @@
 #include "object.h"
 #include "lieu_cb.h"
 #include "inventory.h"
+#include "combat.h"
 
 #include "libsys/graphics/shading.h"   /* i16 cosine_table[] = the asm sine_table (same indexing as actor_move.c) */
 
@@ -67,7 +61,7 @@ i32 g_bare_desc_cached    = 0;  /* dword_4B74A0: hero id + 1 whose bare-hand
                                    get the CD-install behaviour. */
 
 /* ------------------------------------------------------------------------
- * Hooks into code that is not ported yet (TODO: implement or stub to 0)
+ * Hooks implemented in combat_damage.c / scene.c / inventory.c
  * ------------------------------------------------------------------------ */
 extern i32  combat_hook_score_get(void);                     /* score_counter (scene.c static) */
 extern void combat_hook_score_add(i32 v);                    /* + update_player_interface */
@@ -85,7 +79,7 @@ extern void combat_hook_objects_flagbits(game_object_t *o);  /* sub_4728DF + byt
 extern u8   objets_flags(i32 id);                            /* combat_ability_table[id*20], export from inventory.c */
 extern i32  inv_set_equipped(const c8 *obj_name, i32 on);    /* sub_426BB5 (inventory.c) */
 extern game_object_t *object_get(const c8 *name);            /* export obj_get (sub_475BB6 + sub_472C5C) */
-extern i32  actor_desc_reload(entity_t *e, i32 weapon);      /* see INSERT INTO actor.c below */
+extern i32  actor_desc_reload(entity_t *e, i32 weapon);      /* actor.c */
 
 #define DESC_HP(e)     (*(i32 *)(EDESC(e) + 0x84))
 #define DESC_WEAPON(e) (EDESC(e)[0x97])
@@ -109,8 +103,7 @@ enum {
 
 static i32 s_key[256], s_key_prev[256];
 
-/* INSERT INTO scene.c: call once per frame where the "pin.velocity" stand-in
- * reads player_input_update (scene.c ~3166), before actor_frame runs. */
+/* scene.c calls this once per frame, before actor_frame runs. */
 void combat_keys_latch(const system_t *sys) {
     memcpy(s_key_prev, s_key, sizeof(s_key));
     for (i32 i = 0; i < 256; i++) s_key[i] = sys ? (sys->actions[i] != 0) : 0;
@@ -801,20 +794,11 @@ post:                                                    /* 0x434F98 */
         E32(p, 0xCF4) = face_half(tgt, td);
 }
 
-/* sub_46642E @ 0x46642E, player half (0x466884..0x46693A).
- * INSERT INTO actor_move.c player_tick(): replace the body after the
- * +0xCBC early-out with:
- *
- *     if (g_player_movement_locked) { ...existing locked branch... }
- *     else player_input_tick();
- *
- * and drop the stand-in in scene.c (keep its DKE_AUTOWALK / DKE_AUTOTURN /
- * DKE_AUTOPATH overrides, applied after player_input_tick, or gate them on
- * getenv so headless tests keep working). */
+/* sub_46642E @ 0x46642E, player half (0x46691E..0x46693A): the input
+ * scheme picked on the MENUPERS options page. actor_move.c player_tick. */
 void player_input_tick(void) {
-    /* special_render_flags != 0 -> no input (0x466884).
-     * dword_4B219C && D60 && !desc[0x96]: the companions' combat AI runs
-     * with player_entity swapped (sub_4701E0), not ported. */
+    /* 0x466884: player_tick runs the hero autofight (dword_4B219C) instead
+     * of this when it applies. */
     entity_t *p = g_player_entity;
     if (p && EDESC(p)) {
         if (getenv("DKE_AIDBG")) {
@@ -1144,11 +1128,7 @@ i32 weapon_take(game_object_t *o) {
     /* sub_472A48(o) (is a weapon): process_scene_root_node builds the
      * weapon's control points (collision spheres); else block = 0. */
     weapon_attach(p, o, 1);
-    if (o->name[0] == 'Q') {
-        /* 'Q' objects: the deepest "armeb" node is the projectile; it is cut
-         * off and handed to current_entity (+0x50, +0x70 = 0, +0x74 = 2).
-         * update_weapon_state() puts it back. TODO with projectiles. */
-    }
+    if (o->name[0] == 'Q') combat_blade_park(o->root);   /* 0x473AE8: broken, no blade */
     /* dword_4DD9B4 = 2 (inventory UI refresh) */
     if (old != id && (objets_flags(old) | 1) != (objets_flags(id) | 1))
         actor_desc_reload(p, block);                     /* sub_462BCC: new move set */
@@ -1185,7 +1165,7 @@ fail:
 i32 weapon_holster(game_object_t *o, i32 mode) {
     entity_t *p = g_player_entity;
     if (!o || !p || !EDESC(p)) return 0;
-    /* update_weapon_state @ 0x411BA9: projectile back under "arme". */
+    combat_weapon_restore();                             /* update_weapon_state @ 0x411BA9 */
     inv_set_equipped(o->name, 0);
     weapon_detach(p, 0);
     EPTR(p, 0xD64) = NULL;
@@ -1211,20 +1191,6 @@ i32 weapon_holster(game_object_t *o, i32 mode) {
     return 1;
 }
 
-/* INSERT INTO inventory.c (replace the two TODO bodies at ~830):
- *
- * void inv_equip(const c8 *obj_name) {               // sub_47398A(sub_475BB6(e))
- *     if (!weapon_take(object_get(obj_name))) inv_set_equipped(obj_name, 0);
- *     g_ui_state = 2;
- * }
- * void inv_holster(const c8 *obj_name, i32 mode) {   // sub_473DBC
- *     game_object_t *o = object_get(obj_name);
- *     if (!o || !weapon_holster(o, mode)) {
- *         inv_set_equipped(obj_name, 0);
- *         if (!(mode & 2)) object_world_remove(obj_name);
- *     }
- * }
- */
 
 
 /* sub_41CCB7 @ 0x41D3D8..0x41D778: aim the shoulder at the nearer foe

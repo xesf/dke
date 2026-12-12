@@ -1,7 +1,5 @@
 /*
- * combat_ai_draft.c -- DRAFT port of the NPC combat AI (dkev.exe sub_4701E0
- * and callees). Written against src/entity.h / actor.h / can.h accessors.
- * Not compiled; meant to become src/combat_ai.c (or the tail of actor_move.c).
+ * combat_ai.c -- the NPC combat AI (dkev.exe sub_4701E0 and callees).
  *
  *   sub_4701E0 @ 0x4701E0  combat_ai_tick           per-frame brain
  *   sub_46FB40 @ 0x46FB40  ai_measure               distance + two bearings
@@ -22,7 +20,7 @@
  *   check_entity_revival @ 0x402420                 small_zone
  *   sub_46642E head @ 0x46642E..0x4665CC            combat_ai_cinematic
  *
- * Special personas with their own brains (NOT drafted, stubs below):
+ * Special personas with their own brains:
  *   id 0x5C (P92, flying imp)  sub_45FD40  (clips p92imp01/02, p92mar01, p92ata01)
  *   id 0x28 (P40, boss)        sub_460444  (+0xD70/+0xD74 phase, "p40gar02"): phase 2 = boss_guard_tick
  */
@@ -754,37 +752,3 @@ void combat_ai_hero_autofight(void) {
     g_player_entity = hero;
 }
 
-/* ------------------------------------------------------------------------
- * INSERTION POINTS (do not apply blindly; src/ untouched by this draft)
- *
- * 1. src/actor_move.c companion_tick() (0x461675 / 0x461715):
- *        if (!c || !EDESC(c) || EDESC(c)[0x96]) return;
- *        if (E32(c, 0xD60)) combat_ai_tick(c);          // <- replace the comment
- *        actor_update(c); ...
- *
- * 2. src/actor_move.c player_tick() top (sub_46642E 0x466446):
- *        combat_ai_cinematic();          // before the CBC walk test
- *    and in the "not locked" branch, before scene input (0x466884):
- *        if (g_hero_autofight && hero D60 ...) { combat_ai_hero_autofight(); return; }
- *
- * 3. src/lieu_cb.c combat_set(): `g_combat_flags = mode;` where the comment
- *    "debug_flags = mode" is; `g_hero_autofight = 1;` in the id<4 path;
- *    `g_enemy_hits = 0;` for "dword_506520 = 0". DIVERS op 21: g_combat_flags = b.
- *    Make g_cam_lock non-static (or add a getter).
- *
- * 4. src/actor.c actor_desc_load(): BUG -- with the lip-sync flag set the OME
- *    carries SIX ints (coefbouche, gauche, droite, haut gauche, haut droite,
- *    bas -> dword_4ECD40, 4EC828, 4EC82C, 4DF5B8, 4DF5BC, 4DF5C0; reader
- *    sub_462C9E @ 0x463?? / writer sub_46319A 0x4636BF), not five. Today
- *    C50..C58 and desc+0x84 are read one int early for every such persona
- *    (P87/P88/P89/P12...). Fix: g_ai_param[6], loop k < 6.
- *
- * 5. Enemy -> hero damage is NOT here: sub_451BF9 (hero input, unported)
- *    calls process_combat_block(hero, c1/c2) (weapon clash), then
- *    process_entity_damage_attempt(c1, hero, dist1) and (c2, hero, dist2)
- *    @ 0x401DA0, which mirrors ai_check_player_hit with roles swapped
- *    (+ ranged branch: special attacker, dist >= C5C, hero D1C set by the
- *    projectile) and calls process_entity_damage @ 0x401530 (mirror of
- *    ai_take_hit for the hero: 7/10 -> 22, 8/11 -> 27, 9/12 -> 28, 14 -> 22).
- *    Without it enemies swing harmlessly.
- * ---------------------------------------------------------------------- */

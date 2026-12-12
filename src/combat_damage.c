@@ -505,6 +505,29 @@ static struct {
 
 void combat_projectile_reset(void) { memset(&g_fl, 0, sizeof(g_fl)); }
 
+/* sub_47398A @ 0x473AE8: a broken ('Q') weapon in hand loses its blade. The
+ * deepest node of the weapon, when it is "armeb", is cut off and parked in
+ * the projectile slot, not drawn (+0x70 = 0, +0x74 = 2). */
+void combat_blade_park(obc_node_t *weapon_root) {
+    obc_node_t *n = weapon_root;
+    if (!n) return;
+    while (n->child) n = n->child;
+    if (strcmp(n->name, "armeb") == 0) {
+        if (n->parent) n->parent->child = NULL;
+        g_fl.root = n;
+    }
+    g_fl.active = 0;
+}
+
+/* update_weapon_state @ 0x411BA9: whatever the projectile slot holds goes
+ * back under its "arme" parent, and the slot is emptied. */
+void combat_weapon_restore(void) {
+    obc_node_t *r = g_fl.root;
+    if (!r) return;
+    if (r->parent && strcmp(r->parent->name, "arme") == 0) r->parent->child = r;
+    g_fl.root = NULL;
+}
+
 /* get_distance_between_points @ 0x410490: from `from`, along the player's
  * facing (+0x4000), the nearest forward crossing of any wall edge: the world
  * boundary and every live "col" polygon. Result in units of 16384 world. */

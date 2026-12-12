@@ -1452,8 +1452,7 @@ static void companion_tick(entity_t *c) {
     if (E32(c, 0xCBC) != 0 || E32(c, 0xCB4) != 0) actor_walk_update(c);
 }
 
-/* sub_46642E @ 0x46642E, the player half. Input handling lives in scene.c
- * until sub_451BF9 is ported. */
+/* sub_46642E @ 0x46642E, the player half. */
 static void player_tick(void) {
     entity_t *p = g_player_entity;
     if (!p) return;
@@ -1461,6 +1460,13 @@ static void player_tick(void) {
     if (getenv("DKE_UNLOCK")) g_player_movement_locked = 0;
     if (E32(p, 0xCBC) != 0) { actor_walk_update(p); return; }
     if (!g_player_movement_locked) {
+        /* 0x466884: COMBAT on a hero id (dword_4B219C) fights for the hero
+         * against each companion slot and skips the input. special_render_flags
+         * (debug views of process_menu) is always 0 here. */
+        if (g_hero_autofight && E32(p, 0xD60) && EDESC(p) && !EDESC(p)[0x96]) {
+            combat_ai_hero_autofight();
+            return;
+        }
         /* sub_451BF9 / sub_4342C7. The headless autopilots (scene.c) drive
          * +0xCEC / +0xCF4 themselves. */
         if (!getenv("DKE_AUTOTURN") && !getenv("DKE_AUTOWALK") && !getenv("DKE_AUTOPATH"))

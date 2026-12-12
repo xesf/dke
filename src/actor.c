@@ -292,6 +292,7 @@ entity_t *actor_create(i32 id) {
 
 void actor_free(entity_t *e) {                        /* sub_4658D4 */
     if (!e) return;
+    if (e == g_player_entity) combat_weapon_restore();   /* 0x465A05 */
     for (i32 i = 0; i < g_actor_count; i++)
         if (g_actor_list[i] == e) {
             g_actor_list[i] = g_actor_list[--g_actor_count];
