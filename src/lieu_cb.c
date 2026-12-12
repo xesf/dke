@@ -982,64 +982,148 @@ static c8  g_byte_507260[0x10];  /* op 40: "s" + clip name                */
 
 /*
  * sub_42BE0E @ 0x42BE0E: Arkhan's transformation, hero 3 <-> 2. The exe
- * spawns the new form as a companion, plays "pNNtrans" on both and
- * crossfades the two renders by the old clip's strike window (anim+0x100:
- * old form before lo, new form after hi) while the camera closes in, then
- * makes the new form the player (POSPERSO, "g01arr01" pose then the idle
- * 59 / -5). The port plays the old form's clip, swaps the body at the
- * middle of the window, carries on with the new form's clip at the same
- * time, and returns to the idle. No crossfade or camera move.
- * aux_state: 0 start, 1 old form playing, 2 new form playing.
+ * runs it as one blocking loop; the port runs the same steps one frame at a
+ * time (aux_state):
+ *   0  hide the companions, keep the camera; the room fades to black in
+ *      512 ms with the hero still lit (sub_42BD44).
+ *   1  spawn the new form as a companion (POSPERSO -to) playing "pNNtrans",
+ *      start "pNNtrans" on the old form (the player).
+ *   2  both forms turn together (16 BAM per ms, one turn at most) alone on
+ *      black, crossfaded by the old clip's window (anim+0x100: old form
+ *      before lo, new form after hi, sub_42EE82). The camera turns toward a
+ *      point 30000 above the hero in 300 ms with the focal going to
+ *      10240 / tan(0.5431), then moves along its axis to 180000 from it in
+ *      the next 300 ms. Ends when either clip ends.
+ *   3  free the new form, the player becomes it (POSPERSO to) in the last
+ *      pose of its clip, then idle 59 / -5; camera, companions and HUD back.
+ * Not ported: the new form holding the old one's weapon while it plays
+ * (get_entity_character, companion +0x168).
  */
+static struct {
+    entity_t *comp[2];
+    i32 from, to, t0, t_cam, yaw0, lo, hi, prev_t[2];
+    f64 eye0[3], aim0[3], hero[3], dist0;
+    i32 gs0, gs1;
+} g_xf;
+
+static i32 xf_now(void) { return (i32)lo_now(); }
+
+static void xf_finish(void) {
+    entity_t *p = g_player_entity, *c = g_companion_entity;
+    i16 last[103];
+    i32 have_last = 0, ny = 0;
+    if (p && EROOT(p)) EROOT(p)->rot[2] = g_xf.yaw0;
+    if (c && EROOT(c)) {
+        const can_rec_t *r = (const can_rec_t *)EPTR(c, 0xD50);
+        i32 nf = r ? CAN_NFRAMES(r) : 0;
+        if (nf > 0 && r->frame[nf - 1]) { memcpy(last, r->frame[nf - 1], sizeof(last)); have_last = 1; }
+        ny = EROOT(c)->pos[1];
+        lieu_zone_detach(c);
+        g_companion_entity = NULL;
+        actor_free(c);                                       /* sub_4663E3 + sub_4658D4 */
+    }
+    actor_hero_swap(g_xf.to);                                /* POSPERSO(v41), "g01arr01" */
+    p = g_player_entity;
+    if (p) {
+        inv_rehold();                                        /* before the clip: it reloads the move set */
+        if (have_last) actor_set_pose(p, last);              /* sub_414DDE */
+        actor_play_state(p, g_special_mode_active < 1 ? 59 : -5);    /* 0x42C93E */
+        if (c && EROOT(p)) EROOT(p)->pos[1] = ny;
+    }
+    scene_cam_restore();
+    scene_xform_set(0, 0);
+    g_companion_entity = g_xf.comp[0];
+    g_secondary_companion_entity = g_xf.comp[1];
+    g_ui_state = 2;                                          /* dword_4DDE20 = 2: HUD redraw */
+    print("lieu: transformation done, hero P%02d\n", p ? E32(p, 0xB0) : -1);
+}
+
 static i32 lieu_hero_transform(lieu_action_t *n) {
     entity_t *p = g_player_entity;
-    if (!p) return 1;
-    i32 from = E32(p, 0xB0), to = (from == 3) ? 2 : 3;
+    if (!p || !EROOT(p)) return 1;
     c8 clip[16];
     if (n->aux_state == 0) {
-        snprintf(clip, sizeof(clip), "p%02dtrans", from);
-        if (!actor_play_named(p, clip)) { n->aux_state = 1; n->aux1 = 1 << 30; }
-        else {
-            const can_rec_t *r = (const can_rec_t *)EPTR(p, 0xD50);
-            i32 w = r ? *(const i32 *)&r->hdr[0x100] : 0;
-            i32 lo = w & 0xFFFF, hi = (i32)((u32)w >> 16);
-            n->aux1 = (hi > lo) ? (lo + hi) / 2 : (r ? CAN_DURATION(r) / 2 : 0);
-            n->aux_state = 1;
-        }
+        g_xf.from = E32(p, 0xB0);
+        g_xf.to = (g_xf.from == 3) ? 2 : 3;
+        g_xf.comp[0] = g_companion_entity;                   /* kept in v51 / v61 */
+        g_xf.comp[1] = g_secondary_companion_entity;
+        g_companion_entity = NULL;
+        g_secondary_companion_entity = NULL;
+        scene_cam_save();
+        g_xf.t0 = xf_now();
+        scene_xform_set(1, 32);
+        n->aux_state = 1;
         return 0;
     }
-    if (n->aux_state == 1) {
-        i32 t = actor_anim_time(p);
-        if (t < n->aux1 && !actor_anim_done(p)) return 0;
-        actor_hero_swap(to);                                /* POSPERSO(v41) */
-        p = g_player_entity;
-        if (!p) return 1;
-        inv_rehold();                                       /* before the clip: it reloads the move set */
-        snprintf(clip, sizeof(clip), "p%02dtrans", to);
+    if (n->aux_state == 1) {                                 /* sub_42BD44 */
+        i32 lv = 32 - (xf_now() - g_xf.t0) / 16;
+        if (lv > 0) { scene_xform_set(1, lv); return 0; }
+        obc_node_t *g = EROOT(p);
+        snprintf(clip, sizeof(clip), "p%02dtrans", g_xf.to);
+        entity_t *c = actor_pos_perso(-g_xf.to, g->pos[0], g->pos[2], g->rot[2], 1, clip, -1, 0);
+        snprintf(clip, sizeof(clip), "p%02dtrans", g_xf.from);
         actor_play_named(p, clip);
-        n->aux0 = 0;
-        n->p68 = 0;
+        const can_rec_t *r = (const can_rec_t *)EPTR(p, 0xD50);
+        i32 w = r ? *(const i32 *)&r->hdr[0x100] : 0;
+        g_xf.lo = w & 0xFFFF;
+        g_xf.hi = (i32)((u32)w >> 16);
+        g_xf.yaw0 = g->rot[2];
+        g_xf.hero[0] = g->pos[0]; g_xf.hero[1] = g->pos[1] - 30000; g_xf.hero[2] = g->pos[2];
+        f64 fwd[3];
+        scene_cam_get(g_xf.eye0, fwd, &g_xf.gs0);
+        g_xf.gs1 = (i32)(10240.0 / tan(0.5431464632206353));  /* v90 */
+        /* v70: the point straight ahead at the new form's distance. */
+        obc_node_t *cg = c ? EROOT(c) : g;
+        f64 d[3] = { cg->pos[0] - g_xf.eye0[0], cg->pos[1] - g_xf.eye0[1], cg->pos[2] - g_xf.eye0[2] };
+        g_xf.dist0 = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        for (i32 k = 0; k < 3; k++) g_xf.aim0[k] = g_xf.eye0[k] + fwd[k] * g_xf.dist0;
+        g_xf.t_cam = xf_now();
+        g_xf.prev_t[0] = g_xf.prev_t[1] = 0;
+        scene_xform_set(2, 0);
         n->aux_state = 2;
         return 0;
     }
-    if (E32(p, 0xB0) != 2 && E32(p, 0xB0) != 3) return 1;   /* a script changed the body meanwhile */
-    if (!n->aux0) {                                         /* first frame of the new form: */
-        n->aux0 = 1;                                        /* jump to the same point in the clip */
-        if (n->aux1 < (1 << 30) && actor_anim_time(p) < n->aux1) {
-            i32 back = (i32)((f64)(n->aux1 - actor_anim_time(p)) / g_anim_divisor);
-            E32(p, 0xC28) -= back;
-            E32(p, 0xC34) -= back;
-        }
-    }
-    /* The clip counts as idle (-5), so the actor loop may restart it the
+    /* aux_state 2: the loop of 0x42C3F6. */
+    entity_t *c = g_companion_entity;
+    i32 now = xf_now();
+    /* A clip that counts as idle (-5) may be restarted by the actor loop the
      * frame it ends: a time going backwards also means it finished. */
-    i32 t = actor_anim_time(p), wrapped = t < n->p68;
-    n->p68 = t;
-    if (!actor_anim_done(p) && !wrapped) return 0;
-    actor_play_state(p, g_special_mode_active < 1 ? 59 : -5);        /* 0x42C93E */
-    g_ui_state = 2;                                                  /* dword_4DDE20 = 2: HUD redraw */
-    print("lieu: transformation done, hero P%02d\n", E32(p, 0xB0));
-    return 1;
+    i32 tp = E32(p, 0xC40), tc = c ? E32(c, 0xC40) : 0;
+    i32 ended = actor_anim_done(p) || !c || actor_anim_done(c) ||
+                tp < g_xf.prev_t[0] || tc < g_xf.prev_t[1];
+    g_xf.prev_t[0] = tp; g_xf.prev_t[1] = tc;
+    if (ended || (E32(p, 0xB0) != 2 && E32(p, 0xB0) != 3)) {
+        xf_finish();
+        return 1;
+    }
+    f64 k = (f64)(now - g_xf.t_cam) / 300.0;
+    if (k > 2.0) k = 2.0;
+    f64 eye[3], fwd[3];
+    i32 gs;
+    scene_cam_get(eye, fwd, &gs);
+    if (k > 1.0) {
+        /* sub_4934F0: slide the eye along the axis to v55 from the hero. */
+        f64 want = (k - 1.0) * 180000.0 + (2.0 - k) * g_xf.dist0;
+        f64 d[3] = { g_xf.hero[0] - eye[0], g_xf.hero[1] - eye[1], g_xf.hero[2] - eye[2] };
+        f64 len = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        if (len > 1)
+            for (i32 a = 0; a < 3; a++) eye[a] = g_xf.hero[a] - d[a] / len * want;
+        scene_cam_look(eye, g_xf.hero, g_xf.gs1);
+    } else {
+        f64 aim[3];
+        for (i32 a = 0; a < 3; a++) aim[a] = (1.0 - k) * g_xf.aim0[a] + k * g_xf.hero[a];
+        scene_cam_look(eye, aim, (i32)((1.0 - k) * g_xf.gs0 + k * g_xf.gs1));
+    }
+    i32 spin = 16 * (now - g_xf.t_cam);
+    if (spin > 0x10000) spin = 0x10000;
+    EROOT(p)->rot[2] = g_xf.yaw0 + spin;
+    EROOT(c)->rot[2] = EROOT(p)->rot[2];
+    i32 m;                                                   /* v81 */
+    if (tp < g_xf.lo) m = 0;
+    else if (tp <= g_xf.hi && g_xf.hi > g_xf.lo) m = ((tp - g_xf.lo) << 6) / (g_xf.hi - g_xf.lo);
+    else m = 64;
+    scene_xform_set(2, m);
+    return 0;
 }
 
 static i32 cb_divers(i32 op, i32 a, i32 b) {

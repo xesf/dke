@@ -69,9 +69,15 @@ address in a comment.
 
 ### 5. Scripted fades and big animations
 
-- Done: LIEU op 42 is Arkhan's change of form, hero 3 <-> 2 (`sub_42BE0E`, `lieu_hero_transform`): the old form plays
-  "pNNtrans", the body swaps at the middle of the clip's window and the new form finishes the clip. Not ported: the
-  crossfade between the two renders (0042EE82, 0042BD44) and the camera move toward the hero.
+- Done: LIEU op 42 is Arkhan's change of form, hero 3 <-> 2 (`sub_42BE0E`, `lieu_hero_transform`). The companions are
+  hidden and the room fades to black in 512 ms with the hero lit (0042BD44, 0042BC7C). The new form is spawned as a
+  companion, both play "pNNtrans" and turn together alone on black, crossfaded by the old clip's window
+  (0042EE82: old = mix(old, black, m), out = mix(new, old, 64 - m)). The camera turns toward a point 30000 above
+  the hero in 300 ms with the focal going to 10240 / tan(0.5431), then moves along its axis to 180000 from it. At
+  the end the player becomes the new form in the last pose of its clip, and the camera and companions come back.
+  The port runs the steps one frame at a time instead of a blocking loop, mixes in RGB instead of the 6-bit
+  palette (`color_lookup`), and does not give the new form the old one's weapon while it plays. The 16-bit
+  path 0042EA19 is not needed (the port always takes the 8-bit one). `DKE_TRANSFORM=<frame>` runs it headless.
 - Done (`src/cjr.c`): the CJR big-animation player for LIEU op 17. CJR files are Autodesk FLC; only DELTA_FLC chunks occur.
   Room and camera changes (cases 9, 10) and ESC wait while it runs. The fall offset of sub_454690 is skipped: it writes through
   `dword_4F91CC`, which nothing in the binary ever sets (null), so it looks dead.

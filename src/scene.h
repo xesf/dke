@@ -49,6 +49,16 @@ void scene_set_combat_meter(i32 v);
 /* sub_45619D: rebuild the navigation grid (after VireCol). */
 void scene_rebuild_nav(void);
 
+/* Arkhan's change of form (sub_42BE0E): mode 0 off, 1 room fade (value =
+ * brightness 0..32), 2 both forms on black (value = mix 0..64 toward the
+ * companion, the new form). The camera calls override the room camera
+ * until scene_cam_restore. */
+void scene_xform_set(i32 mode, i32 value);
+void scene_cam_save(void);
+void scene_cam_restore(void);
+void scene_cam_get(f64 eye[3], f64 fwd[3], i32 *gscale);
+void scene_cam_look(const f64 eye[3], const f64 target[3], i32 gscale);
+
 /*
  * scene_get_camera_zfar — far-plane world distance for a camera as read
  * from L<lvl>.DAT (zbufferN). Returns 1000 (a sane default for L01-ish

@@ -254,6 +254,96 @@ static i32   g_proj_ground_wy = 0;      /* character ground-plane world Y */
 static i32   g_proj_zone_z    = 0;      /* camera zone centroid Z         */
 static i32   g_proj_anchor_wx = 0;      /* solved character world X        */
 
+/* -------------------------------------------------------------------------
+ * Arkhan's change of form (sub_42BE0E, lieu_cb.c) drives the frame through
+ * these: a room fade (sub_42BD44), then both forms alone on black, crossfaded
+ * (sub_42EE82), under a camera that turns toward the hero and moves in.
+ * ---------------------------------------------------------------------- */
+static i32 g_xf_mode  = 0;   /* 0 off, 1 room fade, 2 the two forms on black */
+static i32 g_xf_level = 32;  /* mode 1: room brightness, 32 = full, 0 = black */
+static i32 g_xf_mix   = 0;   /* mode 2: 0 = old form (player), 64 = new form (companion) */
+
+void scene_xform_set(i32 mode, i32 value) {
+    g_xf_mode = mode;
+    if (mode == 1) g_xf_level = value < 0 ? 0 : value > 32 ? 32 : value;
+    if (mode == 2) g_xf_mix = value < 0 ? 0 : value > 64 ? 64 : value;
+}
+
+static struct { i32 valid, R[9], T[3], eye[3], gscale; } g_cam_saved;
+
+/* The parameter_table copy sub_42BE0E keeps (v73) and puts back at the end. */
+void scene_cam_save(void) {
+    memcpy(g_cam_saved.R, g_proj_R, sizeof(g_proj_R));
+    memcpy(g_cam_saved.T, g_proj_T, sizeof(g_proj_T));
+    memcpy(g_cam_saved.eye, g_proj_eye, sizeof(g_proj_eye));
+    g_cam_saved.gscale = g_proj_gscale;
+    g_cam_saved.valid = g_proj_valid;
+}
+
+void scene_cam_restore(void) {
+    if (!g_cam_saved.valid) return;
+    memcpy(g_proj_R, g_cam_saved.R, sizeof(g_proj_R));
+    memcpy(g_proj_T, g_cam_saved.T, sizeof(g_proj_T));
+    memcpy(g_proj_eye, g_cam_saved.eye, sizeof(g_proj_eye));
+    g_proj_gscale = g_cam_saved.gscale;
+    g_cam_saved.valid = 0;
+}
+
+/* Camera eye, unit view direction and focal (global_timer_value). */
+void scene_cam_get(f64 eye[3], f64 fwd[3], i32 *gscale) {
+    for (i32 k = 0; k < 3; k++) eye[k] = g_proj_eye[k];
+    /* Points in front have camera z < 0: the view axis is -Z. */
+    f64 z[3] = { g_proj_R[2], g_proj_R[5], g_proj_R[8] };
+    f64 n = sqrt(z[0] * z[0] + z[1] * z[1] + z[2] * z[2]);
+    for (i32 k = 0; k < 3; k++) fwd[k] = n > 0 ? -z[k] / n : 0;
+    if (gscale) *gscale = g_proj_gscale;
+}
+
+/* sub_41FF00 with no roll: aim the camera from `eye` at `target`, keeping
+ * the horizon level and the handedness of the current matrix. */
+void scene_cam_look(const f64 eye[3], const f64 target[3], i32 gscale) {
+    f64 f[3] = { target[0] - eye[0], target[1] - eye[1], target[2] - eye[2] };
+    f64 n = sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+    if (n < 1) return;
+    f64 Z[3] = { -f[0] / n, -f[1] / n, -f[2] / n };
+    f64 ox[3] = { g_proj_R[0], g_proj_R[3], g_proj_R[6] };
+    f64 oy[3] = { g_proj_R[1], g_proj_R[4], g_proj_R[7] };
+    f64 oz[3] = { g_proj_R[2], g_proj_R[5], g_proj_R[8] };
+    f64 up[3] = { 0, oy[1] < 0 ? -1.0 : 1.0, 0 };
+    f64 X[3] = { up[1] * Z[2] - up[2] * Z[1], up[2] * Z[0] - up[0] * Z[2], up[0] * Z[1] - up[1] * Z[0] };
+    n = sqrt(X[0] * X[0] + X[1] * X[1] + X[2] * X[2]);
+    if (n < 1e-6) return;
+    for (i32 k = 0; k < 3; k++) X[k] /= n;
+    if (X[0] * ox[0] + X[1] * ox[1] + X[2] * ox[2] < 0) for (i32 k = 0; k < 3; k++) X[k] = -X[k];
+    f64 Y[3] = { Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0] };
+    f64 dold = ox[0] * (oy[1] * oz[2] - oy[2] * oz[1]) - ox[1] * (oy[0] * oz[2] - oy[2] * oz[0])
+             + ox[2] * (oy[0] * oz[1] - oy[1] * oz[0]);
+    f64 dnew = X[0] * (Y[1] * Z[2] - Y[2] * Z[1]) - X[1] * (Y[0] * Z[2] - Y[2] * Z[0])
+             + X[2] * (Y[0] * Z[1] - Y[1] * Z[0]);
+    if ((dold < 0) != (dnew < 0)) for (i32 k = 0; k < 3; k++) Y[k] = -Y[k];
+    if (Y[0] * oy[0] + Y[1] * oy[1] + Y[2] * oy[2] < 0)       /* keep the image upright */
+        for (i32 k = 0; k < 3; k++) { X[k] = -X[k]; Y[k] = -Y[k]; }
+    const f64 *ax[3] = { X, Y, Z };
+    for (i32 c = 0; c < 3; c++)
+        for (i32 k = 0; k < 3; k++) g_proj_R[c + 3 * k] = (i32)floor(ax[c][k] * 16384.0 + 0.5);
+    for (i32 k = 0; k < 3; k++) g_proj_eye[k] = (i32)floor(eye[k] + 0.5);
+    for (i32 c = 0; c < 3; c++) {
+        i64 d = ((i64)g_proj_eye[0] * g_proj_R[c] + (i64)g_proj_eye[1] * g_proj_R[c + 3] +
+                 (i64)g_proj_eye[2] * g_proj_R[c + 6]) >> 14;
+        g_proj_T[c] = (i32)-d;
+    }
+    if (gscale > 0) g_proj_gscale = gscale;
+}
+
+/* sub_42EE82: a + (b - a) * alpha / 64, per channel. */
+static inline u32 xf_mix(u32 a, u32 b, i32 alpha) {
+    i32 r = (i32)((a >> 16) & 0xFF), g = (i32)((a >> 8) & 0xFF), bl = (i32)(a & 0xFF);
+    r  += (((i32)((b >> 16) & 0xFF) - r) * alpha) / 64;
+    g  += (((i32)((b >> 8) & 0xFF) - g) * alpha) / 64;
+    bl += (((i32)(b & 0xFF) - bl) * alpha) / 64;
+    return 0xFF000000u | ((u32)r << 16) | ((u32)g << 8) | (u32)bl;
+}
+
 /* Fill a solid ARGB rectangle into the front buffer (subtitle box, etc). */
 static void scene_fill_rect(state_t *state, i32 x, i32 y, i32 w, i32 h, u32 argb) {
     if (!state || !state->graphic.front_buffer) return;
@@ -3111,6 +3201,48 @@ void scene_credits_page(i32 n) {
     scene_free_bmap(&img);
 }
 
+/* sub_42BE0E main loop: each form drawn alone on black (the player, the
+ * old form, into debug_surface; the companion, the new form, into
+ * game_context), then old = mix(old, black, m) and out = mix(new, old, 64 - m). */
+static void scene_xform_draw(u32 *fb, i32 fw, i32 fh, float lx, float ly, float lz) {
+    static u32 *buf = NULL;
+    static i32 cap = 0;
+    i32 np = fw * fh;
+    if (np > cap) { free(buf); buf = (u32 *)malloc((size_t)np * 2 * sizeof(u32)); cap = buf ? np : 0; }
+    if (!buf) return;
+    u32 *old_img = buf, *new_img = buf + np;
+    entity_t *forms[2] = { g_player_entity, g_companion_entity };
+    u32 *dst[2] = { old_img, new_img };
+    static model_draw_t items[192];
+    const u8 *pal = g_scene_bg_bmap ? g_scene_bg_bmap->palette : NULL;
+    const u8 *grd = (g_scene_grd_loaded && !getenv("DKE_NOGRD")) ? g_scene_grd : NULL;
+    for (i32 i = 0; i < 2; i++) {
+        for (i32 k = 0; k < np; k++) dst[i][k] = 0xFF000000u;
+        if (!forms[i] || !EROOT(forms[i])) continue;
+        i32 n = scene_collect_actor(forms[i], items, 0, 192);
+        state->graphic.front_buffer = dst[i];
+        model_render_batch(items, n, g_proj_gscale, g_scene_l_bmap, NULL, pal, grd, lx, ly, lz);
+        state->graphic.front_buffer = fb;
+    }
+    for (i32 k = 0; k < np; k++) {
+        u32 o = xf_mix(old_img[k], 0xFF000000u, g_xf_mix);
+        fb[k] = xf_mix(new_img[k], o, 64 - g_xf_mix);
+    }
+}
+
+/* sub_42BC7C: the room at brightness level/32 (index_buffer ramp), the
+ * player drawn over it at full light. */
+static void scene_xform_fade(u32 *fb, i32 np) {
+    if (g_xf_level >= 32) return;
+    for (i32 k = 0; k < np; k++) {
+        u32 c = fb[k];
+        u32 r = ((c >> 16) & 0xFF) * (u32)g_xf_level / 32;
+        u32 g = ((c >> 8) & 0xFF) * (u32)g_xf_level / 32;
+        u32 b = (c & 0xFF) * (u32)g_xf_level / 32;
+        fb[k] = 0xFF000000u | (r << 16) | (g << 8) | b;
+    }
+}
+
 extern i32 lieu_game_exit_take(void);
 i32 scene_render(system_t *sys) {
     envfx_tick(system_get_gametime());             /* 0x42F565 */
@@ -3559,7 +3691,7 @@ i32 scene_render(system_t *sys) {
 
     /* Auto camera switch: pick the camera whose region contains the player
      * (dkev auto mode). Skipped while the script locked the camera (mode 2). */
-    if (g_player_seeded && g_cam_region_count > 0 && !g_camera_forced &&
+    if (g_player_seeded && g_cam_region_count > 0 && !g_camera_forced && g_xf_mode == 0 &&
         !getenv("DKE_NOAUTOCAM")) {
         i32 wantcam = scene_camera_for_position(g_player_wx, g_player_wz, g_scene_camera);
         if (wantcam >= 0 && wantcam != g_scene_camera) {
@@ -3667,6 +3799,10 @@ i32 scene_render(system_t *sys) {
                 zact = &zdyn;
             }
         }
+        if (g_xf_mode == 2) {                   /* Arkhan's change of form */
+            scene_xform_draw(fb, fb_w, fb_h, lcx, lcy, lcz);
+            goto xf_done;
+        }
         {
             const u8 *opal = g_scene_bg_bmap ? g_scene_bg_bmap->palette : NULL;
             const u8 *ogrd = (g_scene_grd_loaded && !getenv("DKE_NOGRD")) ? g_scene_grd : NULL;
@@ -3726,6 +3862,7 @@ i32 scene_render(system_t *sys) {
                             (g_scene_grd_loaded && !getenv("DKE_NOGRD")) ? g_scene_grd : NULL);
             }
         }
+        if (g_xf_mode == 1) scene_xform_fade(fb, fb_w * fb_h);
         {
             entity_t *cast[3] = { g_player_entity, g_companion_entity,
                                   g_secondary_companion_entity };
@@ -3778,6 +3915,7 @@ i32 scene_render(system_t *sys) {
             combat_enemy_bar_fb(fb, fb_w, fb_h);       /* enemy energy bars */
             scene_draw_zone_overlay();
         }
+    xf_done:
         if (getenv("DKE_PERFDBG")) {
             static i32 pc = 0; static double acc = 0;
             acc += (double)(clock() - s_pers) * 1000.0 / CLOCKS_PER_SEC;
