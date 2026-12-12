@@ -602,6 +602,23 @@ static void m3_to_bam(const f64 *m, i32 *a, i32 *b, i32 *c) {
 
 #define BLEND_M3(e, i) ((f64 *)&(e)->raw.b[0x240 + 72 * (i)])
 
+/* sub_418CC2 @ 0x418CC2 — load every clip named in the descriptor (desc
+ * +0x11F, 8-byte names; 0x3F for the heroes, 0x20 for the others; 'x' marks
+ * an empty entry) so the room does not stall on first use. */
+void actor_preload_clips(entity_t *e) {
+    if (!e || !EDESC(e)) return;
+    i32 n = (i32)E32(e, 0xB0) < 4 ? 0x3F : 0x20;
+    for (i32 i = 0; i < n; i++) {
+        const u8 *nm = EDESC(e) + 0x11F + i * 8;
+        if (nm[0] == 'x') continue;
+        c8 clip[16] = {0};
+        memcpy(clip, nm, 8);
+        can_get_anim(clip);
+    }
+}
+
+i32 g_player_strike = 0;   /* dword_505C54 */
+
 i32 actor_play_anim(entity_t *e, can_rec_t *rec, i32 keep_phase) { /* 0x465BDF */
     if (!e || !rec) return 0;
     const u8 *d = EDESC(e);
@@ -610,8 +627,17 @@ i32 actor_play_anim(entity_t *e, can_rec_t *rec, i32 keep_phase) { /* 0x465BDF *
     if (E32(e, 0xD58) == 0x1A && actor_anim_state(e, (const c8 *)rec->hdr) != 0x1A)
         return 0;
     if (E32(e, 0xD0C)) keep_phase = 0;
-    /* 465C9D..465D4A: player combat-level bookkeeping (dword_505C54,
-     * dword_505D4C) — combat is not ported. */
+    /* 465C9D..465D4A: the player's strike state while in combat.
+     * is_creature_special_level_type (attacking: 7..12, 14, 29, 60) ->
+     * 2 for the 29/60 strikes, 1 for the others; 0 when not attacking.
+     * dword_505D4C (= state 62) is written here and never read. */
+    if (e == g_player_entity && E32(e, 0xD60)) {
+        i32 s = E32(e, 0xD04);
+        if ((s >= 7 && s <= 12) || s == 14 || s == 29 || s == 60)
+            g_player_strike = (s == 29 || s == 60) ? 2 : 1;
+        else
+            g_player_strike = 0;
+    }
 
     E32(e, 0xC48) = 0;
     snprintf(ESTR(e, 0xC4), 14, "%.8s", (const c8 *)rec->hdr);
@@ -1117,6 +1143,11 @@ entity_t *actor_pos_perso(i32 id, i32 x, i32 z, i32 facing, i32 vie,
         return NULL;
     default:
         break;
+    }
+    /* 0x4648A8: room 61 hands the hero OB26A and warms the actor's clips. */
+    if (state && state->current_level_id == 0x3D) {
+        if (id == 1) inv_use_by_name("OB26A", 1);
+        actor_preload_clips(e);
     }
     return e;
 }

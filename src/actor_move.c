@@ -329,6 +329,17 @@ static i32 seg_cross(const i32 *P1, const i32 *P2, i32 q1x, i32 q1z, i32 q2x, i3
     return (e1 <= 0 && e2 >= 0) || (e1 >= 0 && e2 <= 0);
 }
 
+/* DIVERS op 47 @ 0x448D96: is world point (x, z) inside or against a solid
+ * obstacle? The probe runs with gathering off, which stays off. */
+i32 actor_obstacle_at(i32 x, i32 z) {
+    g_coll_gather = 0;
+    for (i32 i = 0; i < g_world.num_collisions; i++) {
+        const sol_limit_t *s = g_world.collision_zones[i];
+        if (s && (s->flags & 1) && coll_point(s, x, z)) return 1;
+    }
+    return 0;
+}
+
 /* sub_455B65 — corridor (rails A->B and C->D) against one polygon. */
 static i32 coll_corridor(const void *s, const i32 *from, const i32 *to,
                          const i32 *A, const i32 *B, const i32 *C, const i32 *D) {

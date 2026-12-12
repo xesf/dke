@@ -60,8 +60,6 @@
 #include "libsys/audio/wav.h"
 
 extern i32 g_combat_flags;
-extern i32  scene_score_get(void);
-extern void scene_score_set(i32 v);
 extern void scene_hud_refresh(void);          /* debug_flags (combat_ai.c) */
 
 #define THUMB_W   0x152             /* 338 */

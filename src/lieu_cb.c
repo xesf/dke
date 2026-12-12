@@ -428,8 +428,6 @@ i32 g_combat_flags = 0;              /* debug_flags: COMBAT mode (bit 0 hold, bi
 extern i32 g_hero_autofight;         /* dword_4B219C (combat_ai.c) */
 extern i32 g_enemy_hits;             /* dword_506520 */
 static i32 g_game_exit_code = 0;     /* game_exit_code */
-extern i32  scene_score_get(void);
-extern void scene_score_set(i32 v);
 extern void scene_hud_refresh(void);
 /* End of game requested (op 27, ending movies): returns 1 once, then clears. */
 i32 lieu_game_exit_take(void);
@@ -1356,7 +1354,7 @@ static i32 cb_divers(i32 op, i32 a, i32 b) {
      * otherwise, 'x' = none) via get_animation_id. No NULL check before the
      * call; sub_418CC2 returns on NULL. */
     case 13:
-        /* TODO preload: for each name call can_get_anim(name) */
+        actor_preload_clips(actor_find(a));
         return 0;
 
     /* op 14 @ 0x447ABE — byte_4B71F0 = 'N'. */
@@ -1457,7 +1455,7 @@ static i32 cb_divers(i32 op, i32 a, i32 b) {
         }
         E32(e, 0xD04) = 0;
         E32(e, 0xD00) = 0;
-        /* TODO update_player_interface(ctx, 1) */
+        scene_hud_refresh();                   /* update_player_interface(ctx, 1) */
         return 0;
 
     /* op 24 @ 0x447F9D — music. !music_enabled -> 0.
@@ -1561,7 +1559,7 @@ static i32 cb_divers(i32 op, i32 a, i32 b) {
     case 30:
         e = actor_find(0x19);
         if (e) {
-            /* TODO sound "A198" */
+            sfx_play_anims("A198");            /* entity 0, the ANIMS sound dir */
             E32(e, 0xB4) = lo_now();
             E32(e, 0xB8) = a * 600;
             E32(e, 0xBC) = b * 600;
@@ -1618,9 +1616,12 @@ static i32 cb_divers(i32 op, i32 a, i32 b) {
      * else if dword_505C54 == 2: return player+0xD04 == 60 &&
      *   sub_4295E0(player) && sub_429695(player, e). Otherwise 0. */
     case 36:
-        /* TODO dword_505C54 is g_dword_505C54 (scene.c, static); sub_4295E0 /
-         * sub_429695 (combat proximity tests) not ported. */
-        return 0;
+        e = actor_find(a);                                     /* sub_44411D */
+        if (!e || E32(e, 0xD60)) return 0;
+        if (b) { g_player_strike = 0; return 0; }
+        if (g_player_strike != 2) return 0;
+        return g_player_entity && E32(g_player_entity, 0xD04) == 60 &&
+               combat_strike_hits(g_player_entity, e);
 
     /* op 37 @ 0x448AE9 — sub_433610(player, a/100.0): character_scale_factor
      * *= s; for bones 1..0x21 except 0x1F, 0x20: sub_433490(e, i, s, 0). */
@@ -1663,7 +1664,7 @@ static i32 cb_divers(i32 op, i32 a, i32 b) {
 
     /* op 41 @ 0x448CC4 — update_player_interface(game_context, 1). */
     case 41:
-        /* TODO HUD refresh hook */
+        scene_hud_refresh();
         return 0;
 
     /* op 42 @ 0x448CD9 — sub_42BE0E: Arkhan changes form (hero 2 <-> 3).
@@ -1707,8 +1708,7 @@ static i32 cb_divers(i32 op, i32 a, i32 b) {
      * dword_4F915C = 0; for each poly in the NULL-terminated list
      * dword_4F5FB0 with (*poly & 1): sub_4593F7(poly, a*600, b*600) -> 1. */
     case 47:
-        /* TODO expose the actor_move.c obstacle list + sub_4593F7 probe */
-        return 0;
+        return actor_obstacle_at(a * 600, b * 600);
 
     /* op 48 @ 0x448E40 — ls_random(a) & 0xFFFF. */
     case 48:
@@ -2620,6 +2620,8 @@ i32 lieu_detect_zone(void) {                              /* sub_449E03 */
         g_action_pressed = 0;
         g_force_zones = 0;
     }
+    /* 0x44A1D9: while the player strikes, every zone answers. */
+    if (g_player_strike > 0) g_force_zones = 1;
     /* The script reads these through its state buffer (dword_505C40). */
     LIEU_ST(g_lieu_state, 0x0C) = g_action_pressed;   /* dword_505C4C */
     LIEU_ST(g_lieu_state, 0x04) = g_updown_key;       /* dword_505C44 */

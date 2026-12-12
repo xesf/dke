@@ -92,6 +92,11 @@ void actor_bake_root_yaw(entity_t *e);
 /* play_entity_animation @ 0x465BDF — start `rec`. `keep_phase` continues at
  * the matching phase of a looping walk (sub_465B47). Returns 1 if started. */
 i32 actor_play_anim(entity_t *e, can_rec_t *rec, i32 keep_phase);
+/* dword_505C54: 0 idle, 1 attacking, 2 heavy strike (29/60); set by
+ * actor_play_anim for the player in combat, read by the level scripts. */
+extern i32 g_player_strike;
+/* sub_418CC2: load every clip the actor's descriptor names. */
+void actor_preload_clips(entity_t *e);
 
 /* Convenience: actor_prepare_anim + can_get_anim + actor_play_anim. */
 i32 actor_play_state(entity_t *e, i32 state);
@@ -131,6 +136,9 @@ void actor_walk_update(entity_t *e);
 
 /* sub_428714 @ 0x428714 — steer toward (x, z); 1 = arrived. */
 i32 actor_steer(entity_t *e, i32 x, i32 z);
+
+/* sub_4593F7 over the solid col%02d obstacles: 1 = (x, z) is blocked. */
+i32 actor_obstacle_at(i32 x, i32 z);
 
 /* sub_461468 @ 0x46162B..0x461851, the actor part of the game tick: update
  * the three actors in the original order, run the player's walk, drain the

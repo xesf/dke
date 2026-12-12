@@ -119,6 +119,12 @@ static i32 in_hit_window(const entity_t *e) {
     return E32(e, 0xC40) >= lo && E32(e, 0xC40) <= hi;
 }
 
+static i32 weapon_hits(entity_t *a, entity_t *d);
+/* For the level scripts (DIVERS op 36): the player's strike lands on d. */
+i32 combat_strike_hits(entity_t *a, entity_t *d) {
+    return a && d && in_hit_window(a) && weapon_hits(a, d);
+}
+
 /* Heading used for combat: gravit yaw, minus the skeleton's baked root yaw
  * while a root-yaw clip (flag 1) is playing (0x46FBA7..0x46FBEF). */
 static i32 combat_heading(entity_t *e) {

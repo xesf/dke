@@ -125,10 +125,6 @@ static u8 g_byte_4B7280 = 0;
  */
 static u8 g_byte_511760 = 0;
 
-/*
- * dword_505C54 — zeroed at entry.
- */
-static i32 g_dword_505C54 = 0;
 
 /* dword_4DD9B4 @ 0x4DD9B4 — combat-enabled flag, set to 1 during scene load. */
 static i32 g_combat_enabled = 0;
@@ -915,7 +911,6 @@ static i32 activate_trigger_entries(void *zone_obj, i32 activate);
 static inline i32  *degrad_active(i32 i)  { return (i32 *)(g_degrad_pool + i * DEGRAD_ENTRY_STRIDE + 0x50); }
 static inline c8   *degrad_name(i32 i)    { return (c8  *)(g_degrad_pool + i * DEGRAD_ENTRY_STRIDE + 0xA8); }
 static inline i32  *degrad_flags(i32 i)   { return (i32 *)(g_degrad_pool + i * DEGRAD_ENTRY_STRIDE + 0xC4); }
-static inline i32  *degrad_pfx_idx(i32 i) { return (i32 *)(g_degrad_pool + i * DEGRAD_ENTRY_STRIDE + 0xF0); }
 static inline u8   *degrad_entry(i32 i)   { return g_degrad_pool + i * DEGRAD_ENTRY_STRIDE; }
 
 /* sub_475BB6 @ 0x475BB6 — find or allocate degradable object by name.
@@ -2256,7 +2251,7 @@ i32 scene_load_level(i32 level_id) {
      * Asm: mov dword_505C54, 0
      * ----------------------------------------------------------------- */
     print("scene: phase 2 — zero dword_505C54\n");
-    g_dword_505C54 = 0;
+    g_player_strike = 0;
 
     /* -----------------------------------------------------------------
      * Phase 3 — build level folder path "DATAS>L%02d" and check existence

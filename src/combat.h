@@ -22,6 +22,7 @@ extern i32 g_enemy_hits;        /* dword_506520 */
 void combat_ai_tick(entity_t *e);       /* sub_4701E0: one fighter vs the player */
 void combat_ai_cinematic(void);         /* sub_46642E: NPC vs NPC fights */
 void combat_ai_hero_autofight(void);    /* dword_4B219C: the hero on autopilot */
+i32  combat_strike_hits(entity_t *a, entity_t *d);   /* sub_4295E0 && sub_429695 */
 
 /* combat_player.c */
 void combat_keys_latch(const system_t *sys);   /* once per frame, before actor_frame */

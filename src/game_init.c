@@ -772,40 +772,6 @@ static void text_find_value(const c8 *buf, i32 buf_len, const c8 *key, c8 *out) 
     out[1] = '\0';
 }
 
-/* -------------------------------------------------------------------------
- * text_find_int — port of sub_457CB4.
- *
- * Searches 'buf' (length 'buf_len') for the key string 'key'.  When found,
- * copies the value token (chars > 0x20) into a temp buffer and returns
- * atoi(value).  Returns 0x7FFFFFFF if key not found.
- *
- * Similar to text_find_value but returns the parsed integer directly
- * and does not skip leading spaces before the value token.
- *
- * Original calling convention:
- *   ECX = buffer, EDX = buffer length, arg_0 = key.
- * ---------------------------------------------------------------------- */
-static i32 text_find_int(const c8 *buf, i32 buf_len, const c8 *key) { /* sub_457CB4 @ 0x457CB4 */
-    i32 klen = (i32)strlen(key);                                /* 0x457CCE */
-    i32 limit = buf_len - klen;                                 /* 0x457CF1 */
-    for (i32 i = 0; i <= limit; i++) {                          /* 0x457CDF..CF7 */
-        i32 match = 0;                                          /* 0x457CFD */
-        while (match < klen && buf[i + match] == key[match])    /* 0x457D10..D30 */
-            match++;
-        if (match == klen) {                                    /* 0x457D3E..D44 */
-            const c8 *p = buf + i + klen;                       /* 0x457D7C..D7F */
-            const c8 *end = buf + buf_len;
-            c8 tmp[64];                                         /* var_40 @ [ebp-0x40] */
-            c8 *dst = tmp;                                      /* 0x457D82..D85 */
-            while (p < end && (u8)*p > 0x20)                    /* 0x457D88..D91 */
-                *dst++ = *p++;                                  /* 0x457D97..DA7 */
-            *dst = '\0';                                        /* 0x457DAF */
-            return atoi(tmp);                                   /* 0x457DB6..DBE */
-        }
-    }
-    return 0x7FFFFFFF;                                          /* 0x457D66 */
-}
-
 /* ls_palette_sort @ 0x483130 — qsort comparator for palette index arrays.
  * Compares palette channel values at sorted indices. g_sort_pal_channel points
  * to palette + channel_offset (0=R, 1=G, 2=B). */

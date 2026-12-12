@@ -17,6 +17,7 @@
 #include "world.h"
 #include "game_init.h"
 #include "state.h"
+#include "scene.h"
 #include "libsys/graphics/graphic.h"
 #include "libsys/graphics/shading.h"   /* cosine_table */
 #include "object.h"
@@ -29,9 +30,6 @@
 void combat_enemy_bar(entity_t *e);
 
 extern void sfx_entity_named(const entity_t *e, const c8 *name);
-extern void scene_hud_refresh(void);
-extern i32  scene_score_get(void);
-extern void scene_score_set(i32 v);
 extern void lieu_set_death_state(i32 v);
 extern void lieu_set_persona_vie(i32 id, i32 vie);   /* exists (lieu_cb.c) */
 
