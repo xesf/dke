@@ -314,7 +314,10 @@ i32 ls_main(system_t *system, c8 **argv) {
     if (dbg_autonew) {
         print("main: DKE_NEWGAME -> scene_load_level(%d)\n", state->first_room);
         actor_new_game();
-        if (scene_load_level(state->first_room) == 0) {
+        /* DKE_LOADGAME=<slot>: start from that savegame instead (plan bot runs, save:<slot>). */
+        i32 loaded = getenv("DKE_LOADGAME") && files_load_slot(atoi(getenv("DKE_LOADGAME")));
+        if (getenv("DKE_LOADGAME")) print("main: DKE_LOADGAME %s -> %s\n", getenv("DKE_LOADGAME"), loaded ? "loaded" : "FAILED");
+        if (loaded || scene_load_level(state->first_room) == 0) {
             menu.state = MENU_STATE_LOADING;
             menu.game_running = 1;
         }

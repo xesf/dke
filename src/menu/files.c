@@ -945,6 +945,11 @@ reopen:
     return game_load(slot) ? 1 : 0;
 }
 
+/* Headless runs (the plan bot's save:<slot> step, DKE_LOADGAME=<slot>): save or load a slot with
+ * no screen. 1 on success. */
+i32 files_save_slot(i32 slot) { files_set_dir(); return game_save(slot) ? 1 : 0; }
+i32 files_load_slot(i32 slot) { files_set_dir(); return game_load(slot) ? 1 : 0; }
+
 /* Headless test (DKE_SAVETEST=<frame>): give an item, save to slot 9, wipe,
  * load it back and report the inventory. */
 void files_selftest(void);

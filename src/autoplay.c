@@ -27,6 +27,8 @@
  *   <room> <zone> exit       press action (all headings) until the room changes
  *   <room> 0 wait:<ms>       let the scripts run
  *   <room> <zone> stand:<ms> stand in the zone (no key) for <ms>
+ *   <room> 0 save:<slot>     save the game to SAVE<slot> (resume: DKE_LOADGAME=<slot>
+ *                            DKE_AUTOPLAY_FROM=<plan line after it>)
  *   <room> 0 hold:OBnnX      put the item in hand (inventory Space, no use event)
  *   <room> <zone> talk:<id>  stand by persona <id> inside its zone <zone>, face it, press action
  * '#' starts a comment. A step that changes nothing after a few tries stops
@@ -48,6 +50,7 @@
 #include "dialogue.h"
 #include "cjr.h"
 #include "inventory.h"
+#include "menu/screens.h"
 #include "nav_grid.h"
 #include "libsys/common.h"
 
@@ -456,7 +459,7 @@ static void reopen_all(void) {
 
 
 /* ---- plan mode (DKE_AUTOPLAY_PLAN) ----------------------------------- */
-enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD };
+enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE };
 typedef struct { i32 room, zone, how, arg, line; c8 item[8]; } plan_step_t;
 static plan_step_t s_plan[512];
 static i32 s_nplan = -1, s_pstep, s_pphase, s_ptry, s_pdone;
@@ -471,6 +474,7 @@ static i32 plan_load(void) {
     FILE *f = path ? fopen(path, "r") : NULL;
     if (!f) { if (path) print("auto: PLAN cannot open %s\n", path); return 0; }
     c8 line[256], how[64];
+    i32 from = getenv("DKE_AUTOPLAY_FROM") ? atoi(getenv("DKE_AUTOPLAY_FROM")) : 0;   /* first plan line */
     i32 ln = 0;
     while (fgets(line, sizeof line, f) && s_nplan < (i32)(sizeof s_plan / sizeof s_plan[0])) {
         ln++;
@@ -481,6 +485,7 @@ static i32 plan_load(void) {
         st.line = ln;
         if (!strcmp(how, "any")) st.how = HOW_ANY;
         else if (!strcmp(how, "exit")) st.how = HOW_EXIT;
+        else if (!strncmp(how, "save:", 5)) { st.how = HOW_SAVE; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "hold:", 5)) { st.how = HOW_HOLD; snprintf(st.item, sizeof st.item, "%s", how + 5); }
         else if (how[0] == 'z') { st.how = HOW_ZONE; st.arg = atoi(how + 1); }
         else if (how[0] == 'h') { st.how = HOW_HEAD; st.arg = (i32)strtol(how + 1, NULL, 16); }
@@ -489,6 +494,7 @@ static i32 plan_load(void) {
         else if (!strncmp(how, "stand:", 6)) { st.how = HOW_STAND; st.arg = atoi(how + 6); }
         else if (!strncmp(how, "talk:", 5)) { st.how = HOW_TALK; st.arg = atoi(how + 5); }
         else { print("auto: PLAN line %d: unknown '%s'\n", ln, how); continue; }
+        if (ln < from) continue;
         s_plan[s_nplan++] = st;
     }
     fclose(f);
@@ -547,6 +553,14 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         if (t - s_pt > 10000) plan_fail("zone not active");
         return;
     }
+    /* Act only on an empty pile 0. A press that changes the room while a hold-for-duration clip is
+     * at the pile's head resets the pile under it, and its busy flag (dword_4B5418) stays set, as in
+     * the original, so that pile's next clip never starts. A player is slower than the bot. */
+    static u32 s_pile_wait;
+    if (s_pphase <= 1 && lieu_action_count(0) > 0) {
+        if (!s_pile_wait) s_pile_wait = t;
+        if (t - s_pile_wait < 5000) return;
+    } else s_pile_wait = 0;
     switch (s_pphase) {
     case 0:                                      /* settle, then teleport */
         if (t - s_pt < 300) return;
@@ -555,6 +569,11 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         if ((s_pstep == 0 || s_plan[s_pstep - 1].room != st->room) &&
             (t - s_t_enter < 2000 || !s_t_free || t - s_t_free < 2500)) return;
         if (st->how == HOW_WAIT) { s_pphase = 9; s_pt = t; return; }
+        if (st->how == HOW_SAVE) {
+            plan_next(files_save_slot(st->arg) ? "saved" : "save FAILED", 0, 0);
+            s_pt = t;
+            return;
+        }
         if (st->how == HOW_TALK) {               /* a persona's zone rides on it: stand beside it */
             entity_t *who = actor_find(st->arg);
             if (!who || !EROOT(who)) { plan_fail("persona not placed"); return; }

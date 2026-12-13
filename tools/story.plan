@@ -52,4 +52,9 @@
 7 3 talk:26    # Phedoria
 7 3 talk:26    # Phedoria again
 7 5 exit       # back to the hall (2)
-2 9 hFFFF      # the glass doors behind the staircase: the balcony (9)
+# 8. Chapter 3, Escape: Bogdaran's chamber by the balcony
+2 4 exit       # the glass doors: the balcony (3)
+3 3 hA         # left door (45)
+45 0 save:91    # resume: DKE_LOADGAME=91 DKE_AUTOPLAY_FROM=<next line>
+45 11 exit     # Bogdaran's chamber (5)
+5 2 talk:8     # Bogdaran
