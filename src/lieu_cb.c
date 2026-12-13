@@ -81,7 +81,9 @@ typedef struct {
     i32 size_z;
     i32 active;     /* 1 = always tested; 0 = only when g_force_zones */
     void *entity;   /* dword_506CA0: actor the zone follows (POSPERSO), or NULL */
-} zone_t;
+    i32 home_x;     /* dword_506C80/88 as stored: the engine reads an attached zone's centre */
+    i32 home_z;     /* from its actor and never writes these, so a detached zone falls back */
+} zone_t;           /* to them (-1 = empty for a zone POSPERSO alone made) */
 
 #define LIEU_ZONE_COUNT 41
 #define LIEU_ZONE_SCALE 600            /* AjouteZone tile->world (0x258)   */
@@ -101,7 +103,7 @@ i32 lieu_loading(void) { return g_lieu_loading; }
 
 static void zones_clear(void) {
     for (i32 i = 0; i < LIEU_ZONE_COUNT; i++) {
-        g_zones[i].center_x = -1;
+        g_zones[i].center_x = g_zones[i].home_x = -1;
         g_zones[i].entity   = NULL;
     }
 }
@@ -110,6 +112,10 @@ static void zones_clear(void) {
  * then moves with it (sub_449E03 reads the actor's position as the centre). */
 void lieu_zone_attach(i32 zone, void *entity, i32 size, i32 active) {
     if (zone < 0 || zone >= LIEU_ZONE_COUNT) return;
+    if (!g_zones[zone].entity) {               /* the centre the follow is about to overwrite */
+        g_zones[zone].home_x = g_zones[zone].center_x;
+        g_zones[zone].home_z = g_zones[zone].center_z;
+    }
     g_zones[zone].entity = entity;
     g_zones[zone].size_x = size;
     g_zones[zone].size_z = size;
@@ -133,7 +139,8 @@ void lieu_zones_save(u8 *out) {
         const zone_t *z = &g_zones[i];
         i32 *r = (i32 *)(out + i * 0x24);
         if (z->center_x == -1 && !z->entity) continue;
-        r[0] = z->center_x; r[2] = z->center_z;
+        r[0] = z->entity ? z->home_x : z->center_x;
+        r[2] = z->entity ? z->home_z : z->center_z;
         r[3] = z->size_x;   r[4] = z->size_z;
         r[5] = z->active;   r[6] = 0;
         r[8] = zone_entity_index(z->entity);
@@ -146,7 +153,7 @@ void lieu_zones_load(const u8 *in) {
     for (i32 i = 0; i < LIEU_ZONE_COUNT; i++) {
         const i32 *r = (const i32 *)(in + i * 0x24);
         zone_t *z = &g_zones[i];
-        z->center_x = r[0]; z->center_z = r[2];
+        z->center_x = z->home_x = r[0]; z->center_z = z->home_z = r[2];
         z->size_x = r[3];   z->size_z = r[4];
         z->active = r[5];
         i32 e = r[8];
@@ -168,7 +175,11 @@ static void zones_follow(void) {
 
 void lieu_zone_detach(void *entity) {
     for (i32 i = 1; i < LIEU_ZONE_COUNT; i++)
-        if (g_zones[i].entity == entity) g_zones[i].entity = NULL;
+        if (g_zones[i].entity == entity) {     /* 0x464739: dword_506CA0 = -1, centre untouched */
+            g_zones[i].entity   = NULL;
+            g_zones[i].center_x = g_zones[i].home_x;
+            g_zones[i].center_z = g_zones[i].home_z;
+        }
 }
 
 void lieu_zone_debug(void) {
@@ -454,7 +465,7 @@ static i32 g_lieu_movie_pending = 0;
  * the centre back the next frame). */
 static void zone_clear(i32 i) {
     if (i < 0 || i >= LIEU_ZONE_COUNT) return;
-    g_zones[i].center_x = -1;
+    g_zones[i].center_x = g_zones[i].home_x = -1;
     g_zones[i].entity   = NULL;
 }
 
@@ -686,8 +697,8 @@ static void cb_bruitage(const c8 *name, i32 x, i32 z) {
 static void cb_ajoute_zone(i32 id, i32 cx, i32 cz, i32 sx, i32 sz, i32 flag) {
     if (id < 0 || id >= LIEU_ZONE_COUNT) return;
     g_last_zone = id;
-    g_zones[id].center_x = cx * LIEU_ZONE_SCALE;
-    g_zones[id].center_z = cz * LIEU_ZONE_SCALE;
+    g_zones[id].center_x = g_zones[id].home_x = cx * LIEU_ZONE_SCALE;
+    g_zones[id].center_z = g_zones[id].home_z = cz * LIEU_ZONE_SCALE;
     /* zone Y = actor_floor_height(cx*600, cz*600, NULL) — no field in zone_t */
     g_zones[id].size_x   = sx * LIEU_ZONE_SCALE;
     g_zones[id].size_z   = sz * LIEU_ZONE_SCALE;

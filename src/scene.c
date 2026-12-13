@@ -732,6 +732,9 @@ static i32 scene_load_camera_backdrop(i32 level_id, i32 camera) {
     g_scene_z_bmap   = zb;
     g_scene_bg_level = level_id;
     g_scene_camera   = camera;
+    /* sub_46E883 @ 0x46E89E: color_mode = dword_506BD0 = the new camera. The scripts read it as
+     * ST(0xF90), so a camera switch, automatic or locked, shows in it (L24 waits for camera 0). */
+    *lieu_state_slot(0xF90) = camera;
     envfx_set_camera(camera);                      /* 0x46BE40, 0x40C010 */
     if (envfx_camera_flash()) g_render_mode_flag = 2;   /* can_do_32k: stays until the next DAT */
     anim2d_load_camera(level_id, camera);          /* sub_4130FB */
