@@ -431,7 +431,6 @@ i32 CALLBACK WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
     system_t *system = &state->system;
 
     if (ls_init_instance(system, 640, 480, 4)) {
-        // TODO: hide cursor
 #ifdef _WIN32
         ls_main(system, NULL);
 #else

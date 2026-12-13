@@ -35,6 +35,14 @@ i32 ls_init_instance(system_t *system, i32 width, i32 height, i32 bpp) {
     XSelectInput(display, xwindow,
                  ExposureMask | KeyPressMask | KeyReleaseMask |
                  PointerMotionMask | ButtonPressMask | ButtonReleaseMask);
+    {   /* The game draws its own pointer (WinMain: ShowCursor(0)): a blank X cursor. */
+        static const char blank[8] = {0};
+        XColor black = {0};
+        Pixmap pm = XCreateBitmapFromData(display, xwindow, blank, 8, 8);
+        Cursor c = XCreatePixmapCursor(display, pm, pm, &black, &black, 0, 0);
+        XDefineCursor(display, xwindow, c);
+        XFreePixmap(display, pm);
+    }
     XMapWindow(display, xwindow);
 
     gc = XCreateGC(display, xwindow, 0, NULL);

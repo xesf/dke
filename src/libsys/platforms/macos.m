@@ -428,6 +428,18 @@ static void handle_mouse_events(system_t *system, i32 type, i32 x, i32 y) {
     // }
 }
 
+/* The game draws its own pointer (WinMain: ShowCursor(0)): a blank cursor
+ * over the game view. */
+- (void)resetCursorRects {
+    static NSCursor *blank = nil;
+    if (!blank) {
+        NSImage *img = [[NSImage alloc] initWithSize:NSMakeSize(16, 16)];
+        blank = [[NSCursor alloc] initWithImage:img hotSpot:NSMakePoint(0, 0)];
+        [img release];
+    }
+    [self addCursorRect:[self bounds] cursor:blank];
+}
+
 - (void)updateTrackingAreas {
     [self initTrackingArea];
 }

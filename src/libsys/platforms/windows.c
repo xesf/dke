@@ -102,6 +102,7 @@ static void create_window(system_t *system) {
     SelectObject(memory_dc, dib);
 
     ShowWindow(window, SW_SHOW);
+    ShowCursor(FALSE);              /* _WinMain@16: ShowCursor(0) after win_init_instance */
 }
 
 
