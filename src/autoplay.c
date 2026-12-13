@@ -565,7 +565,7 @@ static i32 plan_fight(system_t *sys, entity_t *p, u32 t) {
     f64 d = sqrt(dx * dx + dz * dz);
     if (d > 45000.0 && !lieu_player_blocked()) {
         if (d < 1.0) { dx = 0; dz = 1; d = 1; }
-        i32 x = EROOT(who)->pos[0] + (i32)(dx / d * 30000.0), z = EROOT(who)->pos[2] + (i32)(dz / d * 30000.0);
+        i32 x = EROOT(who)->pos[0] + (i32)(dx / d * 36000.0), z = EROOT(who)->pos[2] + (i32)(dz / d * 36000.0);
         teleport(p, x, z, EROOT(p)->rot[2]);
     }
     EROOT(p)->rot[2] = bam_to(p, EROOT(who)->pos[0], EROOT(who)->pos[2]);
@@ -615,7 +615,7 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
             /* The scripts run the trigger of the first zone holding the hero, so the spot must be
              * in the persona's own zone and in no lower one (a doorway exit, say). */
             i32 wx = EROOT(who)->pos[0], wz = EROOT(who)->pos[2], found = 0;
-            for (i32 r = 30000; r <= 70000 && !found; r += 20000)
+            for (i32 r = 36000; r <= 76000 && !found; r += 20000)
                 for (i32 k = 0; k < 16 && !found; k++) {
                     f64 a = k * (2.0 * 3.14159265358979 / 16);
                     i32 x = wx + (i32)(sin(a) * r), z = wz + (i32)(cos(a) * r);
