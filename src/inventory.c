@@ -1683,10 +1683,12 @@ void inventory_screen_run(void) {
         in.lclick = sys->mouse_left == 2;
         memcpy(prev, sys->actions, sizeof(prev));
         if ((getenv("DKE_INVAUTO") || getenv("DKE_FRAMES") || autoplay_active()) && ls_tick() - opened > 1500) in.esc = 1;   /* headless */
-        /* The bot answers a pickup with Enter: the new item goes in hand. */
+        /* The bot takes a pickup in hand with Space, then leaves. Not Enter: that is "use"
+         * (0x10008730), which runs the item's script (reads the parchment, drinks the flask). */
         if (autoplay_active() && S.mode == INV_MODE_PICKUP) {
-            static u32 s_bot_enter;
-            if (s_bot_enter != opened && ls_tick() - opened > 400) { s_bot_enter = opened; in.enter = 1; }
+            static u32 s_bot_take;
+            if (s_bot_take != opened && ls_tick() - opened > 400) { s_bot_take = opened; in.space = 1; }
+            if (ls_tick() - opened > 800) in.esc = 1;
         }
         /* Load the preview models of the windows on show. */
         for (i32 k = 1; k <= 4; k++)

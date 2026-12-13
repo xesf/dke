@@ -195,13 +195,25 @@ The guard in level 20 opens the gate only for a hero who stands at the post hold
 item), and the step is done when a script variable changes or the room changes. A step that changes
 nothing stops the plan with `auto: PLAN step n FAILED` and the plan line, so a blocker shows at once.
 The step forms are listed at the top of `src/autoplay.c`. On a pickup the inventory screen opens; the
-bot presses Enter, which puts the new item in hand.
+bot presses Space, which puts the new item in hand, and leaves. It does not press Enter: Enter is
+"use", and it runs the item's script (the parchment is read, the flask is drunk). Where the story
+needs an item used, the plan says so with a `use:` step.
 
-Status (2026-12-13): `tools/story.plan` covers chapter 1. From a new game the bot dresses, has the
-Kalhi scene, takes the sword, gets past Muldar to the provost, crosses the platform and the upper
-square, and takes its post in the temple square. The guard opens the gate, the Council scene plays
-(SC02, the assassin fight, SC03), and the hero wakes contaminated in the hospital (level 24, hero 2)
-where Dulnys attacks. Run:
+The bot places the hero where the scripts will see the right zone. The scripts run the trigger of the
+first zone that holds the hero, so a step's spot must be in its zone and in no lower one. A persona's
+zone moves with it: `talk:<id>` stands beside the persona, inside that zone. The first step in a new
+room waits until the room's entry script has finished with the hero.
+
+Status (2026-12-13): `tools/story.plan` covers chapter 1 and chapter 2 up to the archive. From a new
+game the bot dresses, has the Kalhi scene, takes the sword, gets past Muldar to the provost, crosses
+the platform and the upper square, and takes its post in the temple square. The guard opens the gate,
+the Council scene plays (SC02, the assassin fight, SC03), and the hero wakes contaminated in the
+hospital (level 24, hero 2). The bot kills Dulnys and talks to Thanandar (the cure, the crypt,
+Phedoria at the door). It takes OB91A and the gas canister OB86, leaves through the corridor (23), and
+goes to the father's apartments (25). There it takes the empty flask and talks to Rylsadhar (Kalhi
+arrives; "meet me at the Archivist's"), and it takes the parchment from under the bed. It crosses the
+upper square and the temple square into the temple (27) and the archive (28). Sesekhan talks, the
+parchment is read, and the mechanism opens the hideout; the metal plate OB03A is taken. Run:
 
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \
         DKE_NOAUDIO=1 DKE_NOMOVIE=1 DKE_NEWGAME=1 ./dke

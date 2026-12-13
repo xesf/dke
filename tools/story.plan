@@ -15,3 +15,26 @@
 8 10 exit      # upper square (10)
 10 6 exit      # temple square (20)
 20 20 stand:9000   # take the post with the sword: the guard opens the gate
+# 3. Hospital: contaminated (hero 2). Dulnys attacks on entry; the bot fights him.
+24 39 stand:10000 # step off the bed area (z > -4320): Thanandar comes in from the door
+24 8 talk:24    # talk to Thanandar the Healer
+24 8 talk:24    # again, until he has spoken to Phedoria
+24 16 hB3B0    # the chest by the bed: OB91A
+24 18 z18      # the gas canister OB86 (starts the 20 min timer)
+24 4 h0        # out through the door (trig04, facing 0) to the corridor (23)
+23 2 hC350     # the door to the father's apartments (25)
+# 4. Father's apartments (25)
+25 8 z8        # the empty flask OB22 on the shelves by the entrance
+25 2 talk:20   # Rylsadhar; Kalhi arrives
+25 17 z17      # the document OB81 under the bed
+25 5 h4000     # out of the apartments (23)
+# 5. To the archivist Sesekhan in the temple
+23 1 exit      # corridor to the upper square (10)
+10 6 exit      # temple square (20)
+20 12 hC350    # the guard-post door into the temple (27)
+27 2 hC000     # the archive door (28)
+# 6. The archive (28): Sesekhan, the parchment, the hidden mechanism
+28 2 talk:5    # Sesekhan the archivist
+28 6 use:OB81A # read Rylsadhar's parchment (V_LCOD23_SEEN = 1), it stays in hand
+28 6 hF497     # the mechanism, parchment in hand: the hideout opens, the metal plate OB03A
+28 0 wait:6000 # event 1 after 5 s: the plate is taken

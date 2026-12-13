@@ -27,6 +27,7 @@
  *   <room> <zone> exit       press action (all headings) until the room changes
  *   <room> 0 wait:<ms>       let the scripts run
  *   <room> <zone> stand:<ms> stand in the zone (no key) for <ms>
+ *   <room> <zone> talk:<id>  stand by persona <id> inside its zone <zone>, face it, press action
  * '#' starts a comment. A step that changes nothing after a few tries stops
  * the plan ("auto: PLAN step n FAILED").
  */
@@ -65,7 +66,7 @@ enum { PH_IDLE, PH_WALK, PH_MOVE, PH_PRESS, PH_WAIT };
 static i32 s_on = -1;
 static i32 s_level = -1;
 static i32 s_phase = PH_IDLE;
-static u32 s_t_phase, s_t_enter;
+static u32 s_t_phase, s_t_enter, s_t_free;
 static i32 s_zone, s_head, s_item, s_is_exit; /* current try */
 static u8  s_tried[ROOMS][ZONES][TRIES];
 static i8  s_exit[ROOMS][ZONES];             /* target room, 0 = not an exit (known) */
@@ -454,7 +455,7 @@ static void reopen_all(void) {
 
 
 /* ---- plan mode (DKE_AUTOPLAY_PLAN) ----------------------------------- */
-enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND };
+enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK };
 typedef struct { i32 room, zone, how, arg, line; c8 item[8]; } plan_step_t;
 static plan_step_t s_plan[512];
 static i32 s_nplan = -1, s_pstep, s_pphase, s_ptry, s_pdone;
@@ -484,6 +485,7 @@ static i32 plan_load(void) {
         else if (!strncmp(how, "use:", 4)) { st.how = HOW_USE; snprintf(st.item, sizeof st.item, "%s", how + 4); }
         else if (!strncmp(how, "wait:", 5)) { st.how = HOW_WAIT; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "stand:", 6)) { st.how = HOW_STAND; st.arg = atoi(how + 6); }
+        else if (!strncmp(how, "talk:", 5)) { st.how = HOW_TALK; st.arg = atoi(how + 5); }
         else { print("auto: PLAN line %d: unknown '%s'\n", ln, how); continue; }
         s_plan[s_nplan++] = st;
     }
@@ -520,6 +522,12 @@ static void plan_next(const c8 *what, i32 n, i32 first) {
 static void plan_fail(const c8 *why) {
     plan_step_t *st = &s_plan[s_pstep];
     print("auto: PLAN step %d (line %d, L%d zone %d) FAILED: %s\n", s_pstep + 1, st->line, st->room, st->zone, why);
+    print("auto:   active zones:");
+    for (i32 i = 1; i < ZONES; i++) {
+        i32 cx, cz, sx, sz, act;
+        if (lieu_zone_get(i, &cx, &cz, &sx, &sz, &act)) print(" %d", i);
+    }
+    print("\n");
     s_pdone = 1;
 }
 
@@ -540,7 +548,38 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
     switch (s_pphase) {
     case 0:                                      /* settle, then teleport */
         if (t - s_pt < 300) return;
+        /* Entry scripts can free the hero for a moment between two scenes: the first step in a room
+         * waits for it to settle. */
+        if ((s_pstep == 0 || s_plan[s_pstep - 1].room != st->room) &&
+            (t - s_t_enter < 2000 || !s_t_free || t - s_t_free < 2500)) return;
         if (st->how == HOW_WAIT) { s_pphase = 9; s_pt = t; return; }
+        if (st->how == HOW_TALK) {               /* a persona's zone rides on it: stand beside it */
+            entity_t *who = actor_find(st->arg);
+            if (!who || !EROOT(who)) { plan_fail("persona not placed"); return; }
+            /* The scripts run the trigger of the first zone holding the hero, so the spot must be
+             * in the persona's own zone and in no lower one (a doorway exit, say). */
+            i32 wx = EROOT(who)->pos[0], wz = EROOT(who)->pos[2], found = 0;
+            for (i32 r = 30000; r <= 70000 && !found; r += 20000)
+                for (i32 k = 0; k < 16 && !found; k++) {
+                    f64 a = k * (2.0 * 3.14159265358979 / 16);
+                    i32 x = wx + (i32)(sin(a) * r), z = wz + (i32)(cos(a) * r);
+                    nav_snap_to_walkable(&x, &z);
+                    if (zone_at(x, z) == st->zone) { cx = x; cz = z; found = 1; }
+                }
+            if (!found) { plan_fail("no free spot in the persona's zone"); return; }
+        } else if (st->zone > 0) {
+            /* Same rule for a fixed zone: a persona's zone can sit over it (Rylsadhar by the door). */
+            i32 x = cx, z = cz;
+            nav_snap_to_walkable(&x, &z);
+            if (zone_at(x, z) != st->zone) {
+                for (i32 k = 0; k < 64; k++) {
+                    x = cx + (k % 8 - 4) * sx / 8 + sx / 16;
+                    z = cz + (k / 8 - 4) * sz / 8 + sz / 16;
+                    nav_snap_to_walkable(&x, &z);
+                    if (zone_at(x, z) == st->zone) { cx = x; cz = z; break; }
+                }
+            }
+        }
         teleport(p, cx, cz, EROOT(p)->rot[2]);
         snap(s_pbase);
         s_pphase = st->how == HOW_STAND ? 9 : 1; s_pt = t;
@@ -554,6 +593,10 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
             i32 zx, zz;
             if (lieu_zone_get(st->arg, &zx, &zz, &sx, &sz, &act)) head = bam_to(p, zx, zz);
         } else if (st->how == HOW_HEAD) head = st->arg;
+        else if (st->how == HOW_TALK) {
+            entity_t *who = actor_find(st->arg);
+            if (who && EROOT(who)) head = bam_to(p, EROOT(who)->pos[0], EROOT(who)->pos[2]);
+        }
         EROOT(p)->rot[2] = head;
         snap(s_pbase);
         if (st->how == HOW_USE) {
@@ -631,10 +674,12 @@ void autoplay_tick(system_t *sys) {
         if (!E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; }
         else sys->actions[0x11] = 1;
         s_t_phase = t;
+        s_t_free = 0;
         return;
     }
     if (dlg_is_active() || cjr_active() || g_player_movement_locked || lieu_player_blocked()) {
         if (!s_t_busy) s_t_busy = t;
+        s_t_free = 0;
         if (t - s_t_busy > 20000 && ((t / 500) & 1)) sys->actions[32] = 1;
         static u32 s_t_report;
         if (t - s_t_busy > 30000 && t - s_t_report > 30000) {
@@ -647,6 +692,7 @@ void autoplay_tick(system_t *sys) {
         return;
     }
     s_t_busy = 0;
+    if (!s_t_free) s_t_free = t;
     if (E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; return; }  /* sheathe */
     if (plan_load()) { plan_tick(sys, p, t); return; }
 
