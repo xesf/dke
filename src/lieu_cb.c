@@ -116,6 +116,45 @@ void lieu_zone_attach(i32 zone, void *entity, i32 size, i32 active) {
     g_zones[zone].active = active;
 }
 
+/* The zones in a savegame (sub_43AB20 @ 0x43B0A8): dword_506C80 as 41
+ * records of 0x24 bytes (+0 x, +4 y, +8 z, +0xC / +0x10 size, +0x14
+ * active, +0x18 floor, +0x20 entity; empty = all -1). The entity pointer
+ * is saved as 3 for the player, else the persona index holding it. */
+static i32 zone_entity_index(const void *e) {
+    if (!e) return -1;
+    if (e == g_player_entity) return 3;
+    for (i32 i = 0; i < PERSONA_COUNT; i++) if (g_persona_desc[i].entity == e) return i;
+    return -1;
+}
+
+void lieu_zones_save(u8 *out) {
+    memset(out, 0xFF, LIEU_ZONE_COUNT * 0x24);
+    for (i32 i = 0; i < LIEU_ZONE_COUNT; i++) {
+        const zone_t *z = &g_zones[i];
+        i32 *r = (i32 *)(out + i * 0x24);
+        if (z->center_x == -1 && !z->entity) continue;
+        r[0] = z->center_x; r[2] = z->center_z;
+        r[3] = z->size_x;   r[4] = z->size_z;
+        r[5] = z->active;   r[6] = 0;
+        r[8] = zone_entity_index(z->entity);
+    }
+}
+
+/* sub_43B9ED @ 0x43B19F: 3 -> player_entity, any other index -> the
+ * persona's entity; -1 is no entity. Run after the actors are back. */
+void lieu_zones_load(const u8 *in) {
+    for (i32 i = 0; i < LIEU_ZONE_COUNT; i++) {
+        const i32 *r = (const i32 *)(in + i * 0x24);
+        zone_t *z = &g_zones[i];
+        z->center_x = r[0]; z->center_z = r[2];
+        z->size_x = r[3];   z->size_z = r[4];
+        z->active = r[5];
+        i32 e = r[8];
+        z->entity = e == 3 ? (void *)g_player_entity
+                  : (e >= 0 && e < PERSONA_COUNT) ? (void *)g_persona_desc[e].entity : NULL;
+    }
+}
+
 /* A zone attached to an actor (dword_506CA0) sits on that actor: refresh
  * its centre so the distance queries (query_990, layer_op 9) see it move. */
 static void zones_follow(void) {
@@ -2430,7 +2469,18 @@ static i32 lieu_call(i32 op, i32 arg, i32 arg2) {
     return fe ? fe(op, g_lieu_state, arg, arg2) : 0;
 }
 
+/* dword_4B476C: set by the savegame loader for the room it loads. INIT is
+ * told (its reload flag) and arms nothing; the zones, timers and piles
+ * come from the save instead of the room's INIT burst. */
+static i32 g_lieu_reload = 0;
+void lieu_set_reload(i32 on) { g_lieu_reload = on; }
+
 static void lieu_run_init(void) {
+    if (g_lieu_reload) {                                          /* 0x4494E1 -> 0x44950F */
+        lieu_call(LIEU_OP_INIT, 1, 0);
+        g_lieu_reload = 0;
+        return;
+    }
     g_lieu_loading = 1;
     lieu_call(LIEU_OP_INIT, 0, 0);                                /* op 1 */
     u32 t0 = state ? state->current_game_time : 0;

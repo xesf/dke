@@ -177,6 +177,83 @@ void lieu_action_done(lieu_action_t *node) {
 }
 
 /* -------------------------------------------------------------------------
+ * The piles in a savegame (sub_43AB20 / sub_43B9ED): dword_4FC1A0,
+ * dword_502BB0, dword_4FFCD0 as 100 records of 0x78 bytes each (free = all
+ * -1), then the counts (4FC190 50724C 507250), the enables (4FC194 507274
+ * 507270) and dword_4FFB50. MODIFYVAR's +0x74 is a pointer into
+ * dword_505C40 and is stored as that address. The port's own bookkeeping
+ * (start_ms, aux*) is not saved: a restored head starts afresh.
+ * ---------------------------------------------------------------------- */
+#define LA_REC   0x78
+#define LA_VARS  0x505C40u                 /* dword_505C40 */
+
+static void rec_put(u8 *r, i32 off, i32 v) { memcpy(r + off, &v, 4); }
+static i32  rec_get(const u8 *r, i32 off) { i32 v; memcpy(&v, r + off, 4); return v; }
+
+void lieu_piles_save(u8 *out, i32 st[7]) {
+    memset(out, 0xFF, LA_PILE_COUNT * LA_PILE_MAX * LA_REC);
+    for (i32 p = 0; p < LA_PILE_COUNT; p++)
+        for (i32 i = 0; i < g_count[p]; i++) {
+            const lieu_action_t *n = &g_pile[p][i];
+            u8 *r = out + (p * LA_PILE_MAX + i) * LA_REC;
+            memset(r, 0, LA_REC);
+            rec_put(r, 0x00, n->type);     rec_put(r, 0x04, n->prev_type);
+            rec_put(r, 0x0C, n->actor);    rec_put(r, 0x10, n->p10);
+            rec_put(r, 0x14, n->x);        rec_put(r, 0x18, n->y);
+            rec_put(r, 0x1C, n->z);        rec_put(r, 0x20, n->p20);
+            rec_put(r, 0x24, n->p24);      rec_put(r, 0x28, n->p28);
+            rec_put(r, 0x2C, n->p2C);
+            memcpy(r + 0x30, n->name, 15);
+            rec_put(r, 0x40, n->duration); rec_put(r, 0x44, n->p44);
+            rec_put(r, 0x48, n->id48);     rec_put(r, 0x4C, n->p4C);
+            rec_put(r, 0x50, n->p50);      rec_put(r, 0x54, n->p54);
+            rec_put(r, 0x58, n->p58);      rec_put(r, 0x5C, n->num5C);
+            rec_put(r, 0x60, n->p60);      rec_put(r, 0x64, n->p64);
+            rec_put(r, 0x68, n->p68);      rec_put(r, 0x6C, n->p6C);
+            rec_put(r, 0x70, n->flag70);
+            rec_put(r, 0x74, n->slot74 ? (i32)(LA_VARS + (u32)((n->slot74 - lieu_state_slot(0)) * 4)) : 0);
+        }
+    for (i32 p = 0; p < LA_PILE_COUNT; p++) { st[p] = g_count[p]; st[3 + p] = g_enable[p]; }
+    st[6] = g_pending;
+}
+
+/* sub_448F4D on a loaded game (dword_4B476C): the piles come back as
+ * saved, dword_4FFB50 is cleared before the jump at 0x449094 and set again
+ * at 0x44950F only when pile 0 has a head. */
+void lieu_piles_load(const u8 *in, const i32 st[7]) {
+    for (i32 p = 0; p < LA_PILE_COUNT; p++) {
+        i32 n = st[p];
+        g_count[p] = (n < 0 || n > LA_PILE_MAX) ? 0 : n;
+        g_enable[p] = st[3 + p];
+        g_drained_ms[p] = 0;
+        for (i32 i = 0; i < LA_PILE_MAX; i++) {
+            lieu_action_t *a = &g_pile[p][i];
+            const u8 *r = in + (p * LA_PILE_MAX + i) * LA_REC;
+            memset(a, 0, sizeof(*a));
+            a->type = -1;
+            if (i >= g_count[p]) continue;
+            a->type = rec_get(r, 0x00);     a->prev_type = rec_get(r, 0x04);
+            a->actor = rec_get(r, 0x0C);    a->p10 = rec_get(r, 0x10);
+            a->x = rec_get(r, 0x14);        a->y = rec_get(r, 0x18);
+            a->z = rec_get(r, 0x1C);        a->p20 = rec_get(r, 0x20);
+            a->p24 = rec_get(r, 0x24);      a->p28 = rec_get(r, 0x28);
+            a->p2C = rec_get(r, 0x2C);
+            memcpy(a->name, r + 0x30, 16); a->name[16] = 0;
+            a->duration = rec_get(r, 0x40); a->p44 = rec_get(r, 0x44);
+            a->id48 = rec_get(r, 0x48);     a->p4C = rec_get(r, 0x4C);
+            a->p50 = rec_get(r, 0x50);      a->p54 = rec_get(r, 0x54);
+            a->p58 = rec_get(r, 0x58);      a->num5C = rec_get(r, 0x5C);
+            a->p60 = rec_get(r, 0x60);      a->p64 = rec_get(r, 0x64);
+            a->p68 = rec_get(r, 0x68);      a->p6C = rec_get(r, 0x6C);
+            a->flag70 = rec_get(r, 0x70);
+            u32 v = (u32)rec_get(r, 0x74);
+            a->slot74 = (v >= LA_VARS && v < LA_VARS + 0xFA0) ? lieu_state_slot((i32)(v - LA_VARS)) : NULL;
+        }
+    }
+    g_pending = g_count[0] > 0 && g_pile[0][0].type != -1;
+}
+
+/* -------------------------------------------------------------------------
  * Object timers — engine table object_timers @ 0x4FFB90, 20 records of 16
  * bytes (+0 start, +4 now, +8 duration, +0xC event id), count at
  * object_count. Armed by EVENEMENT with duration >= 0, cancelled with -1.
@@ -227,8 +304,8 @@ i32 lieu_timers_save(i32 (*out)[3], i32 max, u32 now) {
 }
 
 /* sub_43B9ED reads the records back (start = elapsed); restore_display_mode
- * @ 0x4067EA then rebases start = now - elapsed. Appended to whatever the
- * room's INIT armed. */
+ * @ 0x4067EA then rebases start = now - elapsed. Appended to the table
+ * (the loader clears it first). */
 void lieu_timers_load(const i32 (*in)[3], i32 n, u32 now) {
     timers_init_once();
     for (i32 i = 0; i < n && g_timer_count < LA_TIMER_MAX; i++) {

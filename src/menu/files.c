@@ -309,15 +309,13 @@ static void thumb_write(i32 slot) {
 /*
  * Layout (sub_43AB20 writes it in this order, sub_43B9ED reads it back).
  * Sizes in bytes; "(port)" marks what the port fills in, everything else
- * is written as zeros. The three action piles (3 x 0x2EE0) and their
- * state are saved empty: actions still queued when the game is saved are
- * not kept (the original saves them).
+ * is written as zeros.
  *
  *   4      0xEA0 (file check)                                     (port)
  *   4      object_count, then per object 3 x i32
  *          (|menu_gametime - object_timers[i]|, 4FFB98[i], 4FFB9C[i])
- *   3 x 0x2EE0  dword_4FC1A0, dword_502BB0, dword_4FFCD0
- *   7 x 4  4FC190 50724C 507250 4FC194 507274 507270 4FFB50
+ *   3 x 0x2EE0  dword_4FC1A0, dword_502BB0, dword_4FFCD0        (port)
+ *   7 x 4  4FC190 50724C 507250 4FC194 507274 507270 4FFB50   (port)
  *   4      rgb_brightness_slider_control, 4 color_mode
  *   4      world_state (the room)                                 (port)
  *   3 x actor: player_entity, companion_entity, secondary_companion_entity
@@ -329,7 +327,7 @@ static void thumb_write(i32 slot) {
  *   4 + 0xEC4  dword_4B3440 / byte_4B3448: inventory (count, 135 x 0x1C)
  *   4 + 0xEC4  dword_509B34 / byte_50A160: confiscated copy
  *   4, 4   dword_4B430C, dword_4B3444 (inventory page)
- *   0x5C4  dword_506C80: script zones (entity pointers saved as indices)
+ *   0x5C4  dword_506C80: script zones (entity pointers saved as indices) (port)
  *   0x80 4DE3C0, 0x9D8 4DCDA0, 0x9D8 4DC2E0, 0xD2 4DCCC0,
  *   0x2BC resource_table, 0x2BC word_4DC020, 0x860 unk_4DAB60
  *   per used entry of unk_4DAB60 (8 x 0x10C, pointer at +0x50): 2 x 0xC
@@ -390,8 +388,13 @@ static b8 game_save(i32 slot) {
         put32(f, n);
         for (i32 i = 0; i < n; i++) { put32(f, tm[i][0]); put32(f, tm[i][1]); put32(f, tm[i][2]); }
     }
-    wz(f, NULL, 3 * 0x2EE0);
-    wz(f, NULL, 7 * 4);
+    {                                              /* the three piles + state */
+        static u8 piles[3 * 0x2EE0];
+        i32 st[7];
+        lieu_piles_save(piles, st);
+        wz(f, piles, 3 * 0x2EE0);
+        for (i32 i = 0; i < 7; i++) put32(f, st[i]);
+    }
     put32(f, 0);                                   /* rgb_brightness_slider_control */
     put32(f, 0);                                   /* color_mode */
     put32(f, state ? state->current_level_id : 1); /* world_state */
@@ -406,7 +409,7 @@ static b8 game_save(i32 slot) {
     put32(f, iv ? iv->saved_count : 0);   wz(f, iv ? iv->saved : NULL, INV_BYTES);   /* 509B34, 50A160 */
     put32(f, 0);                                                                     /* dword_4B430C */
     put32(f, iv ? iv->category : 0);                                                 /* dword_4B3444 */
-    wz(f, NULL, 0x5C4);                                                              /* dword_506C80 */
+    { static u8 zb[0x5C4]; lieu_zones_save(zb); wz(f, zb, 0x5C4); }          /* dword_506C80 */
     wz(f, NULL, 0x80 + 0x9D8 + 0x9D8);                                               /* 4DE3C0, 4DCDA0, 4DC2E0 */
     wz(f, game_init_ability_bytes(), 0xD2);                                          /* byte_4DCCC0 */
     wz(f, iv ? (const void *)iv->res : NULL, 0x2BC);                                 /* resource_table */
@@ -469,6 +472,8 @@ typedef struct {
     u8  persona[PERSONA_COUNT][PERSONA_DESC_SIZE];
     i32 movement_locked, special_mode, skip_next, combat_flags, cinematic;
     i32 timer[20][3], ntimers;          /* object_timers {elapsed, duration, id} */
+    u8  piles[3 * 0x2EE0]; i32 pile_st[7];
+    u8  zones[0x5C4];                   /* dword_506C80 */
 } save_t;
 
 typedef struct { const u8 *p; size_t n, at; b8 bad; } rd_t;
@@ -504,7 +509,9 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
         i32 a = rd32(&r), b = rd32(&r), c = rd32(&r);
         if (s->ntimers < 20) { s->timer[s->ntimers][0] = a; s->timer[s->ntimers][1] = b; s->timer[s->ntimers][2] = c; s->ntimers++; }
     }
-    rd(&r, 3 * 0x2EE0 + 7 * 4 + 4 + 4);
+    rdcpy(&r, s->piles, 3 * 0x2EE0);
+    for (i32 i = 0; i < 7; i++) s->pile_st[i] = rd32(&r);
+    rd(&r, 4 + 4);
     s->world_state = rd32(&r);
     for (i32 a = 0; a < 3; a++) {
         s->has[a] = rd32(&r) != 0;
@@ -522,7 +529,8 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
     rdcpy(&r, s->iv.saved, INV_BYTES);
     rd32(&r);                                      /* dword_4B430C */
     s->iv.category = rd32(&r);
-    rd(&r, 0x5C4 + 0x80 + 0x9D8 + 0x9D8);
+    rdcpy(&r, s->zones, 0x5C4);
+    rd(&r, 0x80 + 0x9D8 + 0x9D8);
     rdcpy(&r, s->ability, 0xD2);
     rdcpy(&r, s->iv.res, 0x2BC);
     rdcpy(&r, s->iv.res_init, 0x2BC);
@@ -594,50 +602,64 @@ static b8 game_load(i32 slot) {
     g_skip_next_animation = s->skip_next;
     (void)s->movement_locked;                                /* read into var_230 only */
 
-    /* 0x43D20A: scene_load_level_46DFEC(world_state). */
+    /* 0x43D20A: scene_load_level_46DFEC(world_state), with dword_4B476C
+     * set: the room's INIT is told it is a reload and arms nothing. */
     i32 level = s->world_state;
+    lieu_set_reload(1);
     if (level <= 0 || level > 99 || scene_load_level(level) != 0) {
+        lieu_set_reload(0);
         print("files: scene_load_level(%d) failed\n", level);
         free(s);
         return 0;
     }
+    lieu_set_reload(0);
 
-    /* The object timers, read before the load; sub_448F4D keeps them only
-     * when a game-wide countdown is among them. */
+    /* sub_448F4D skips its clears on a loaded game (0x449094 ->
+     * 0x449245): every timer, the piles and the zones stay as read. */
     {
-        i32 keep = 0;
-        for (i32 i = 0; i < s->ntimers; i++) {
-            i32 id = s->timer[i][2];
-            if ((id == 8 || id == 9 || id == 0x1E || id == 0x1F) && s->timer[i][1] != -1) keep = 1;
-        }
-        if (keep) lieu_timers_load((const i32 (*)[3])s->timer, s->ntimers, state ? state->current_game_time : 0);
+        u32 now = state ? state->current_game_time : 0;
+        lieu_timer_remove(-1);
+        lieu_timers_load((const i32 (*)[3])s->timer, s->ntimers, now);
+        lieu_piles_load(s->piles, s->pile_st);
     }
+    g_skip_next_animation = s->skip_next;                    /* dword_506BE0 kept too */
 
-    /* The hero being played: entity +0xB0 = abs(persona id). */
-    i32 hero = s->has[0] ? *(i32 *)&s->ent[0][0xB0] : -1;
-    if (hero >= 0 && hero < HERO_COUNT && hero != actor_hero_id())
-        actor_hero_swap(hero);
-
-    /* 0x43CCC7 / 0x43D20F: player fields and root transform. */
-    entity_t *pe = g_player_entity;
-    if (pe && s->has[0]) {
+    /* 0x43CC05..0x43CDB6: the player back with POSPERSO (sub_4640BC): its
+     * persona id (+0xB0), position, heading, vie (+0x70; 0 / -1 -> 2) and
+     * the animation it was playing (+0xC4), so a script action waiting on
+     * that clip sees it end. A transformed body (+0xC78) is rebuilt from
+     * the hero being played (game_state 2 -> 0x62, 3 -> 0x63). */
+    if (s->has[0]) {
         const u8 *e = s->ent[0];
-        E32(pe, 0xCB4) = *(const i32 *)&e[0xCB4];
-        E32(pe, 0xCB8) = *(const i32 *)&e[0xCB8];
-        E32(pe, 0xC78) = *(const i32 *)&e[0xC78];
-        E32(pe, 0x30)  = s->d30[0];
-        E32(pe, 0x38)  = s->d38[0];
-        E32(pe, 0x34)  = s->d34[0];
-        E32(pe, 0x64)  = s->d64[0];
-        E32(pe, 0xC0)  = 0x7FFFFFFF;
-        if (EROOT(pe)) {
-            EROOT(pe)->pos[0] = s->pos[0][0];
-            EROOT(pe)->pos[1] = s->pos[0][1];
-            EROOT(pe)->pos[2] = s->pos[0][2];
-            EROOT(pe)->rot[2] = s->head[0];
+        i32 id  = *(const i32 *)&e[0xB0];
+        i32 vie = *(const i32 *)&e[0x70];
+        if (vie == 0 || vie == -1) vie = 2;
+        c8 anim[16];
+        memcpy(anim, &e[0xC4], sizeof(anim) - 1);
+        anim[sizeof(anim) - 1] = 0;
+        actor_pos_perso(id, s->pos[0][0], s->pos[0][2], s->head[0], vie, anim, 0, -1);
+        entity_t *pe = g_player_entity;
+        if (pe) {
+            E32(pe, 0xCB4) = *(const i32 *)&e[0xCB4];
+            E32(pe, 0xCB8) = *(const i32 *)&e[0xCB8];
+            E32(pe, 0xC78) = *(const i32 *)&e[0xC78];
+            if (E32(pe, 0xC78)) {
+                i32 hero = actor_hero_id();
+                if (hero == 2) actor_pos_perso(0x62, 0, 0, s->head[0], 0, NULL, 0, 0);
+                if (hero == 3) actor_pos_perso(0x63, 0, 0, s->head[0], 0, NULL, 0, 0);
+                pe = g_player_entity;
+            }
         }
-        E32(pe, 0xCEC) = 0; E32(pe, 0xCF0) = 1;              /* 0x43D25E */
-        E32(pe, 0xCF4) = 0; E32(pe, 0xCF8) = 1;
+        if (pe) {
+            E32(pe, 0x30) = s->d30[0];
+            E32(pe, 0x38) = s->d38[0];
+            E32(pe, 0x34) = s->d34[0];
+            if (EROOT(pe)) EROOT(pe)->pos[1] = s->pos[0][1];
+            E32(pe, 0x64) = s->d64[0];
+            E32(pe, 0xC0) = 0x7FFFFFFF;
+            E32(pe, 0xCEC) = 0; E32(pe, 0xCF0) = 1;          /* 0x43D25E */
+            E32(pe, 0xCF4) = 0; E32(pe, 0xCF8) = 1;
+        }
     }
 
     /* 0x43CDB6 / 0x43CFCF: companions back with POSPERSO (sub_4640BC). */
@@ -654,6 +676,9 @@ static b8 game_load(i32 slot) {
                                        vie, anim, 0, -1);
         if (ce && EROOT(ce)) EROOT(ce)->pos[1] = s->pos[a][1];
     }
+
+    /* The zones last: their actors must be back (0x43B19F). */
+    lieu_zones_load(s->zones);
 
     /* Inventory tables, then the equipped item back in hand (sub_426D2C). */
     inv_load_state(&s->iv);

@@ -164,6 +164,9 @@ void lieu_timer_add(i32 event_id, i32 duration_ms, u32 now_ms);
 void lieu_timer_remove(i32 event_id);
 i32  lieu_timer_count(void);
 void lieu_timers_shift(i32 delta, i32 rebase, u32 now);   /* pause time compensation */
+/* Savegame form of the piles: out/in is 3 x 0x2EE0 bytes, st the 7 dwords. */
+void lieu_piles_save(u8 *out, i32 st[7]);
+void lieu_piles_load(const u8 *in, const i32 st[7]);
 i32  lieu_timers_global(void);                            /* event 8/9/0x1E/0x1F armed */
 i32  lieu_timers_save(i32 (*out)[3], i32 max, u32 now);   /* {elapsed, duration, id} */
 void lieu_timers_load(const i32 (*in)[3], i32 n, u32 now);

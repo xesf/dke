@@ -167,6 +167,12 @@ void lieu_event6_fire(i32 k);              /* op 6: event6(k) (corruption meter)
 /* Pointer to a field in the live state buffer, so engine code can set the
  * guards handlers read (e.g. *lieu_state_slot(0x194) = submode). */
 i32 *lieu_state_slot(i32 off);
+
+/* Savegame support: the zone table as 41 x 0x24 bytes, and the loaded-game
+ * flag (dword_4B476C) for the next room entry. */
+void lieu_zones_save(u8 *out);
+void lieu_zones_load(const u8 *in);
+void lieu_set_reload(i32 on);
 /* word_509B40: item rows (8 i16 each, 0x80 rows), for the save game. */
 i16 *lieu_tab509b40(void);
 /* dword_4B2B98 (DIVERS 15): 1 = objects are handed over to the right palm. */
