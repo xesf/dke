@@ -3,8 +3,8 @@
 /*
  * scene.h — Level loader / scene bootstrap
  *
- * Exports scene_load_level (0046DFEC) for wiring into the main game loop.
- * See src/scene.c for implementation notes and TODO stubs.
+ * Exports scene_load_level (0046DFEC), the per-frame scene_render and the
+ * hooks other modules call into the scene.
  */
 
 #include "libsys/common.h"
@@ -19,9 +19,6 @@
  *
  * Returns 0 on success, non-zero on error (file missing = log + continue;
  * other errors log and return 1).
- *
- * Skeleton pass: logs each phase, reads L%02d.INF header, stubs all
- * heavy sub-function calls with TODO comments.
  */
 i32 scene_load_level(i32 level_id);
 

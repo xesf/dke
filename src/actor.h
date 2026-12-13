@@ -184,4 +184,8 @@ extern f64 g_character_scale_factor;
 /* sub_462BCC: reload the hero move set for weapon object id (0 = bare). */
 i32 actor_desc_reload(entity_t *e, i32 weapon);
 
+/* byte_4F60E0: the 0x1000-byte nav workspace of actor slot 0..2 (player,
+ * companion, secondary companion), entity +0xCD8. */
+u8 *actor_nav_workspace(i32 slot);
+
 #endif /* DKE_ACTOR_H */

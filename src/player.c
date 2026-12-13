@@ -1,20 +1,13 @@
 /*
- * player.c — player entity init + input routing  (Slice D pass 1)
+ * player.c — the player's actor at game start.
  *
- * Asm references:
- *   sub_46493B  @ 0046493B  lines 136208..136567 (359 asm lines)
- *   sub_464F6D  @ 00464F6D  lines 136575..136796 (221 asm lines)
+ *   player_entity_init           game_init @ 0x46C49B: player_entity = sub_46493B(..)
+ *   player_entity_init_secondary sub_464F6D @ 0x464F6D: nav workspace, the
+ *                                descriptor's weapon in hand, sub_471B80
+ *   entity_register_bones        sub_41F6BA @ 0x41F6BA
+ *   player_input_update          the scene's keyboard / mouse snapshot
  *
- * Port strategy:
- *   Both functions are >100 asm lines with nested sub-calls each >100 lines
- *   (setup_creature, sub_462BCC, process_scene_hierarchy_with_memory,
- *    create_single_control_point, sub_4699D9, sub_41F6BA, sub_42DDED,
- *    sub_4648DC, sub_475BB6, sub_472C5C, sub_473756, sub_471B80).
- *   Per spec: stub-log each nested call with // TODO: sub_XXXXXX.
- *   Allocate entity struct using asm-observed size from allocate_memory call:
- *     "mov ecx, 0EA0h; call allocate_memory"  → 0xEA0 = 3744 bytes.
- *   Zero-init (asm: push 0EA0h / push 0 / push eax / call _memset).
- *   Set default fields identified from asm field writes after memset.
+ * The actor itself is built by actor_create (actor.c, sub_46493B).
  */
 
 #include <stdio.h>
@@ -32,18 +25,14 @@
 #include "combat.h"
 #include "game_init.h"
 #include "actor.h"
+#include "lieu_cb.h"
 
 /* The actor globals and their creation live in actor.c (sub_46493B). */
 
-/* dword_505D68 — active weapon class index (0='A', 1='B' player, 2='C', 3='D') */
-static i32 g_weapon_class_index = 0;  /* sub_471B80 @ 0x471B80 */
-
-/* dword_505DDC — raw weapon type byte from persona descriptor +0x97 */
-static u8 g_active_weapon_type = 0;   /* 0x505DDC */
-
-/* byte_4F60E0 @ 0x4F60E0 — per-actor 0x1000-byte NAVIGATION workspace, read
- * by sub_45720D's flood fill. The player owns the first 0x1000 bytes. */
-static u8 g_nav_workspace[0x1000] = {0};
+/* dword_505DDC (ST_PLAYER_WEAPON, the held object id) and dword_505D68
+ * (ST_USED_VARIANT, its letter - 'A') are script variables. */
+#define ST_PLAYER_WEAPON_ 0x19C
+#define ST_USED_VARIANT_  0x128
 
 /* sub_41F6BA — re-register bone slots after the tree changed (weapon attach). */
 void entity_register_bones(void *entity, obc_node_t *scene_root) {
@@ -94,21 +83,16 @@ static c8 entity_get_class_char(void *entity) { /* sub_4648DC @ 0x4648DC */
     return 'A';
 }
 
-/* sub_471B80 @ 0x471B80 — post-weapon global setup (0x5F bytes).
- * Sets g_weapon_class_index from player entity+0xD6 (4th byte of weapon name
- * string at entity+0xD2). Standard "OB03" → +0xD6 is NUL → index 0. */
-static void post_weapon_global_setup(void) { /* sub_471B80 @ 0x471B80 */
-    g_weapon_class_index = 0;
-    if (!g_player_entity) return;
-    u8 *desc = EDESC(g_player_entity);
-    if (!desc) return;
-    u8 weapon_type = desc[0x97];
-    if (weapon_type != 0) {
-        i8 class_char = (i8)E8(g_player_entity, 0xD6);
-        i32 index = class_char - 'A';
-        if (index == -0x41) index = 0; /* NUL terminator case */
-        g_weapon_class_index = index;
+/* sub_471B80 @ 0x471B80: dword_505D68 = the held object's letter - 'A'
+ * (player +0xD6), 0 without a weapon or a letter. */
+static void post_weapon_global_setup(void) {
+    i32 v = 0;
+    u8 *desc = g_player_entity ? EDESC(g_player_entity) : NULL;
+    if (desc && desc[0x97]) {
+        v = (i8)E8(g_player_entity, 0xD6) - 'A';
+        if (v == -0x41) v = 0;
     }
+    *lieu_state_slot(ST_USED_VARIANT_) = v;
 }
 
 /* -------------------------------------------------------------------------
@@ -142,7 +126,7 @@ void player_entity_init_secondary(void) {
     /* Phase 1: +0xCD8 — per-entity nav workspace pointer (0x1000 bytes).
      * asm: cmp [var_98], player_entity; jnz ...; mov [ecx+0CD8h], offset byte_4F60E0
      * The player takes slot 0; companions take +0x1000 / +0x2000. */
-    EPTR(g_player_entity, 0xCD8) = &g_nav_workspace[0];
+    EPTR(g_player_entity, 0xCD8) = actor_nav_workspace(0);
 
     /* Phase 2: read weapon type from persona descriptor at [entity+0xACh]+0x97
      * (asm 0x464F94: mov eax,[ecx+0ACh]; movzx eax,byte ptr [eax+97h]).
@@ -172,15 +156,13 @@ void player_entity_init_secondary(void) {
             if (EROOT(g_player_entity))
                 entity_register_bones(g_player_entity, EROOT(g_player_entity));
         } else {
-            print("player: weapon '%s' not found in degradable pool\n", weapon_name);
+            print("player: weapon '%s' cannot be loaded\n", weapon_name);
         }
     }
 
     /* Phase 4: set weapon globals + post-weapon setup */
-    g_active_weapon_type = weapon_type; /* dword_505DDC @ 0x505DDC */
-    post_weapon_global_setup(); /* sub_471B80 @ 0x471B80 */
-    print("player: weapon_class_index = %d, active_weapon_type = %d\n",
-          g_weapon_class_index, g_active_weapon_type);
+    *lieu_state_slot(ST_PLAYER_WEAPON_) = weapon_type;   /* dword_505DDC */
+    post_weapon_global_setup();                          /* sub_471B80 */
 
     print("player: player_entity_init_secondary done\n");
 }

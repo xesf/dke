@@ -61,6 +61,7 @@ static i32       g_actor_count = 0;
 
 /* byte_4F60E0 — 0x1000-byte nav workspace per actor slot (entity+0xCD8). */
 static u8 g_nav_workspace[0x3000];
+u8 *actor_nav_workspace(i32 slot) { return &g_nav_workspace[(slot & 3) % 3 * 0x1000]; }
 
 
 static u32 now_ms(void) { return state ? state->current_game_time : 0; }

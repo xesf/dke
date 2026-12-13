@@ -193,7 +193,8 @@ static void pause_cheat(const c8 *w) {
     if (!strcasecmp(w, "dwarf") && g_easy_mode_enabled) g_character_model_override = 4;
     if (!strcasecmp(w, "muchbetter") && g_easy_mode_enabled) g_character_model_override = 5;
     if (!strcasecmp(w, "normal") && g_easy_mode_enabled) {
-        /* sub_46CE97 reloads the default shading table (not ported). */
+        /* sub_46CE97 reloads the camera's GRD into the shade tables: not
+         * needed, nothing in the port changes them after the camera loads. */
         g_character_scale_factor = 1.0;
         g_character_model_override = 9;
     }
