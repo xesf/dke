@@ -219,7 +219,8 @@ In the weapons room (7) the bot takes the battle-ax, puts the gourd in hand and 
 twice: the end of chapter 2. Chapter 3 so far: from the hall (2) the bot goes to the balcony (3),
 then to room 45 and Bogdaran's chamber (5). It talks to Bogdaran, takes his key from the shelves
 (OB16) and opens the chest in 45 with it (Bogdaran's old uniform, OB01). In the prison (4) it kills
-the jailer and takes the cell keys (OB89) and his weapon (OB26) from the body. Run:
+the jailer and takes the cell keys (OB89) and his weapon (OB26) from the body. It opens Kalhi's
+cell, talks to her and gives her the old uniform. Run:
 
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \
         DKE_NOAUDIO=1 DKE_NOMOVIE=1 DKE_NEWGAME=1 ./dke

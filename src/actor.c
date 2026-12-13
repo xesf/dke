@@ -1146,6 +1146,9 @@ void actor_hero_swap(i32 id) {
     entity_t *e = actor_create(id);                         /* sub_46493B */
     if (!e) { print("actor: hero swap to %d failed\n", id); return; }
     g_player_entity = e;
+    /* sub_464F6D (0x465278+): the player's nav workspace, byte_4F60E0. Without it a scripted
+     * walk (JOINDRE) that needs a detour finds no waypoint and the hero walks on the spot. */
+    EPTR(e, 0xCD8) = &g_nav_workspace[0];
     actor_place_ex(id, e, px, pz, head, "ar", -1, -1);      /* sub_463FB5 */
     EROOT(e)->pos[0] = px; EROOT(e)->pos[1] = py; EROOT(e)->pos[2] = pz;
     for (i32 k = 0; k < 4; k++) E32(e, k * 4) = E32(&keep, 0x10 + k * 4);

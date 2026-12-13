@@ -73,3 +73,9 @@
 4 0 fight:42
 4 0 wait:3000
 4 13 talk:42   # search him: the cell keys
+4 0 hold:OB89  # the jailer's keys
+4 3 h1F40      # Kalhi's cell door
+4 5 talk:13    # Kalhi
+4 5 talk:13
+4 0 hold:OB01
+4 5 talk:13    # the old uniform: Kalhi puts it on

@@ -751,6 +751,7 @@ void autoplay_tick(system_t *sys) {
             s_t_report = t;
             print("auto: WAITING %us in level %d: dlg=%d cjr=%d locked=%d blocked=%d\n", (t - s_t_busy) / 1000, s_level,
                   dlg_is_active(), cjr_active(), g_player_movement_locked, lieu_player_blocked());
+            print("auto:   hero at (%d, %d) walking=%d\n", EROOT(p)->pos[0] / 600, EROOT(p)->pos[2] / 600, E32(p, 0xCBC));
             lieu_action_dump_heads();
         }
         s_t_phase = t;
