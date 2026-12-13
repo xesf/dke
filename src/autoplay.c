@@ -16,6 +16,19 @@
  * a try left.
  *
  * Pair with DKE_FASTCLOCK=<ms> (virtual clock), DKE_NOAUDIO=1, DKE_NOMOVIE=1.
+ *
+ * Plan mode (DKE_AUTOPLAY_PLAN=<file>) does not search: it plays a list of
+ * steps, one per line, teleporting into each zone (see tools/story.plan):
+ *   <room> <zone> any        press action facing each of 8 headings until a
+ *                            script variable changes
+ *   <room> <zone> z<n>       face the centre of zone n, press action
+ *   <room> <zone> h<hex>     face BAM heading <hex>, press action
+ *   <room> <zone> use:OBnnX  use the held item OBnnX there
+ *   <room> <zone> exit       press action (all headings) until the room changes
+ *   <room> 0 wait:<ms>       let the scripts run
+ *   <room> <zone> stand:<ms> stand in the zone (no key) for <ms>
+ * '#' starts a comment. A step that changes nothing after a few tries stops
+ * the plan ("auto: PLAN step n FAILED").
  */
 
 #include <math.h>
@@ -439,6 +452,136 @@ static void reopen_all(void) {
     s_stuck_logged = 0;
 }
 
+
+/* ---- plan mode (DKE_AUTOPLAY_PLAN) ----------------------------------- */
+enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND };
+typedef struct { i32 room, zone, how, arg, line; c8 item[8]; } plan_step_t;
+static plan_step_t s_plan[512];
+static i32 s_nplan = -1, s_pstep, s_pphase, s_ptry, s_pdone;
+static u32 s_pt;
+static i32 s_pbase[ST_SLOTS];
+static u8  s_pmask[ST_SLOTS];
+
+static i32 plan_load(void) {
+    if (s_nplan >= 0) return s_nplan > 0;
+    s_nplan = 0;
+    const c8 *path = getenv("DKE_AUTOPLAY_PLAN");
+    FILE *f = path ? fopen(path, "r") : NULL;
+    if (!f) { if (path) print("auto: PLAN cannot open %s\n", path); return 0; }
+    c8 line[256], how[64];
+    i32 ln = 0;
+    while (fgets(line, sizeof line, f) && s_nplan < (i32)(sizeof s_plan / sizeof s_plan[0])) {
+        ln++;
+        c8 *h = strchr(line, '#');
+        if (h) *h = 0;
+        plan_step_t st = { 0 };
+        if (sscanf(line, "%d %d %63s", &st.room, &st.zone, how) != 3) continue;
+        st.line = ln;
+        if (!strcmp(how, "any")) st.how = HOW_ANY;
+        else if (!strcmp(how, "exit")) st.how = HOW_EXIT;
+        else if (how[0] == 'z') { st.how = HOW_ZONE; st.arg = atoi(how + 1); }
+        else if (how[0] == 'h') { st.how = HOW_HEAD; st.arg = (i32)strtol(how + 1, NULL, 16); }
+        else if (!strncmp(how, "use:", 4)) { st.how = HOW_USE; snprintf(st.item, sizeof st.item, "%s", how + 4); }
+        else if (!strncmp(how, "wait:", 5)) { st.how = HOW_WAIT; st.arg = atoi(how + 5); }
+        else if (!strncmp(how, "stand:", 6)) { st.how = HOW_STAND; st.arg = atoi(how + 6); }
+        else { print("auto: PLAN line %d: unknown '%s'\n", ln, how); continue; }
+        s_plan[s_nplan++] = st;
+    }
+    fclose(f);
+    print("auto: PLAN %d steps from %s\n", s_nplan, path);
+    return s_nplan > 0;
+}
+
+static i32 plan_changed(i32 *first) {
+    const i32 *cur = lieu_state_slot(0);
+    i32 n = 0;
+    for (i32 i = 0; i < ST_SLOTS; i++) {
+        if (s_pmask[i] || cur[i] == s_pbase[i]) continue;
+        if (i == 0x0C / 4 || i == 0x04 / 4) continue;          /* action / up-down keys */
+        if (!n && first) *first = i * 4;
+        n++;
+    }
+    return n;
+}
+
+static i32 bam_to(entity_t *p, i32 x, i32 z) {
+    f64 dx = (f64)(x - EROOT(p)->pos[0]), dz = (f64)(z - EROOT(p)->pos[2]);
+    return (i32)(-atan2(dx, dz) * 65536.0 / (2.0 * 3.14159265358979)) & 0xFFFF;
+}
+
+static void plan_next(const c8 *what, i32 n, i32 first) {
+    plan_step_t *st = &s_plan[s_pstep];
+    print("auto: PLAN step %d (line %d, L%d zone %d) %s", s_pstep + 1, st->line, st->room, st->zone, what);
+    if (n) print(" (%d vars, first 0x%X)", n, first);
+    print("\n");
+    s_pstep++; s_pphase = 0; s_ptry = 0;
+}
+
+static void plan_fail(const c8 *why) {
+    plan_step_t *st = &s_plan[s_pstep];
+    print("auto: PLAN step %d (line %d, L%d zone %d) FAILED: %s\n", s_pstep + 1, st->line, st->room, st->zone, why);
+    s_pdone = 1;
+}
+
+static void plan_tick(system_t *sys, entity_t *p, u32 t) {
+    if (s_pdone) return;
+    if (s_pstep >= s_nplan) { print("auto: PLAN complete in level %d\n", s_level); s_pdone = 1; return; }
+    plan_step_t *st = &s_plan[s_pstep];
+    if (s_pphase > 0 && s_level != st->room) { plan_next("left the room", 0, 0); s_pt = t; return; }
+    if (s_level != st->room) {
+        if (t - s_pt > 20000) plan_fail("in the wrong room");
+        return;
+    }
+    i32 cx = 0, cz = 0, sx, sz, act;
+    if (s_pphase <= 1 && st->zone > 0 && !lieu_zone_get(st->zone, &cx, &cz, &sx, &sz, &act)) {   /* a press may remove it */
+        if (t - s_pt > 10000) plan_fail("zone not active");
+        return;
+    }
+    switch (s_pphase) {
+    case 0:                                      /* settle, then teleport */
+        if (t - s_pt < 300) return;
+        if (st->how == HOW_WAIT) { s_pphase = 9; s_pt = t; return; }
+        teleport(p, cx, cz, EROOT(p)->rot[2]);
+        snap(s_pbase);
+        s_pphase = st->how == HOW_STAND ? 9 : 1; s_pt = t;
+        return;
+    case 1: {                                    /* learn what changes by itself, face, press */
+        if (t - s_pt < 400) return;
+        const i32 *cur = lieu_state_slot(0);
+        for (i32 i = 0; i < ST_SLOTS; i++) s_pmask[i] |= cur[i] != s_pbase[i];
+        i32 head = s_ptry * (0x10000 / HEADINGS);
+        if (st->how == HOW_ZONE) {
+            i32 zx, zz;
+            if (lieu_zone_get(st->arg, &zx, &zz, &sx, &sz, &act)) head = bam_to(p, zx, zz);
+        } else if (st->how == HOW_HEAD) head = st->arg;
+        EROOT(p)->rot[2] = head;
+        snap(s_pbase);
+        if (st->how == HOW_USE) {
+            c8 a, b, letter = 0; i32 id = 0;
+            if (sscanf(st->item, "%c%c%02d%c", &a, &b, &id, &letter) >= 3) {
+                g_used_object = id;
+                g_used_variant = letter ? letter - 'A' : 0;
+            }
+        } else sys->actions[32] = 1;
+        s_pphase = 2; s_pt = t;
+        return;
+    }
+    case 2: {                                    /* wait for the scripts to answer */
+        if (t - s_pt < (st->how == HOW_EXIT ? 800u : 1500u)) return;
+        i32 first = -1, n = plan_changed(&first);
+        if (n && st->how != HOW_EXIT) { plan_next("done", n, first); return; }
+        s_ptry++;
+        i32 max = (st->how == HOW_ANY || st->how == HOW_EXIT) ? HEADINGS : 3;
+        if (s_ptry >= max) { plan_fail(st->how == HOW_EXIT ? "the room did not change" : "no script variable changed"); return; }
+        s_pphase = 1; s_pt = t;
+        return;
+    }
+    case 9:
+        if (t - s_pt >= (u32)st->arg) plan_next("waited", 0, 0);
+        return;
+    }
+}
+
 void autoplay_tick(system_t *sys) {
     if (!autoplay_active() || !sys) return;
     entity_t *p = g_player_entity;
@@ -470,6 +613,7 @@ void autoplay_tick(system_t *sys) {
         s_t_phase = s_t_enter = t;
         s_last_zone = -1;
         s_cur_zone = -1;
+        s_pt = t;
     }
     if (!room_ok(s_level)) return;
     s_last_room = s_level;
@@ -504,6 +648,7 @@ void autoplay_tick(system_t *sys) {
     }
     s_t_busy = 0;
     if (E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; return; }  /* sheathe */
+    if (plan_load()) { plan_tick(sys, p, t); return; }
 
     switch (s_phase) {
     case PH_IDLE:

@@ -184,3 +184,24 @@ platform (8) -> upper square (10) -> temple square (20) -> 21, then loops 20 <->
 guard repeats "Ah! There you are! Go to your post..." until the Lory/Rylsadhar conversation has
 happened, and the bot does not know how to trigger it. Training duel (room 7) and Light/Dark mode
 are not handled yet. A game-over (GAME END) leaves the bot dead in place; it needs a save/reload.
+
+Why the route bot stopped at room 20: it left the bedroom without the sword (OB38A, weapon 38).
+The guard in level 20 opens the gate only for a hero who stands at the post holding it.
+
+## Plan bot (DKE_AUTOPLAY_PLAN)
+
+`DKE_AUTOPLAY_PLAN=tools/story.plan` plays a written list of steps instead of searching. Each line is
+`<room> <zone> <how>`: the bot teleports into the zone, faces as told and presses action (or uses an
+item), and the step is done when a script variable changes or the room changes. A step that changes
+nothing stops the plan with `auto: PLAN step n FAILED` and the plan line, so a blocker shows at once.
+The step forms are listed at the top of `src/autoplay.c`. On a pickup the inventory screen opens; the
+bot presses Enter, which puts the new item in hand.
+
+Status (2026-12-13): `tools/story.plan` covers chapter 1. From a new game the bot dresses, has the
+Kalhi scene, takes the sword, gets past Muldar to the provost, crosses the platform and the upper
+square, and takes its post in the temple square. The guard opens the gate, the Council scene plays
+(SC02, the assassin fight, SC03), and the hero wakes contaminated in the hospital (level 24, hero 2)
+where Dulnys attacks. Run:
+
+    cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \
+        DKE_NOAUDIO=1 DKE_NOMOVIE=1 DKE_NEWGAME=1 ./dke
