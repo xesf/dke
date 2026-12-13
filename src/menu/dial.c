@@ -49,6 +49,7 @@
 
 #include "menu/screens.h"
 #include "state.h"
+#include "actor.h"
 #include "game_init.h"
 #include "dialogue.h"
 #include "sfx.h"
@@ -70,8 +71,8 @@ static i32 g_log_n = 0;                     /* dword_4B787C */
 /*
  * sub_46A358: append a heard line to the log. `code` is the full line code
  * ("L01D17A"), `speaker` the id the script gave; called by the LIEU dialogue
- * action as sub_46BC74 does right after its busy check. TODO: take
- * `speaker` < 4 from player_entity+0xB0 like the original.
+ * action as sub_46BC74 does right after its busy check. A speaker below 4
+ * is the hero being played (player_entity +0xB0).
  */
 /* The log in a savegame (sub_43AB20 / sub_43B9ED): dword_4B787C, then
  * byte_5492B0 as 0x1000 x {7 code bytes, speaker}. */
@@ -97,6 +98,10 @@ void menu_dial_log(const c8 *code, i32 speaker) {
     if (speaker == 0xC || speaker == 0xD || speaker == 0x21) speaker = 0xC;
     if (speaker == 0x14 || speaker == 0x15) speaker = 0x14;
     if (speaker == 0x1B || speaker == 0x54) speaker = 0x1B;
+    if (speaker < 4 && g_player_entity) speaker = E32(g_player_entity, 0xB0);   /* 0x46A45D */
+    if (speaker == 0) speaker = 1;
+    if (speaker == 0x62) speaker = 2;
+    if (speaker == 0x63) speaker = 3;
     memset(g_log_code[g_log_n], 0, 8);
     strncpy(g_log_code[g_log_n], code + 1, 7);
     g_log_who[g_log_n] = (u8)speaker;
