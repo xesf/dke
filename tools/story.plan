@@ -79,3 +79,16 @@
 4 5 talk:13
 4 0 hold:OB01
 4 5 talk:13    # the old uniform: Kalhi puts it on
+4 0 wait:8000  # she changes
+4 0 save:93
+4 2 exit       # the balcony (3): "If we get separated..."
+3 0 wait:3000
+3 6 stand:3000 # back to the hall (2): "Pretend you're my prisoner"
+2 0 wait:3000
+2 5 exit       # platform (8)
+8 0 wait:3000
+8 10 stand:3000  # the upper square (10)
+10 0 wait:6000 # "Now we have to get around the Guardian of Fire on the platform"
+10 35 stand:2000
+10 7 h4650     # Kalhi sends the guard to Dhorkan; the lift down (14)
+14 0 wait:5000 # "Come on, we're going to see Danrys!"

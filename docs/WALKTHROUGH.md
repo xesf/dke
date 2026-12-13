@@ -220,7 +220,10 @@ twice: the end of chapter 2. Chapter 3 so far: from the hall (2) the bot goes to
 then to room 45 and Bogdaran's chamber (5). It talks to Bogdaran, takes his key from the shelves
 (OB16) and opens the chest in 45 with it (Bogdaran's old uniform, OB01). In the prison (4) it kills
 the jailer and takes the cell keys (OB89) and his weapon (OB26) from the body. It opens Kalhi's
-cell, talks to her and gives her the old uniform. Run:
+cell, talks to her and gives her the old uniform. With Kalhi "escorting" Arkhan as her prisoner
+it goes back through the hall (2) and the platform (8) to the upper square (10). There, walking
+toward the platform starts Kalhi's bluff (she sends the guard to Dhorkan), and the lift (zone 7,
+facing 0x4650) takes them down to room 14: "Come on, we're going to see Danrys!" Run:
 
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \
         DKE_NOAUDIO=1 DKE_NOMOVIE=1 DKE_NEWGAME=1 ./dke
