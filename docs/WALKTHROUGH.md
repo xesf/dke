@@ -223,7 +223,9 @@ the jailer and takes the cell keys (OB89) and his weapon (OB26) from the body. I
 cell, talks to her and gives her the old uniform. With Kalhi "escorting" Arkhan as her prisoner
 it goes back through the hall (2) and the platform (8) to the upper square (10). There, walking
 toward the platform starts Kalhi's bluff (she sends the guard to Dhorkan), and the lift (zone 7,
-facing 0x4650) takes them down to room 14: "Come on, we're going to see Danrys!" Run:
+facing 0x4650) takes them down to room 14: "Come on, we're going to see Danrys!" Danrys (15) sends Arkhan to
+Armal Sadak. On the boat (18) Malrot throws him out; Danrys then gives him the password, and
+Armal welcomes him and challenges him to a game of Yong. Run:
 
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \
         DKE_NOAUDIO=1 DKE_NOMOVIE=1 DKE_NEWGAME=1 ./dke
