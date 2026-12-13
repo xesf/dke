@@ -143,7 +143,6 @@ extern bmap_t *g_render_buffer2;
 /* 768-entry (24 rows x 32 cols) coarse brightness map: max pixel value
  * per 20x20 tile of render_buffer2. Built by sub_45E070, queried for
  * approximate screen-space brightness when shading 3D character models. */
-static u8 g_brightness_map[768];
 
 /* HUD rendering globals — used by sub_45CD9C and sub_45D0BA. */
 static i32 g_render_mode_flag = 0;     /* render_mode_flag @ 0x4B4528 */
@@ -1141,113 +1140,6 @@ static void update_player_interface(i32 mode) {
     if (g_render_mode_flag == 1) hud_draw_mode_indicator(mode);
 }
 
-/* sub_45E070 @ 0x45E070 — screen light intensity map downsampler.
- * Scans render_buffer2 (640x480 8bpp) in 20x20 pixel tiles (24 rows x 32
- * cols = 768 tiles), records the brightest pixel in each tile into
- * g_brightness_map[]. Result is a coarse screen-space brightness lookup
- * used to shade 3D character models to match pre-rendered background
- * lighting. */
-static void build_brightness_map(void) { /* sub_45E070 @ 0x45E070 */
-    if (!g_render_buffer2 || !g_render_buffer2->pixels) return;
-    u8 *pixels = g_render_buffer2->pixels;
-    i32 stride = g_render_buffer2->stride;
-    for (i32 i = 0; i < 768; i++) {
-        i32 row = i / 32;
-        i32 col = i % 32;
-        u8 *tile = pixels + row * 20 * stride + col * 20;
-        u8 mx = 0;
-        for (i32 ty = 0; ty < 20; ty++) {
-            u8 *sl = tile + ty * stride;
-            for (i32 tx = 0; tx < 20; tx++) {
-                if (sl[tx] > mx) mx = sl[tx];
-            }
-        }
-        g_brightness_map[i] = mx;
-    }
-}
-
-/* sub_47674F — composite_entity_pass: renders all entities onto scene buffers.
- * Iterates 8 entity slots, builds draw order, composites animated frames.
- * ECX=0 draws all entities without context filtering.
- * Depends on sub_4762BF (single entity renderer), sub_4728DF (anim parser),
- * sub_4731F6 (multi-frame animated renderer). No-op until entity system lands. */
-static void composite_entity_pass(i32 arg) {
-    /* sub_47674F @ 0x47674F — entity compositor (967 bytes, blocked on entity renderer) */
-    (void)arg;
-}
-
-/* render_entity_with_ui @ 0x4024AF — full companion entity rendering pipeline.
- * 968 bytes, 268 instructions, 15 sub-function calls. Copies framebuffers,
- * applies model transform, sets entity texture, renders with depth test,
- * handles combat overlay effects. Needs entire rendering subsystem — no-op. */
-static void render_entity_with_ui(void *entity, i32 mode) {
-    /* render_entity_with_ui @ 0x4024AF — 968 bytes, blocked on entity renderer */
-    (void)entity; (void)mode;
-}
-
-/* dword_511624 @ 0x511624 — rendering state flag, set during effect position init. */
-static i32 g_dword_511624 = 0;
-
-/* initialize_effect_position @ 0x4357CF — project entity to screen, sample
- * half-res lightmap for background brightness at entity position.
- * ECX=scene_root (entity+0x50 bone hierarchy), EDX=transform context,
- * arg0=output brightness pointer (entity+0x64).
- * Uses sub_4915C0 (camera projection) — substituted with scene_project_world. */
-static void initialize_effect_position(void *scene_root, void *transform, i32 *out) {
-    /* initialize_effect_position @ 0x4357CF */
-    bmap_t *halfres = game_init_get_halfres_buffer();
-    if (!halfres || !halfres->pixels) return;
-    if (!scene_root) return;
-
-    u8 *root = (u8 *)scene_root;
-    i32 wx = *(i32 *)(root + 0x3C);
-    i32 wy = (i32)(intptr_t)transform;
-    i32 wz = *(i32 *)(root + 0x44);
-
-    g_dword_511624 = 2;  /* dword_511624 @ 0x511624 */
-
-    i32 sx = 0, sy = 0;
-    scene_project_world(wx, wy, wz, &sx, &sy);
-
-    if (sx < 0) sx = 0;
-    if (sx > 639) sx = 639;
-    if (sy < 0) sy = 0;
-    if (sy > 479) sy = 479;
-
-    /* Half coordinates → index into 320×240 buffer */
-    sx >>= 1;
-    sy >>= 1;
-
-    i32 stride = halfres->stride > 0 ? halfres->stride : (i32)halfres->width;
-    i32 offset = stride * sy + sx;
-    u8 brightness = halfres->pixels[offset];
-
-    if (out) *out = (i32)(brightness * 0.75);  /* dbl_4B05E8 = 0.75 */
-}
-
-/* apply_model_transform @ 0x4359FF — position entity model in screen space.
- * Sets entity+0x54=2 (transforming), calls initialize_effect_position to
- * project world coords and sample background brightness, then sets
- * entity+0x54=1 (ready). */
-static void apply_model_transform(void *entity, void *transform) {
-    /* apply_model_transform @ 0x4359FF */
-    if (!entity) return;
-    u8 *ent = (u8 *)entity;
-    /* Read the scene root BEFORE touching +0x54. The original walks the two
-     * as separate 32-bit slots; here +0x50 holds a 64-bit host pointer that
-     * spans 0x50..0x57, so the asm's "set state, then load root" order would
-     * shred the pointer's high half and hand a wild address to
-     * initialize_effect_position. */
-    void *scene_root = EPTR((entity_t *)ent, 0x50);
-    /* The original brackets this with entity+0x54 = 2 (transforming) then 1
-     * (ready). Both writes are DROPPED here: +0x50 holds a 64-bit host
-     * pointer spanning 0x50..0x57, so storing an i32 at +0x54 overwrites its
-     * high half. That corruption persisted across level loads and crashed
-     * process_color_palette on the next room, which walks entity+0x50 as a
-     * scene hierarchy. Nothing in the port reads +0x54. */
-    initialize_effect_position(scene_root, transform, (i32 *)(ent + 0x64));
-}
-
 /* system_get_gametime — read current system game timer.
  * Returns milliseconds from platform tick counter (ls_tick).
  * Mirrors asm: call system_get_gametime */
@@ -1862,57 +1754,12 @@ i32 scene_load_level(i32 level_id) {
     clear_bmap(game_init_get_game_context());             /* ls_clear_bmap(game_context) @ 0x46E644 */
     sub_45D27A(hud_target(), 1);                          /* sub_45D27A(render_buffer1, 1) */
     update_player_interface(2);                           /* update_player_interface @ 0x45D1F6 */
-    build_brightness_map();                     /* sub_45E070 @ 0x45E070 */
-    composite_entity_pass(0);              /* sub_47674F @ 0x47674F */
-
-    /* -----------------------------------------------------------------
-     * Phase 21 — render companion entities (if present)
-     * Asm: cmp companion_entity, 0 / jz skip
-     *        render_entity_with_ui(companion_entity, 0)
-     *      cmp secondary_companion_entity, 0 / jz skip
-     *        render_entity_with_ui(secondary_companion_entity, 0)
-     * ----------------------------------------------------------------- */
-    print("scene: phase 21 — render companions\n");
-    /* asm: guard on entity != NULL && entity+0xAC != NULL && descriptor[0x96] != 0 */
-    if (g_companion_entity) {
-        u8 *ce = (u8 *)g_companion_entity;
-        void *desc = EDESC((entity_t *)ce);
-        if (desc && *((u8 *)desc + 0x96) != 0)
-            render_entity_with_ui(g_companion_entity, 0);           /* render_entity_with_ui @ 0x4024AF */
-    }
-    if (g_secondary_companion_entity) {
-        u8 *se = (u8 *)g_secondary_companion_entity;
-        void *desc = EDESC((entity_t *)se);
-        if (desc && *((u8 *)desc + 0x96) != 0)
-            render_entity_with_ui(g_secondary_companion_entity, 0); /* render_entity_with_ui @ 0x4024AF */
-    }
-
-    /* -----------------------------------------------------------------
-     * Phase 22 — apply_model_transform for player + companions
-     * ----------------------------------------------------------------- */
-    print("scene: phase 22 — apply_model_transform\n");
-    /* asm: EDX = entity+0x8C (transform context), ECX = entity */
-    if (g_player_entity) {
-        /* +0x8C is a 32-bit field in the original (consumed as a world Y by
-         * initialize_effect_position @ 0x4357CF), not a host pointer — read it
-         * as i32 so the adjacent +0x90 slot is not folded into the value. */
-        void *xf = (void *)(intptr_t)ent_get_i32(g_player_entity, 0x8C);
-        apply_model_transform(g_player_entity, xf);  /* apply_model_transform @ 0x4359FF */
-    }
-    if (g_companion_entity) {
-        /* +0x8C is a 32-bit field in the original (consumed as a world Y by
-         * initialize_effect_position @ 0x4357CF), not a host pointer — read it
-         * as i32 so the adjacent +0x90 slot is not folded into the value. */
-        void *xf = (void *)(intptr_t)ent_get_i32(g_companion_entity, 0x8C);
-        apply_model_transform(g_companion_entity, xf);            /* apply_model_transform @ 0x4359FF */
-    }
-    if (g_secondary_companion_entity) {
-        /* +0x8C is a 32-bit field in the original (consumed as a world Y by
-         * initialize_effect_position @ 0x4357CF), not a host pointer — read it
-         * as i32 so the adjacent +0x90 slot is not folded into the value. */
-        void *xf = (void *)(intptr_t)ent_get_i32(g_secondary_companion_entity, 0x8C);
-        apply_model_transform(g_secondary_companion_entity, xf);  /* apply_model_transform @ 0x4359FF */
-    }
+    /* sub_45E070 (a brightness map nothing reads), sub_47674F (objects baked
+     * into the backdrop), phase 21 render_entity_with_ui @ 0x4024AF (dead
+     * companions baked into the backdrop and depth image) and phase 22
+     * apply_model_transform @ 0x4359FF (the actors' light, +0x64) are not
+     * needed: the port draws objects and corpses every frame and samples
+     * the light map per draw (scene_light_under). */
 
     /* -----------------------------------------------------------------
      * Phase 23 — system_get_gametime → last_event_check_time
