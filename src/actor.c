@@ -725,7 +725,6 @@ void actor_clip_variant(c8 *name) {
     }
 }
 
-i32 g_player_strike = 0;   /* dword_505C54 */
 
 i32 actor_play_anim(entity_t *e, can_rec_t *rec, i32 keep_phase) { /* 0x465BDF */
     if (!e || !rec) return 0;

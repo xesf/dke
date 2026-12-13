@@ -93,8 +93,11 @@ void actor_bake_root_yaw(entity_t *e);
  * the matching phase of a looping walk (sub_465B47). Returns 1 if started. */
 i32 actor_play_anim(entity_t *e, can_rec_t *rec, i32 keep_phase);
 /* dword_505C54: 0 idle, 1 attacking, 2 heavy strike (29/60); set by
- * actor_play_anim for the player in combat, read by the level scripts. */
-extern i32 g_player_strike;
+ * actor_play_anim for the player in combat. It is word 0x14 of the script
+ * state dword_505C40, so the scripts read it as V_PLAYER_STRIKE and consume a
+ * strike by writing -1 there. */
+i32 *lieu_state_slot(i32 off);
+#define g_player_strike (*lieu_state_slot(0x14))
 /* sub_418CC2: load every clip the actor's descriptor names. */
 void actor_preload_clips(entity_t *e);
 /* sub_443720: rename a generic hero clip for weapon, dark weapon and mode;

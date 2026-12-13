@@ -27,6 +27,8 @@
  *   <room> <zone> exit       press action (all headings) until the room changes
  *   <room> 0 wait:<ms>       let the scripts run
  *   <room> <zone> stand:<ms> stand in the zone (no key) for <ms>
+ *   <room> 0 fight:<id>      go to persona <id>, draw, strike until it is dead
+ *   <room> <z> lift:<ms>     teleport into zone z and wait <ms>, even while a scene holds the hero
  *   <room> 0 save:<slot>     save the game to SAVE<slot> (resume: DKE_LOADGAME=<slot>
  *                            DKE_AUTOPLAY_FROM=<plan line after it>)
  *   <room> 0 hold:OBnnX      put the item in hand (inventory Space, no use event)
@@ -152,6 +154,8 @@ static void teleport(entity_t *p, i32 x, i32 z, i32 head) {
     EROOT(p)->pos[2] = z;
     EROOT(p)->pos[1] = actor_floor_height(x, z, p);
     EROOT(p)->rot[2] = head;
+    /* A looping clip with flag 0x2000 puts the actor back where it started (+0xE88/+0xE90, sub_41CCB7). */
+    E32(p, 0xE88) = x; E32(p, 0xE8C) = EROOT(p)->pos[1]; E32(p, 0xE90) = z;
     E32(p, 0xCEC) = 0;
     E32(p, 0xCF4) = 0;
 }
@@ -459,7 +463,7 @@ static void reopen_all(void) {
 
 
 /* ---- plan mode (DKE_AUTOPLAY_PLAN) ----------------------------------- */
-enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE };
+enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE, HOW_FIGHT, HOW_LIFT };
 typedef struct { i32 room, zone, how, arg, line; c8 item[8]; } plan_step_t;
 static plan_step_t s_plan[512];
 static i32 s_nplan = -1, s_pstep, s_pphase, s_ptry, s_pdone;
@@ -485,6 +489,8 @@ static i32 plan_load(void) {
         st.line = ln;
         if (!strcmp(how, "any")) st.how = HOW_ANY;
         else if (!strcmp(how, "exit")) st.how = HOW_EXIT;
+        else if (!strncmp(how, "fight:", 6)) { st.how = HOW_FIGHT; st.arg = atoi(how + 6); }
+        else if (!strncmp(how, "lift:", 5)) { st.how = HOW_LIFT; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "save:", 5)) { st.how = HOW_SAVE; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "hold:", 5)) { st.how = HOW_HOLD; snprintf(st.item, sizeof st.item, "%s", how + 5); }
         else if (how[0] == 'z') { st.how = HOW_ZONE; st.arg = atoi(how + 1); }
@@ -539,6 +545,35 @@ static void plan_fail(const c8 *why) {
     s_pdone = 1;
 }
 
+/* A strike is Ctrl+Up (default controls); 600 ms of every 900 ms, like DKE_AUTOATTACK. */
+static void strike_keys(system_t *sys, u32 t) {
+    if (t % 900 >= 600) return;
+    sys->actions[0x11] = 1;
+    sys->actions[38] = 1;
+}
+
+/* fight:<id>, run before the bot's sheathe: stay beside the persona, weapon drawn, striking. */
+static i32 plan_fight(system_t *sys, entity_t *p, u32 t) {
+    if (s_nplan <= 0 || s_pdone || s_pstep >= s_nplan) return 0;
+    plan_step_t *st = &s_plan[s_pstep];
+    if (st->how != HOW_FIGHT || s_pphase != 1 || s_level != st->room) return 0;
+    if (*lieu_state_slot(0x190 + st->arg * 4) >= 2) { plan_next("killed", 0, 0); s_pt = t; return 0; }   /* ST_VIE */
+    if (t - s_pt > 60000) { plan_fail("still alive after 60 s"); return 0; }
+    entity_t *who = actor_find(st->arg);
+    if (!who || !EROOT(who)) { plan_fail("persona not placed"); return 0; }
+    f64 dx = (f64)(EROOT(p)->pos[0] - EROOT(who)->pos[0]), dz = (f64)(EROOT(p)->pos[2] - EROOT(who)->pos[2]);
+    f64 d = sqrt(dx * dx + dz * dz);
+    if (d > 45000.0 && !lieu_player_blocked()) {
+        if (d < 1.0) { dx = 0; dz = 1; d = 1; }
+        i32 x = EROOT(who)->pos[0] + (i32)(dx / d * 30000.0), z = EROOT(who)->pos[2] + (i32)(dz / d * 30000.0);
+        teleport(p, x, z, EROOT(p)->rot[2]);
+    }
+    EROOT(p)->rot[2] = bam_to(p, EROOT(who)->pos[0], EROOT(who)->pos[2]);
+    if (!E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; }      /* draw */
+    else strike_keys(sys, t);
+    return 1;
+}
+
 static void plan_tick(system_t *sys, entity_t *p, u32 t) {
     if (s_pdone) return;
     if (s_pstep >= s_nplan) { print("auto: PLAN complete in level %d\n", s_level); s_pdone = 1; return; }
@@ -557,7 +592,7 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
      * at the pile's head resets the pile under it, and its busy flag (dword_4B5418) stays set, as in
      * the original, so that pile's next clip never starts. A player is slower than the bot. */
     static u32 s_pile_wait;
-    if (s_pphase <= 1 && lieu_action_count(0) > 0) {
+    if (s_pphase <= 1 && st->how != HOW_LIFT && lieu_action_count(0) > 0) {
         if (!s_pile_wait) s_pile_wait = t;
         if (t - s_pile_wait < 5000) return;
     } else s_pile_wait = 0;
@@ -566,7 +601,7 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         if (t - s_pt < 300) return;
         /* Entry scripts can free the hero for a moment between two scenes: the first step in a room
          * waits for it to settle. */
-        if ((s_pstep == 0 || s_plan[s_pstep - 1].room != st->room) &&
+        if (st->how != HOW_LIFT && (s_pstep == 0 || s_plan[s_pstep - 1].room != st->room) &&
             (t - s_t_enter < 2000 || !s_t_free || t - s_t_free < 2500)) return;
         if (st->how == HOW_WAIT) { s_pphase = 9; s_pt = t; return; }
         if (st->how == HOW_SAVE) {
@@ -603,7 +638,7 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         }
         if (st->zone > 0) teleport(p, cx, cz, EROOT(p)->rot[2]);   /* zone 0: stay put */
         snap(s_pbase);
-        s_pphase = st->how == HOW_STAND ? 9 : 1; s_pt = t;
+        s_pphase = (st->how == HOW_STAND || st->how == HOW_LIFT) ? 9 : 1; s_pt = t;
         return;
     case 1: {                                    /* learn what changes by itself, face, press */
         if (t - s_pt < 400) return;
@@ -620,6 +655,7 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         }
         EROOT(p)->rot[2] = head;
         snap(s_pbase);
+        if (st->how == HOW_FIGHT) { s_pt = t; return; }      /* plan_fight takes it from here */
         if (st->how == HOW_HOLD) { inv_use_by_name(st->item, 0);   /* in hand, no "use" event */ }
         else if (st->how == HOW_USE) {
             c8 a, b, letter = 0; i32 id = 0;
@@ -635,6 +671,7 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         if (t - s_pt < (st->how == HOW_EXIT ? 800u : 1500u)) return;
         i32 first = -1, n = plan_changed(&first);
         if (n && st->how != HOW_EXIT) { plan_next("done", n, first); return; }
+        if (st->how == HOW_HOLD && *lieu_state_slot(0x19C) == atoi(st->item + 2))   /* ST_PLAYER_WEAPON */ { plan_next("in hand", 0, 0); return; }
         s_ptry++;
         i32 max = (st->how == HOW_ANY || st->how == HOW_EXIT) ? HEADINGS : 3;
         if (s_ptry >= max) { plan_fail(st->how == HOW_EXIT ? "the room did not change" : "no script variable changed"); return; }
@@ -652,6 +689,9 @@ void autoplay_tick(system_t *sys) {
     entity_t *p = g_player_entity;
     if (!p || !EROOT(p) || !EDESC(p) || !state) return;
     u32 t = now();
+    /* The bot's keys are for the default controls (sub_451BF9): Ctrl+Up strikes. The other scheme
+     * (sub_4342C7) swings only at an opponent in reach. */
+    g_control_scheme = 0;
 
     sys->actions[32] = 0;
     sys->actions[0x11] = 0;
@@ -694,7 +734,10 @@ void autoplay_tick(system_t *sys) {
     entity_t *en = enemy();
     if (en) {                                    /* fight: draw, hold attack */
         if (!E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; }
-        else sys->actions[0x11] = 1;
+        else {
+            EROOT(p)->rot[2] = bam_to(p, EROOT(en)->pos[0], EROOT(en)->pos[2]);
+            strike_keys(sys, t);
+        }
         s_t_phase = t;
         s_t_free = 0;
         return;
@@ -711,10 +754,12 @@ void autoplay_tick(system_t *sys) {
             lieu_action_dump_heads();
         }
         s_t_phase = t;
+        if (plan_load() && s_pstep < s_nplan && s_plan[s_pstep].how == HOW_LIFT) plan_tick(sys, p, t);
         return;
     }
     s_t_busy = 0;
     if (!s_t_free) s_t_free = t;
+    if (plan_fight(sys, p, t)) return;
     if (E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; return; }  /* sheathe */
     if (plan_load()) { plan_tick(sys, p, t); return; }
 

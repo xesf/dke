@@ -2500,10 +2500,31 @@ static void lieu_run_init(void) {
     lieu_call(LIEU_OP_EVENT, 0x29, 0);                            /* op 3 (41) */
     g_lieu_loading = 0;
 }
+/* sub_425D50 @ 0x425D50 (game_init_46BEEB, so every new game): what each persona carries, the
+ * objects FOUILLE hands over and DIVERS 26 edits. memset(word_509B40, 0, 0x620), then
+ * PERSOS>INVENT.CTX: a 4-byte date stamp and the 0x620-byte table (98 personas x 8 i16). The
+ * installed game (is_using_hdd) reads it as is; the CD path rebuilds it from PERSOS>INVENT.TXT when
+ * the stamp is stale, and the TXT does not ship. */
+static void persona_loot_load(void) {
+    memset(g_tab_509B40, 0, sizeof(g_tab_509B40));
+    c8 host[512];
+    const c8 *base = (state && state->game_path) ? state->game_path : ".";
+    if (!ls_resolve_path(base, "PERSOS>INVENT.CTX", host, (i32)sizeof(host))) {
+        print("lieu: PERSOS>INVENT.CTX not found\n");
+        return;
+    }
+    FILE *f = ls_open(host, "rb");
+    if (!f) return;
+    u32 stamp;
+    if (fread(&stamp, 4, 1, f) != 1 || fread(g_tab_509B40, 1, 0x620, f) != 0x620)
+        print("lieu: PERSOS>INVENT.CTX short\n");
+    fclose(f);
+}
+
 /* sub_43A63D @ 0x43A79B: a new game clears the script variables. */
 void lieu_new_game(void) {
     memset(g_lieu_state, 0, sizeof(g_lieu_state));
-    memset(g_tab_509B40, 0, sizeof(g_tab_509B40));     /* memset(word_509B40, 0, 0x620) @ 0x425D50 */
+    persona_loot_load();                                /* game_init_46BEEB -> sub_425D50 */
     lieu_timer_remove(-1);                              /* sub_43A63D: object_count = 0 */
     inv_new_game();
     scene_score_set(0);                                 /* score_counter = 0 */

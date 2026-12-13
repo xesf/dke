@@ -58,3 +58,18 @@
 45 0 save:91    # resume: DKE_LOADGAME=91 DKE_AUTOPLAY_FROM=<next line>
 45 11 exit     # Bogdaran's chamber (5)
 5 2 talk:8     # Bogdaran
+5 7 h7530      # the shelves: Bogdaran's key (OB16)
+5 4 exit       # back to 45
+45 0 hold:OB16
+45 3 z14       # the chest: Bogdaran's old uniform (OB01)
+45 2 h8000     # the balcony (3)
+3 2 h7530      # the prison (4)
+# 9. The prison (4): the jailer, the cell keys, Kalhi
+4 0 save:92    # resume: DKE_LOADGAME=92 DKE_AUTOPLAY_FROM=<next line>
+4 0 hold:OB38A
+4 8 lift:1500  # past X -2000 on the lower floor: the jailer comes (lieu04 0xA54F)
+4 2 lift:500   # back up the stairs while he talks, so his scene ends with BLOQUE 0 (see below)
+4 7 stand:2000 # down again: he fights (lieu04 0xAA5D)
+4 0 fight:42
+4 0 wait:3000
+4 13 talk:42   # search him: the cell keys

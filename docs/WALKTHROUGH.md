@@ -216,7 +216,21 @@ upper square and the temple square into the temple (27) and the archive (28). Se
 parchment is read, and the mechanism opens the hideout; the metal plate OB03A is taken. Back at the
 Guardians' house (8) the empty flask is filled at the stohll barrel (OB77B becomes the gourd OB24B).
 In the weapons room (7) the bot takes the battle-ax, puts the gourd in hand and talks to Phedoria
-twice, then goes through the hall (2) to the balcony (9): the end of chapter 2. Run:
+twice: the end of chapter 2. Chapter 3 so far: from the hall (2) the bot goes to the balcony (3),
+then to room 45 and Bogdaran's chamber (5). It talks to Bogdaran, takes his key from the shelves
+(OB16) and opens the chest in 45 with it (Bogdaran's old uniform, OB01). In the prison (4) it kills
+the jailer and takes the cell keys (OB89) and his weapon (OB26) from the body. Run:
 
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \
         DKE_NOAUDIO=1 DKE_NOMOVIE=1 DKE_NEWGAME=1 ./dke
+
+A run from a new game takes about 20 minutes to reach chapter 3. A `save:<slot>` step writes a
+savegame; `DKE_LOADGAME=<slot>` (with `DKE_NEWGAME=1`) starts from it, and `DKE_AUTOPLAY_FROM=<line>`
+starts the plan at that line. The plan saves in room 45 (slot 91) and in the prison (slot 92).
+
+The prison has a script race in the original LIEU04 (0xA54F, 0xAA5D). The jailer's scene starts when
+the hero passes X -2000, which is on the lower floor. It ends with `MODIFYVAR` (approach = 1) and
+then `BLOQUE 0`, one per frame. The next tick, the approach trigger sees a hero below Y -200 and
+resets pile 1 (`SELECTPILE 1,2`), which drops the `BLOQUE 0`; the hero stays blocked while the fight
+starts. The bot steps around it: it goes down (`lift:`), comes back up the stairs while the jailer
+talks, and goes down again when the scene is over.
