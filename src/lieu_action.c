@@ -92,7 +92,10 @@ void lieu_action_reset(void) {
     g_sel_pile = 0;
     g_run_pile = 0;
     g_pending  = 0;
-    for (i32 i = 0; i < 20; i++) lieu_timer_remove(-1);   /* clears the table */
+    /* sub_448F4D @ 0x449101..0x4491E1: the object timers survive a room
+     * change when one of the game-wide countdowns (event 8, 9, 0x1E, 0x1F)
+     * is armed; otherwise the table is wiped. */
+    if (!lieu_timers_global()) lieu_timer_remove(-1);
 }
 
 /*
@@ -200,6 +203,42 @@ static void timers_init_once(void) {
 }
 
 i32 lieu_timer_count(void) { return g_timer_count; }
+
+/* 0x449101: is one of the game-wide countdowns armed? */
+i32 lieu_timers_global(void) {
+    static const i32 k_ids[4] = { 8, 9, 0x1E, 0x1F };   /* var_218..var_20C */
+    timers_init_once();
+    for (i32 i = 0; i < g_timer_count; i++)
+        for (i32 j = 0; j < 4; j++)
+            if (g_timers[i].id == k_ids[j] && g_timers[i].duration != -1) return 1;
+    return 0;
+}
+
+/* sub_43AB20 @ 0x43ABA2: per timer |now - start|, duration, id. */
+i32 lieu_timers_save(i32 (*out)[3], i32 max, u32 now) {
+    timers_init_once();
+    i32 n = 0;
+    for (i32 i = 0; i < g_timer_count && n < max; i++, n++) {
+        out[n][0] = abs((i32)(now - g_timers[i].start));
+        out[n][1] = g_timers[i].duration;
+        out[n][2] = g_timers[i].id;
+    }
+    return n;
+}
+
+/* sub_43B9ED reads the records back (start = elapsed); restore_display_mode
+ * @ 0x4067EA then rebases start = now - elapsed. Appended to whatever the
+ * room's INIT armed. */
+void lieu_timers_load(const i32 (*in)[3], i32 n, u32 now) {
+    timers_init_once();
+    for (i32 i = 0; i < n && g_timer_count < LA_TIMER_MAX; i++) {
+        lieu_timer_t *t = &g_timers[g_timer_count++];
+        t->start = now - (u32)in[i][0];
+        t->now = now;
+        t->duration = in[i][1];
+        t->id = in[i][2];
+    }
+}
 
 /* 0x4064C3: object_timers[4k] (the start stamp) += time_delta, so a timer
  * armed before a pause keeps its remaining time. 0x4067EA instead rebases it

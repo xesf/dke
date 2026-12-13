@@ -6,7 +6,7 @@
  *
  * Every LIEU scripting primitive in dkev.exe does the same two things:
  *   1. fill the 0x30-byte record at dword_4F4CC0 and call the demo recorder
- *      sub_45D560 @ 0x45D560 (replay logging; not ported),
+ *      sub_45D560 @ 0x45D560 (demo recording; not needed in the port),
  *   2. allocate an action node via sub_4441A5 @ 0x4441A5, fill it, and set
  *      the "queue non-empty" flag dword_4FFB50 @ 0x4FFB50.
  *
@@ -164,6 +164,9 @@ void lieu_timer_add(i32 event_id, i32 duration_ms, u32 now_ms);
 void lieu_timer_remove(i32 event_id);
 i32  lieu_timer_count(void);
 void lieu_timers_shift(i32 delta, i32 rebase, u32 now);   /* pause time compensation */
+i32  lieu_timers_global(void);                            /* event 8/9/0x1E/0x1F armed */
+i32  lieu_timers_save(i32 (*out)[3], i32 max, u32 now);   /* {elapsed, duration, id} */
+void lieu_timers_load(const i32 (*in)[3], i32 n, u32 now);
 
 /*
  * Dispatch one head action (the 40-case switch of sub_44A58B @ 0x44A58B).

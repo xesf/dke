@@ -124,7 +124,7 @@ typedef struct {
     /* i=32 0x80 sub_446BE9 — object attach/toggle (ecx=zone, edx=name, +2 stack). */
     void (*link_objet)(i32 zone, const c8 *name, i32 a, i32 b); /* C99C */
     /* i=33 0x84 sub_446CBC — PlaceAnimal(id, x, y, z, a, b): ambient
-     * creature (engine side not ported yet: logged and skipped). */
+     * creature (effect_place_creature, effect.c). */
     void (*place_animal)(i32 id, i32 x, i32 y, i32 z, i32 a, i32 b);
     /* i=34 0x88 sub_446E19 — layer_op(op, layer, arg). Returns bool. */
     i32 (*divers)(i32 op, i32 layer, i32 arg);           /* C994 */

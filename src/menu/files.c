@@ -54,6 +54,7 @@
 #include "obc.h"
 #include "inventory.h"
 #include "lieu_cb.h"
+#include "lieu_action.h"
 #include "libsys/common.h"
 #include "libsys/system.h"
 #include "libsys/graphics/graphic.h"
@@ -307,7 +308,9 @@ static void thumb_write(i32 slot) {
 /*
  * Layout (sub_43AB20 writes it in this order, sub_43B9ED reads it back).
  * Sizes in bytes; "(port)" marks what the port fills in, everything else
- * is written as zeros because the port has no equivalent global yet.
+ * is written as zeros. The three action piles (3 x 0x2EE0) and their
+ * state are saved empty: actions still queued when the game is saved are
+ * not kept (the original saves them).
  *
  *   4      0xEA0 (file check)                                     (port)
  *   4      object_count, then per object 3 x i32
@@ -380,7 +383,12 @@ static b8 game_save(i32 slot) {
     if (!f) return 0;
 
     put32(f, SAVE_MAGIC);
-    put32(f, 0);                                   /* object_count: TODO hook */
+    {                                              /* object_count + timers */
+        i32 tm[20][3];
+        i32 n = lieu_timers_save(tm, 20, state ? state->current_game_time : 0);
+        put32(f, n);
+        for (i32 i = 0; i < n; i++) { put32(f, tm[i][0]); put32(f, tm[i][1]); put32(f, tm[i][2]); }
+    }
     wz(f, NULL, 3 * 0x2EE0);
     wz(f, NULL, 7 * 4);
     put32(f, 0);                                   /* rgb_brightness_slider_control */
@@ -454,6 +462,7 @@ typedef struct {
     u8  hero[HERO_COUNT * HERO_DESC_SIZE];
     u8  persona[PERSONA_COUNT][PERSONA_DESC_SIZE];
     i32 movement_locked, special_mode, skip_next, combat_flags, cinematic;
+    i32 timer[20][3], ntimers;          /* object_timers {elapsed, duration, id} */
 } save_t;
 
 typedef struct { const u8 *p; size_t n, at; b8 bad; } rd_t;
@@ -484,7 +493,11 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
     }
     i32 objs = rd32(&r);
     if (objs < 0 || objs > 0x10000) return 0;
-    rd(&r, (size_t)objs * 12);
+    s->ntimers = 0;
+    for (i32 i = 0; i < objs; i++) {
+        i32 a = rd32(&r), b = rd32(&r), c = rd32(&r);
+        if (s->ntimers < 20) { s->timer[s->ntimers][0] = a; s->timer[s->ntimers][1] = b; s->timer[s->ntimers][2] = c; s->ntimers++; }
+    }
     rd(&r, 3 * 0x2EE0 + 7 * 4 + 4 + 4);
     s->world_state = rd32(&r);
     for (i32 a = 0; a < 3; a++) {
@@ -582,6 +595,17 @@ static b8 game_load(i32 slot) {
         print("files: scene_load_level(%d) failed\n", level);
         free(s);
         return 0;
+    }
+
+    /* The object timers, read before the load; sub_448F4D keeps them only
+     * when a game-wide countdown is among them. */
+    {
+        i32 keep = 0;
+        for (i32 i = 0; i < s->ntimers; i++) {
+            i32 id = s->timer[i][2];
+            if ((id == 8 || id == 9 || id == 0x1E || id == 0x1F) && s->timer[i][1] != -1) keep = 1;
+        }
+        if (keep) lieu_timers_load((const i32 (*)[3])s->timer, s->ntimers, state ? state->current_game_time : 0);
     }
 
     /* The hero being played: entity +0xB0 = abs(persona id). */
@@ -898,13 +922,15 @@ void files_selftest(void) {
     files_set_dir();
     inv_add("OB05A", 2, 0);
     scene_score_set(321);
+    lieu_timer_add(8, 120000, state ? state->current_game_time : 0);   /* a game-wide countdown */
     inv_save_t a; inv_save_state(&a);
     b8 sv = game_save(9);
     inv_new_game(); scene_score_set(0);
     b8 ld = game_load(9);
     inv_save_t b; inv_save_state(&b);
-    print("savetest: save=%d load=%d count %d->%d table %s score %d\n", sv, ld, a.count, b.count,
-          memcmp(a.table, b.table, INV_BYTES) ? "DIFF" : "same", scene_score_get());
+    print("savetest: save=%d load=%d count %d->%d table %s score %d timers %d global %d\n", sv, ld, a.count, b.count,
+          memcmp(a.table, b.table, INV_BYTES) ? "DIFF" : "same", scene_score_get(),
+          lieu_timer_count(), lieu_timers_global());
 }
 
 /* Main menu FILES (sub_43E038(1, 1)) and in-game F3 (sub_43E038(1, 0)). */

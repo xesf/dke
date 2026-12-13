@@ -1123,7 +1123,8 @@ static i32 lieu_hero_transform(lieu_action_t *n) {
 static i32 cb_divers(i32 op, i32 a, i32 b) {
     entity_t *e;
 
-    /* TODO sub_45D560 replay record (dword_4F4CC0 = {0x22, op, a, b}). */
+    /* sub_45D560 (the demo recorder's {0x22, op, a, b} record at
+     * dword_4F4CC0) is not needed: the port records no demos. */
 
     switch (op) {
 
@@ -2442,6 +2443,7 @@ static void lieu_run_init(void) {
 void lieu_new_game(void) {
     memset(g_lieu_state, 0, sizeof(g_lieu_state));
     memset(g_tab_509B40, 0, sizeof(g_tab_509B40));     /* memset(word_509B40, 0, 0x620) @ 0x425D50 */
+    lieu_timer_remove(-1);                              /* sub_43A63D: object_count = 0 */
     inv_new_game();
     scene_score_set(0);                                 /* score_counter = 0 */
     /* L01 trig00's entry phase: 1 = the opening of a new game (L01 INIT
