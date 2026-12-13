@@ -74,9 +74,6 @@ void set_entities_combat_mode(void);
 
 /* Weapon system — degradable object pool + weapon entity lifecycle.
  * Used by player.c during player_entity_init_secondary. */
-void *scene_find_degradable_object(const c8 *name);
-void  scene_weapon_entity_init(void *degrad_obj);
-void  scene_weapon_entity_attach(void *entity, void *weapon_obj, i32 full_init);
 
 /* The darkness meter (score_counter, 0..0x3FF) and the HUD redraw,
  * update_player_interface(game_context, 1). */

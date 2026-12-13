@@ -853,531 +853,6 @@ static void place_player_defaults(void) { /* sub_4640BC @ 0x4640BC */
     print("scene: pos_perso — player entity placed with defaults\n");
 }
 
-/* -------------------------------------------------------------------------
- * Zone trigger table — 135 entries, 28-byte stride (byte_4B3448 in IDA).
- * offset 0x00: active flag (byte)
- * offset 0x04: name string (4+ bytes, compared with strncmp)
- * offset 0x11: pending/triggered flag (byte)
- * ------------------------------------------------------------------------- */
-#define TRIGGER_TABLE_ENTRIES 135
-#define TRIGGER_ENTRY_SIZE    28
-
-static u8 g_trigger_table[TRIGGER_TABLE_ENTRIES * TRIGGER_ENTRY_SIZE];
-
-/* -------------------------------------------------------------------------
- * Degradable object pool — 8 entries at unk_4DAB60, stride 0x10C (268 bytes).
- * sub_475BB6 searches this pool by name; sub_476BEE releases entries.
- *
- * Struct layout from IDA (sub_475BB6 + sub_476BEE + sub_47398A):
- *   +0x00 .. +0x4F: entity/render data
- *   +0x50: active flag (dword, non-zero = in use)
- *   +0x88: inventory handle (dword)
- *   +0xA8: name string (char[32], matched with strncmp 4)
- *   +0xB0: memory handle (dword, freed by sub_476BEE)
- *   +0xC4: flags (dword, bit 5=0x20 = recyclable/pending release)
- *   +0xF0: particle effect buffer index (dword)
- *   +0xF4: secondary inventory handle (dword)
- * Total: 0x10C = 268 bytes per entry.
- * ------------------------------------------------------------------------- */
-#define DEGRAD_POOL_SIZE    8
-#define DEGRAD_ENTRY_STRIDE 0x10C
-
-typedef struct {
-    u8  entity_data[0x50];   /* +0x00: entity/render blob */
-    i32 active;              /* +0x50: non-zero = slot in use */
-    u8  pad_54[0x34];        /* +0x54 .. +0x87 */
-    i32 inventory;           /* +0x88: inventory handle */
-    u8  pad_8C[0x1C];        /* +0x8C .. +0xA7 */
-    c8  name[32];            /* +0xA8: object name string */
-    i32 mem_handle;          /* +0xC8: memory handle — NOTE: actual +0xB0, but
-                              * struct packing aligns name[32] to +0xA8..+0xC7,
-                              * pushing this to +0xC8. Use raw offsets instead. */
-    u8  pad2[0x10C - 0xC8];  /* remainder */
-} degrad_entry_raw_t;
-
-static u8 g_degrad_pool[DEGRAD_POOL_SIZE * DEGRAD_ENTRY_STRIDE];
-
-/* Access helpers — use raw byte offsets matching IDA exactly. */
-/* Forward declarations for zone system functions. */
-static i32 activate_trigger_entries(void *zone_obj, i32 activate);
-
-static inline i32  *degrad_active(i32 i)  { return (i32 *)(g_degrad_pool + i * DEGRAD_ENTRY_STRIDE + 0x50); }
-static inline c8   *degrad_name(i32 i)    { return (c8  *)(g_degrad_pool + i * DEGRAD_ENTRY_STRIDE + 0xA8); }
-static inline i32  *degrad_flags(i32 i)   { return (i32 *)(g_degrad_pool + i * DEGRAD_ENTRY_STRIDE + 0xC4); }
-static inline u8   *degrad_entry(i32 i)   { return g_degrad_pool + i * DEGRAD_ENTRY_STRIDE; }
-
-/* sub_475BB6 @ 0x475BB6 — find or allocate degradable object by name.
- * 4-phase search on 8-entry pool at unk_4DAB60:
- *   Phase 0: reject "00" prefix (skip-name sentinel)
- *   Phase 1: exact name match + active slot -> reuse
- *   Phase 2: find empty slot (active==0) via particle heap match -> allocate
- *   Phase 3: recycle a slot with flag bit 0x20 set (pending release)
- *   Phase 4: overflow — log error, return NULL
- *
- * ECX = object name (const char *, e.g. "OB03").
- * Returns pointer to pool entry, or NULL. */
-void *scene_find_degradable_object(const c8 *name) { /* sub_475BB6 @ 0x475BB6 */
-    if (!name) return NULL;
-
-    /* Phase 0: reject "00" prefix at name[2..3] */
-    if (strncmp(name + 2, "00", 2) == 0) return NULL;
-
-    /* Phase 1: search for existing entry with matching name + active */
-    for (i32 i = 0; i < DEGRAD_POOL_SIZE; i++) {
-        if (strncmp(degrad_name(i), name, 4) != 0) continue;
-        if (*degrad_active(i) == 0) continue;
-        /* Found — copy full name and clear bit 5 */
-        strcpy(degrad_name(i), name);
-        *degrad_flags(i) &= ~0x20;
-        return degrad_entry(i);
-    }
-
-    /* Phase 2: find empty slot — requires particle_effect_buffer + heap check.
-     * Simplified: find first inactive slot directly. */
-    for (i32 i = 0; i < DEGRAD_POOL_SIZE; i++) {
-        if (*degrad_active(i) != 0) continue;
-        /* Allocate this slot */
-        strcpy(degrad_name(i), name);
-        *degrad_flags(i) &= ~0x20;
-        return degrad_entry(i);
-    }
-
-    /* Phase 3: recycle slot with bit 0x20 (pending release) */
-    for (i32 i = 0; i < DEGRAD_POOL_SIZE; i++) {
-        if (!(*degrad_flags(i) & 0x20)) continue;
-        /* Release old entry (sub_476BEE) — simplified: just clear fields */
-        *degrad_active(i) = 0;
-        *degrad_flags(i) &= ~0x20;
-        strcpy(degrad_name(i), name);
-        return degrad_entry(i);
-    }
-
-    /* Phase 4: overflow */
-    print("find_degradable_object: Too many objects loaded!\n");
-    for (i32 i = 0; i < DEGRAD_POOL_SIZE; i++) {
-        print("  slot %d: '%s' flags=0x%X\n", i, degrad_name(i), *degrad_flags(i));
-    }
-    return NULL;
-}
-
-/* sub_4728DF @ 0x4728DF — resolve creature poly index from degradable object.
- * Validates name at +0xA8: must be (O|Q)B<digit>. Parses "%c%c%02d" to get
- * creature id. Returns poly_index if creature flag bit 0 set, else 0. */
-static i32 degrad_get_creature_poly(void *degrad_obj) { /* sub_4728DF @ 0x4728DF */
-    if (!degrad_obj) return 0;
-    u8 *obj = (u8 *)degrad_obj;
-    c8 type_c = (c8)obj[0xA8];
-    if (type_c != 'O' && type_c != 'Q') return 0;
-    if ((c8)obj[0xA9] != 'B') return 0;
-    c8 digit = (c8)obj[0xAA];
-    if (digit < '0' || digit > '9') return 0;
-
-    c8 c1, c2;
-    i32 id = 0;
-    sscanf((c8 *)(obj + 0xA8), "%c%c%02d", &c1, &c2, &id);
-
-    const creature_entry_t *cr = game_init_get_creature(id);
-    if (!cr) return 0;
-    if (!(cr->flags & 1)) return 0;
-    return (i32)cr->poly_index;
-}
-
-/* sub_472A48 @ 0x472A48 — check if degradable object is a weapon type.
- * Validates name at +0xA8: must be (O|Q)<any><digit>. Parses "%c%c%02d",
- * returns creature flags & 2 (non-zero = is weapon). */
-static i32 is_weapon_object(void *degrad_obj) { /* sub_472A48 @ 0x472A48 */
-    if (!degrad_obj) return 0;
-    u8 *obj = (u8 *)degrad_obj;
-    c8 type_c = (c8)obj[0xA8];
-    if (type_c != 'O' && type_c != 'Q') return 0;
-    c8 digit = (c8)obj[0xAA];
-    if (digit < '0' || digit > '9') return 0;
-
-    c8 c1, c2;
-    i32 id = 0;
-    sscanf((c8 *)(obj + 0xA8), "%c%c%02d", &c1, &c2, &id);
-
-    const creature_entry_t *cr = game_init_get_creature(id);
-    if (!cr) return 0;
-    return (i32)(cr->flags & 2);
-}
-
-/* sub_4373EF @ 0x4373EF — link two bone slots in entity hierarchy.
- * ECX=entity, EDX=src_slot, arg0=dst_slot. Reads entity+0xFC bone table,
- * links src->+0x7C = dst (first child) and dst->+0x78 = src (parent). */
-static void bone_link_slots(void *entity, i32 src_slot, i32 dst_slot) {
-    /* sub_4373EF @ 0x4373EF */
-    if (!entity) return;
-    u8 *ent = (u8 *)entity;
-    obc_node_t *src = EBONE((entity_t *)ent, src_slot);
-    obc_node_t *dst = EBONE((entity_t *)ent, dst_slot);
-    if (!src || !dst) return;
-    src->child  = dst;   /* src->+0x7C = first child */
-    dst->parent = src;   /* dst->+0x78 = parent      */
-}
-
-/* sub_474731 @ 0x474731 — weapon conflict resolution.
- * When entity picks up weapon_obj, checks if any OTHER entity (player,
- * companion, secondary companion) already holds it. If so, detaches it
- * from the conflicting entity and clears their weapon fields.
- * ECX=entity (new holder), EDX=weapon_obj. */
-void weapon_resolve_conflicts(void *entity, void *weapon_obj) {
-    /* sub_474731 @ 0x474731 */
-    if (!entity || !weapon_obj) return;
-
-    void *others[3] = { NULL, NULL, NULL };
-    if (entity != g_player_entity)
-        others[0] = g_player_entity;
-    if (entity != g_companion_entity)
-        others[1] = g_companion_entity;
-    if (entity != g_secondary_companion_entity)
-        others[2] = g_secondary_companion_entity;
-
-    for (i32 i = 0; i < 3; i++) {
-        if (!others[i]) continue;
-        u8 *other = (u8 *)others[i];
-
-        for (i32 slot = 0; slot < 2; slot++) {
-            void *held = EPTR((entity_t *)other, 0xD64 + slot * 4);
-            if (held != weapon_obj) continue;
-
-            /* Conflict: other entity holds same weapon */
-            print("weapon_resolve_conflicts: conflict entity=%p slot=%d\n",
-                  others[i], slot);
-
-            /* Clear weapon reference */
-            EPTR((entity_t *)other, 0xD64 + slot * 4) = NULL;
-
-            if (slot == 0) {
-                /* Primary weapon: clear bone attach + weapon name + type */
-                EPTR((entity_t *)other, 0x178) = NULL;
-                *(u8 *)(other + 0xD2) = 0;
-                u8 *other_desc = EDESC((entity_t *)other);
-                if (other_desc) other_desc[0x97] = 0;
-            } else {
-                /* Secondary weapon: clear secondary fields */
-                *(i32 *)(other + 0x164) = 0;
-                *(u8 *)(other + 0xD8) = 0;
-            }
-        }
-    }
-}
-
-/* sub_472C5C @ 0x472C5C — weapon entity init (object mesh load).
- * Takes degradable object entry. Formats "OBJETS>" path + "OB<name>" object
- * name. Calls setup_creature to load mesh/animation data into the object's
- * +0x50 slot. Special cases: weapon "27" → secondary OB54, weapons
- * "23"/"35"/"66"/"68" → FLAM effect, "32" → FLAM2 effect.
- *
- * The FLAM / FLAM2 meshes are loaded here but nothing draws them yet
- * (the lance-feu flame). */
-void scene_weapon_entity_init(void *degrad_obj) { /* sub_472C5C @ 0x472C5C */
-    if (!degrad_obj) return;
-    u8 *obj = (u8 *)degrad_obj;
-
-    /* Already active? Skip re-init */
-    if (*(i32 *)(obj + 0x50) != 0) return;
-
-    /* Save + override render_mode @ 0x472C95 */
-    c8 path[64];
-    c8 obj_name[64];
-    snprintf(path, sizeof(path), "OBJETS>");
-
-    /* Format object name: digit at +0xAA → "OB%.2s", else "OB%s" */
-    c8 name_byte = (c8)obj[0xAA];
-    if (name_byte >= '0' && name_byte <= '9') {
-        snprintf(obj_name, sizeof(obj_name), "OB%.2s", (c8 *)(obj + 0xAA));
-    } else {
-        snprintf(obj_name, sizeof(obj_name), "OB%s", (c8 *)(obj + 0xAA));
-    }
-
-    /* setup_creature @ 0x44F2A0 — load MAT + OBC for this weapon object.
-     * mat_out = obj+0x88 (inventory handle), obc_out = obj+0x50 (active/scene ptr) */
-    {
-        void *mat_result = NULL;
-        void *obc_result = NULL;
-        i32 pfx_idx = *(i32 *)(obj + 0xF0);
-        setup_creature(path, obj_name, &mat_result, &obc_result, pfx_idx);
-        if (mat_result) *(void **)(obj + 0x88) = mat_result;
-        if (obc_result) *(void **)(obj + 0x50) = obc_result;
-    }
-
-    /* Clear secondary inventory handle @ 0x472D76 */
-    *(i32 *)(obj + 0xF4) = 0;
-
-    /* Special case: weapon "27" → load OB54 secondary @ 0x472D8D */
-    if (strncmp((c8 *)(obj + 0xAA), "27", 2) == 0) {
-        void *mat2 = NULL, *obc2 = NULL;
-        setup_creature("OBJETS>", "OB54", &mat2, &obc2,
-                       *(i32 *)(obj + 0xF0));
-        if (obc2) *(void **)(obj + 0xF4) = obc2;
-    }
-
-    /* Special case: weapons "23"/"35"/"66"/"68" → FLAM effect @ 0x472DF7 */
-    if (strncmp((c8 *)(obj + 0xAA), "23", 2) == 0 ||
-        strncmp((c8 *)(obj + 0xAA), "35", 2) == 0 ||
-        strncmp((c8 *)(obj + 0xAA), "66", 2) == 0 ||
-        strncmp((c8 *)(obj + 0xAA), "68", 2) == 0) {
-        void *flam_mat = NULL, *flam_obc = NULL;
-        setup_creature("OBJETS>", "FLAM", &flam_mat, &flam_obc,
-                       *(i32 *)(obj + 0xF0));
-    }
-
-    /* Special case: weapon "32" → FLAM2 effect @ 0x472F09 */
-    if (strncmp((c8 *)(obj + 0xAA), "32", 2) == 0) {
-        void *flam2_mat = NULL, *flam2_obc = NULL;
-        setup_creature("OBJETS>", "FLAM2", &flam2_mat, &flam2_obc,
-                       *(i32 *)(obj + 0xF0));
-    }
-
-    /* Restore render_mode @ 0x472FA5 */
-    print("weapon_entity_init: done for '%s'\n", obj_name);
-}
-
-/* sub_473756 @ 0x473756 — attach weapon entity to player bone hierarchy.
- * ECX=entity, EDX=weapon degradable object, arg0=flag (1=full init, 0=reattach).
- *
- * Walks weapon's scene hierarchy to find deepest "armeb" chain → link to
- * entity+0x178. Resets frame counters on non-"armeb" nodes. When weapon
- * sub-type is 'B', updates creature ability table: clears bit 1, sets bit 2.
- * Finally stores weapon at entity+0xD64 and dispatches animation event.
- * sub_474731 is weapon_resolve_conflicts below; sub_4373EF is bone_link_slots
- * (combat_player.c has the same link as bone_link). */
-void scene_weapon_entity_attach(void *entity, void *weapon_obj, i32 full_init) {
-    /* sub_473756 @ 0x473756 */
-    if (!entity || !weapon_obj) return;
-    u8 *ent = (u8 *)entity;
-    u8 *wobj = (u8 *)weapon_obj;
-
-    if (full_init) {
-        /* Traverse weapon's scene hierarchy: [wobj+0x50] is root creature node */
-        obc_node_t *creature = *(obc_node_t **)(wobj + 0x50);
-        if (creature) {
-            /* Find attachment point: if creature->+0x7C exists, walk to
-             * creature->+0x7C->+0x7C (two levels deep) @ 0x473782 */
-            obc_node_t *child = creature->child;
-            if (child) {
-                EPTR((entity_t *)ent, 0x178) = child->child;
-            } else {
-                EPTR((entity_t *)ent, 0x178) = creature;
-            }
-
-            /* Walk hierarchy: reset frame counters on non-"armeb" nodes @ 0x4737BE */
-            for (obc_node_t *node = creature; node; node = node->child) {
-                if (strcmp(node->name, "armeb") != 0) {
-                    node->pos[2] = 0;   /* +0x44 */
-                    node->pos[1] = 0;   /* +0x40 */
-                    node->pos[0] = 0;   /* +0x3C */
-                }
-            }
-        }
-    } else {
-        /* Reattach: just set entity+0x178 = weapon->+0x50 @ 0x473854 */
-        EPTR((entity_t *)ent, 0x178) = *(void **)(wobj + 0x50);
-    }
-
-    /* Clear attachment offsets if link exists @ 0x47380F */
-    void *attach = EPTR((entity_t *)ent, 0x178);
-    if (attach) {
-        u8 *a = (u8 *)attach;
-        *(i32 *)(a + 0x54) = 0;
-        *(i32 *)(a + 0x58) = 0;
-        *(i32 *)(a + 0x5C) = 0;
-    }
-
-    /* Creature ability table update: if weapon sub-type is 'B' @ 0x473863 */
-    if ((c8)wobj[0xA9] == 'B') {
-        i32 creature_id = degrad_get_creature_poly(weapon_obj);
-        i32 slot = (c8)wobj[0xAC] - 'A';
-        if (slot == -0x41) slot = 0;   /* NUL char → slot 0 */
-
-        if (creature_id > 0 && creature_id < 0x23 && slot >= 0) {
-            /* byte_4DCCC0[slot + creature_id*6] &= ~2, |= 4 @ 0x4738C0 */
-            game_init_set_ability(creature_id, slot, 0x02, 0x04);
-        } else {
-            /* Out of range: clear bit 1 on weapon flags @ 0x473919 */
-            *(i32 *)(wobj + 0xC4) &= ~2;
-        }
-    }
-
-    /* sub_474731 @ 0x474731 — resolve weapon conflicts with other entities */
-    weapon_resolve_conflicts(entity, weapon_obj);
-
-    /* Store weapon reference at entity+0xD64 @ 0x473934 */
-    EPTR((entity_t *)ent, 0xD64) = weapon_obj;
-
-    /* sub_4373EF @ 0x4373EF — link weapon bone to entity skeleton.
-     * Path 1 (full_init || entity==player): bone_link_slots(entity, 0x1B, 0x1F)
-     * Path 2 (reattach, non-player): slot = desc[0x99], bone_link_slots(entity, slot, 0x1F) */
-    if (full_init || entity == g_player_entity) {
-        bone_link_slots(entity, 0x1B, 0x1F);  /* @ 0x473952 */
-    } else {
-        u8 *desc = EDESC((entity_t *)entity);
-        i32 slot = desc ? (i32)(u32)desc[0x99] : 0x1B;
-        bone_link_slots(entity, slot, 0x1F);   /* @ 0x473966 */
-    }
-}
-
-/* sub_47398A @ 0x47398A — process zone transition for player entity.
- * Parses zone object name as "%c%c%02d" (e.g. "OB03" -> type='O', sub='B',
- * weapon_id=3). Swaps player weapon type, copies name to entity+0xD2,
- * triggers animation state change, calls sub_471B80 (post-weapon setup).
- * Returns 1 on success, 0 on failure/NULL input. */
-static i32 process_zone_transition(void *zone_obj) { /* sub_47398A @ 0x47398A */
-    if (!zone_obj) goto fail;
-    if (!g_player_entity) goto fail;
-
-    u8 *pe = (u8 *)g_player_entity;
-    u8 *desc = EDESC((entity_t *)pe);
-    if (!desc) goto fail;
-
-    /* sub_426BB5(zone_obj, 1) — activate trigger entries matching this object */
-    activate_trigger_entries(zone_obj, 1); /* sub_426BB5 @ 0x426BB5 */
-
-    /* Check player not already holding this object */
-    if (EPTR((entity_t *)pe, 0xD64) == zone_obj) goto fail; /* already equipped */
-
-    /* Parse zone object name at [zone_obj+0xA8] as "%c%c%02d" */
-    c8 *obj_name = (c8 *)((u8 *)zone_obj + 0xA8);
-    i32 weapon_id = 0;
-
-    /* Save old weapon type */
-    u8 old_weapon = desc[0x97];
-
-    /* Set new weapon type from parsed object */
-    {
-        c8 c1 = 0, c2 = 0;
-        i32 parsed_id = 0;
-        if (sscanf(obj_name, "%c%c%02d", &c1, &c2, &parsed_id) >= 3) {
-            weapon_id = parsed_id;
-            desc[0x97] = (u8)weapon_id;
-        }
-    }
-
-    /* Copy object name to entity+0xD2 (weapon name buffer) */
-    strcpy((c8 *)(pe + 0xD2), obj_name);
-
-    /* Store zone object pointer at entity+0xD64 */
-    EPTR((entity_t *)pe, 0xD64) = zone_obj;
-
-    /* sub_472A48 @ 0x472A48 — check if this is a weapon object */
-    i32 has_weapon = is_weapon_object(zone_obj);
-    print("process_zone_transition: is_weapon_object = %d\n", has_weapon);
-
-    /* sub_472C5C @ 0x472C5C — init weapon mesh (if weapon type) */
-    if (has_weapon) {
-        scene_weapon_entity_init(zone_obj);
-    }
-
-    /* sub_473756 @ 0x473756 — attach weapon entity to player */
-    scene_weapon_entity_attach(g_player_entity, zone_obj, has_weapon ? 1 : 0);
-
-    /* Update weapon globals */
-    u8 new_weapon = desc[0x97];
-    *lieu_state_slot(ST_PLAYER_WEAPON) = new_weapon;          /* dword_505DDC */
-
-    print("process_zone_transition: weapon swap '%s' (old=%d new=%d)\n",
-          obj_name, old_weapon, new_weapon);
-    return 1;
-
-fail:
-    if (g_player_entity) {
-        u8 *pe = (u8 *)g_player_entity;
-        u8 *desc = EDESC((entity_t *)pe);
-        if (desc) desc[0x97] = 0;
-        *(u8 *)(pe + 0xD2) = 0;
-    }
-    return 0;
-}
-
-/* sub_462BCC @ 0x462BCC — dispatch zone trigger event to scripting.
- * Stub until scripting dispatch lands. */
-static void dispatch_zone_trigger(u8 zone_id, void *entity) {
-    /* sub_462BCC @ 0x462BCC — creature descriptor loader, blocked on sub_462C9E/sub_461DC4 */
-    (void)zone_id; (void)entity;
-}
-
-/* sub_426BB5 @ 0x426BB5 — activate/deactivate trigger table entries matching
- * a degradable object name. Walks 135 trigger entries (byte_4B3448, stride 28),
- * compares first 4 chars of entry name against zone_obj+0xA8.
- *
- * ECX = zone_obj pointer, EDX = activate (1=set pending, 0=clear pending).
- * When activate=1: sets entry[0x11]=1 (pending flag).
- * When activate=0: sets entry[0x11]=0 (clear flag).
- * Returns 1 if any match found, 0 otherwise. */
-static i32 activate_trigger_entries(void *zone_obj, i32 activate) {
-    /* sub_426BB5 @ 0x426BB5 */
-    if (!zone_obj) return 0;
-
-    const c8 *obj_name = (const c8 *)((u8 *)zone_obj + 0xA8);
-    i32 found = 0;
-
-    for (i32 i = 0; i < TRIGGER_TABLE_ENTRIES; i++) {
-        u8 *entry = &g_trigger_table[i * TRIGGER_ENTRY_SIZE];
-
-        /* Entry[0] must be non-zero (active trigger slot) */
-        if (entry[0] == 0) continue;
-
-        /* Compare first 4 chars of trigger name at entry+0x00 vs obj_name */
-        if (strncmp((const c8 *)entry, obj_name, 4) != 0) continue;
-
-        if (activate) {
-            entry[0x11] = 1;   /* set pending flag */
-            found = 1;
-        } else {
-            entry[0x11] = 0;   /* clear pending flag */
-        }
-    }
-
-    return found;
-}
-
-/* sub_426D2C @ 0x426D2C — per-frame zone trigger scanner.
- * Walks all 135 trigger table entries looking for one that is both
- * active and pending. If found, resolves to a zone object and attempts
- * a zone transition; on success dispatches the trigger to scripting.
- * Only one trigger fires per frame. */
-static i32 check_zone_triggers(void) { /* sub_426D2C @ 0x426D2C */
-    i32 result = 0;
-    for (i32 i = 0; i < TRIGGER_TABLE_ENTRIES; i++) {
-        u8 *entry = &g_trigger_table[i * TRIGGER_ENTRY_SIZE];
-        if (entry[0x00] == 0) continue;   /* not active */
-        if (entry[0x11] == 0) continue;   /* not pending */
-
-        /* If player is in advanced action state (phase >= 4)
-         * and already has a zone assigned, consume & clear trigger */
-        if (g_player_entity) {
-            i32 phase = ent_get_i32(g_player_entity, 0xB0);
-            if (phase >= 4) {
-                /* action_ptr = [entity+0xAC], zone_id = [action_ptr+0x97] */
-                u8 *action_ptr = EDESC((entity_t *)g_player_entity);
-                if (action_ptr) {
-                    u8 cur_zone = action_ptr[0x97];
-                    if (cur_zone != 0) {
-                        entry[0x11] = 0;  /* consume trigger */
-                        break;
-                    }
-                }
-            }
-        }
-
-        /* Resolve trigger entry to a degradable/zone object */
-        void *zone_obj = scene_find_degradable_object((const c8 *)(entry + 0x04));  /* sub_475BB6 @ 0x475BB6 */
-
-        /* Attempt zone transition for the player */
-        if (process_zone_transition(zone_obj)) {          /* sub_47398A @ 0x47398A */
-            /* Dispatch trigger event to scripting */
-            if (g_player_entity) {
-                u8 *action_ptr = EDESC((entity_t *)g_player_entity);
-                u8 zone_id = action_ptr ? action_ptr[0x97] : 0;
-                dispatch_zone_trigger(zone_id, g_player_entity);  /* sub_462BCC @ 0x462BCC */
-            }
-            result = 1;
-            break;  /* only one trigger per frame */
-        }
-    }
-    return result;
-}
 
 /* process_color_palette @ 0x40C2A0 — per-entity palette remapping.
  * Walks the gravit/model hierarchy tree from entity+0x50, remaps each face's
@@ -2351,6 +1826,28 @@ i32 scene_load_level(i32 level_id) {
      * Asm: call sub_46D0EA
      * Loads L%02d.DAT, IMAGES/, PAL/, ANIM2D/, IM%02d.OME
      * ----------------------------------------------------------------- */
+    /* game_release_resources_46C599 frees the objects (sub_475E47) and the
+     * player's actor (sub_4658D4) but leaves the inventory alone; phase 13
+     * (sub_426D2C) puts the equipped object back in hand. The port keeps the
+     * actor, so its weapon tree, which belongs to the object slots
+     * object_reset frees, is put away first (or the next frame walks freed
+     * nodes), and the item stays marked as in hand. */
+    if (g_player_entity && EPTR(g_player_entity, 0xD64)) {
+        game_object_t *held = (game_object_t *)EPTR(g_player_entity, 0xD64);
+        c8 held_name[8];
+        snprintf(held_name, sizeof(held_name), "%s", held->name);
+        weapon_holster(held, 2);
+        inv_set_equipped(held_name, 1);
+    }
+    object_reset();                                /* objects load lazily per room */
+    {
+        static i32 s_ctx = 0;                      /* sub_4723C0, once */
+        c8 host[512];
+        const c8 *gp = (state && state->game_path) ? state->game_path : ".";
+        if (!s_ctx && ls_resolve_path(gp, "OBJETS>OBJETS.CTX", host, (i32)sizeof(host)))
+            s_ctx = objets_ctx_load(host);
+    }
+
     print("scene: phase 10 — load_level_assets (sub_46D0EA)\n");
     load_level_assets();   /* sub_46D0EA @ 0x46D0EA */
 
@@ -2376,13 +1873,13 @@ i32 scene_load_level(i32 level_id) {
     place_player_defaults();   /* sub_4640BC @ 0x4640BC */
 
     /* -----------------------------------------------------------------
-     * Phase 13 — sub_426D2C + damage counter zero
+     * Phase 13 — sub_426D2C (inv_rehold) + damage counter zero
      * Asm: call sub_426D2C
      *      mov dword_506520, 0
      *      mov damage_counter, 0
      * ----------------------------------------------------------------- */
-    print("scene: phase 13 — check_zone_triggers, zero damage counters\n");
-    check_zone_triggers();   /* sub_426D2C @ 0x426D2C */
+    print("scene: phase 13 — re-hold the equipped object, zero damage counters\n");
+    inv_rehold();            /* sub_426D2C @ 0x426D2C */
 
     /* -----------------------------------------------------------------
      * Phase 14 — player entity combat defaults
@@ -2707,19 +2204,6 @@ i32 scene_load_level(i32 level_id) {
     /* Per-camera active regions (for auto camera switching by player pos). */
     scene_load_camera_regions(g_scene_bg_level);
 
-    /* The hero's weapon tree hangs off his hand bone and belongs to the object
-     * slots object_reset frees: put it away first or the next frame walks
-     * freed nodes (scene_collect_tree crash after a room change). */
-    if (g_player_entity && EPTR(g_player_entity, 0xD64))
-        weapon_holster((game_object_t *)EPTR(g_player_entity, 0xD64), 2);
-    object_reset();                                /* objects load lazily per room */
-    {
-        static i32 s_ctx = 0;                      /* sub_4723C0, once */
-        c8 host[512];
-        const c8 *gp = (state && state->game_path) ? state->game_path : ".";
-        if (!s_ctx && ls_resolve_path(gp, "OBJETS>OBJETS.CTX", host, (i32)sizeof(host)))
-            s_ctx = objets_ctx_load(host);
-    }
     g_character_scale_factor = 1.0;                /* sub_42BE0E */
     {
         /* sub_46D305: wav>reverb> when the level .DAT says "reverb : 1". */
@@ -3009,6 +2493,7 @@ static obc_node_t       *g_held_node = NULL;
 static const ome_matr_t *g_held_matr = NULL;
 static obc_node_t       *g_link_node = NULL;    /* second object (+0xD68) */
 static const ome_matr_t *g_link_matr = NULL;
+static i32                g_light_boost = 0;    /* muzzle flash: added to +0x64 */
 
 /* initialize_effect_position: the light-map byte under the ground point
  * (root x, ground_y, root z) * 0.75, the actor's +0x64. */
@@ -3055,6 +2540,10 @@ static i32 scene_collect_tree(obc_node_t *root, const ome_matr_t *matr, i32 zv, 
         light[1] = (i32)(((i64)lw[0] * g_proj_R[1] + (i64)lw[1] * g_proj_R[4] + (i64)lw[2] * g_proj_R[7]) >> 14);
         light[2] = (i32)(((i64)lw[0] * g_proj_R[2] + (i64)lw[1] * g_proj_R[5] + (i64)lw[2] * g_proj_R[8]) >> 14);
         light_s = scene_light_under(root, ground_y);
+        if (g_light_boost) {                                /* 0x467F2E, capped at 255 */
+            light_s += g_light_boost;
+            if (light_s > 0xFF) light_s = 0xFF;
+        }
         if (getenv("DKE_LIGHTDBG"))
             print("light: %s S=%d L=(%d,%d,%d)\n",
                   root->name, light_s, light[0], light[1], light[2]);
@@ -3101,12 +2590,21 @@ static i32 scene_collect_tree(obc_node_t *root, const ome_matr_t *matr, i32 zv, 
             /* A held weapon's atoms use the weapon object's materials. */
             if (n == g_held_node && g_held_matr) mt = g_held_matr;
             if (n == g_link_node && g_link_matr) mt = g_link_matr;
+            /* The muzzle flash: its own materials, and the node scale +0x6C
+             * (0x100 = 1, sub_420D80 @ 0x42123E) on its vertices. */
+            const ome_matr_t *fmt = NULL;
+            i32 scaled = 0;
+            if (n == object_flash(&fmt)) {
+                if (fmt) mt = fmt;
+                scaled = 1;
+            }
             const model_t *m = n->atom[0] ? model_from_atm_atom(n->atom[0], mt) : NULL;
             if (clipz && ((f64)cur.t[2] - pl_z) * nz + ((f64)cur.t[1] - pl_y) * ny < 0.0) m = NULL;
             if (m && n_items < max_items) {
                 model_draw_t *it = &items[n_items++];
                 it->m = m;
-                for (i32 k = 0; k < 9; k++) it->m3[k] = cur.m[k];
+                for (i32 k = 0; k < 9; k++)
+                    it->m3[k] = scaled ? (i32)((i64)cur.m[k] * n->raw_60[3] / 0x100) : cur.m[k];
                 for (i32 k = 0; k < 3; k++) it->t[k] = cur.t[k];
                 it->zval = getenv("DKE_NOZ") ? -1 : zv;
                 it->light[0] = light[0]; it->light[1] = light[1]; it->light[2] = light[2];
@@ -3131,6 +2629,7 @@ static i32 scene_collect_actor(entity_t *e, model_draw_t *items, i32 n_items, i3
     game_object_t *link = (game_object_t *)EPTR(e, 0xD68);
     g_link_node = link ? EBONE(e, e == g_player_entity ? 0x1F : 0x1A) : NULL;
     g_link_matr = link ? &link->matr : NULL;
+    g_light_boost = combat_flash_tick(e);
     i32 n = scene_collect_tree(EROOT(e), actor_matr(E32(e, 0xB0)), zv, E32(e, 0x8C),
                                items, n_items, max_items,
                                E32(e, 0xE94) != 0xFFFF, E32(e, 0xE98));
@@ -3138,6 +2637,7 @@ static i32 scene_collect_actor(entity_t *e, model_draw_t *items, i32 n_items, i3
     g_held_matr = NULL;
     g_link_node = NULL;
     g_link_matr = NULL;
+    g_light_boost = 0;
     return n;
 }
 

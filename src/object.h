@@ -56,6 +56,10 @@ typedef struct {
 /* Drop every object (level change). */
 void object_reset(void);
 
+/* dword_5099C0: the gun muzzle flash tree (FLAM / FLAM2) and its
+ * materials, NULL until a gun is loaded. */
+obc_node_t *object_flash(const ome_matr_t **matr);
+
 /* EtatObjet: a6 = state (-1/0 place, -6 remove, ...), a7 = mode. */
 void object_etat(const c8 *name, i32 x, i32 y, i32 z,
                  i32 r0, i32 r1, i32 r2, i32 a6, i32 a7);

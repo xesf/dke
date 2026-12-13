@@ -29,6 +29,7 @@ void combat_keys_latch(const system_t *sys);   /* once per frame, before actor_f
 void player_input_tick(void);                  /* sub_46642E player half */
 void combat_aim_pose(entity_t *e);             /* sub_41CCB7 @ 0x41D3D8 */
 i32  weapon_take(game_object_t *o);            /* sub_47398A */
+void weapon_attach(entity_t *e, game_object_t *o, i32 full);   /* sub_473756 */
 i32  weapon_holster(game_object_t *o, i32 mode);   /* sub_473DBC */
 void weapon_link(entity_t *e, game_object_t *o, const c8 *name, i32 hand);   /* sub_47404E: 2nd object (+0xD68) */
 void weapon_unlink(entity_t *e, const c8 *name, i32 flags);  /* sub_474462: 1 = off the list, 2 = back in place */
@@ -46,6 +47,7 @@ void combat_progress_room(void);               /* last_event_check_time = now */
 void combat_projectile_reset(void);            /* level load: the flame projectile off */
 void combat_blade_park(obc_node_t *weapon_root);  /* sub_47398A: broken weapon */
 void combat_weapon_restore(void);              /* update_weapon_state @ 0x411BA9 */
+i32  combat_flash_tick(entity_t *e);              /* 0x467E8B: muzzle flash fade, light boost */
 void combat_projectile_tick(void);             /* process_entity_direction_and_state @ 0x411333 */
 i32  combat_projectile_draw(effect_draw_t *out);   /* the flying fireball (OB54), or 0 */
 

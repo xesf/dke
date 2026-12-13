@@ -28,6 +28,8 @@
 #include "obc.h"
 #include "player.h"
 #include "scene.h"
+#include "object.h"
+#include "combat.h"
 #include "game_init.h"
 #include "actor.h"
 
@@ -160,14 +162,11 @@ void player_entity_init_secondary(void) {
         snprintf(weapon_name, sizeof(weapon_name), "O%c%02d", class_char, weapon_type);
         print("player: weapon object name = '%s'\n", weapon_name);
 
-        /* sub_475BB6 @ 0x475BB6 — find/allocate degradable object slot */
-        void *weapon_obj = scene_find_degradable_object(weapon_name);
+        /* sub_475BB6 + sub_472C5C: find or load the object */
+        game_object_t *weapon_obj = object_get(weapon_name);
         if (weapon_obj) {
-            /* sub_472C5C @ 0x472C5C — load weapon mesh + materials */
-            scene_weapon_entity_init(weapon_obj);
-
             /* sub_473756 @ 0x473756 — attach weapon to player skeleton */
-            scene_weapon_entity_attach(g_player_entity, weapon_obj, 1);
+            weapon_attach(g_player_entity, weapon_obj, 1);
 
             /* sub_41F6BA @ 0x41F6BA — re-register bone table */
             if (EROOT(g_player_entity))

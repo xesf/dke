@@ -73,6 +73,7 @@ i32  inv_fight_usable(const c8 *name);
 void inv_clear_all(void);
 /* sub_426D2C: re-hold the equipped object after a body swap. */
 i32  inv_rehold(void);
+i32  inv_set_equipped(const c8 *obj_name, i32 on);   /* sub_426BB5 */
 i32  inv_confiscate(void);
 void inv_restore(void);
 

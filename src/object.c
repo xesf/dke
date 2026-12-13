@@ -39,7 +39,22 @@ static void atlas_load(void) {
         print("object: shared atlas OBJETS.CIF not loaded\n");
 }
 
+/* dword_5099C0 (sub_472C5C @ 0x472DF7): the muzzle flash. The first gun
+ * loaded on a level brings FLAM (weapons 23, 35, 66, 68) or FLAM2 (32).
+ * The original keeps it in that object's +0xF4; it lives as long. */
+static obc_node_t *g_flash = NULL;
+static ome_matr_t  g_flash_matr;
+
+obc_node_t *object_flash(const ome_matr_t **matr) {
+    if (matr) *matr = g_flash ? &g_flash_matr : NULL;
+    return g_flash;
+}
+
 void object_reset(void) {
+    if (g_flash) obc_free(g_flash);
+    ome_matr_free(&g_flash_matr);
+    g_flash = NULL;
+    memset(&g_flash_matr, 0, sizeof(g_flash_matr));
     for (i32 i = 0; i < OBJ_SLOTS; i++) {
         game_object_t *o = &g_obj[i];
         if (o->root) obc_free(o->root);
@@ -71,6 +86,18 @@ static game_object_t *obj_lookup(const c8 *name) {
     return NULL;
 }
 
+/* An .OME tree and its materials. */
+static obc_node_t *load_tree(const c8 *vpath, const c8 *base, ome_matr_t *matr) {
+    obc_node_t *root = obc_load_ome(vpath, base);
+    c8 host[512];
+    ome_file_t ome = {0};
+    if (root && ls_resolve_path(base, vpath, host, (i32)sizeof(host)) && model_ome_open(host, &ome)) {
+        ome_load_matr(ome.raw, ome.raw_size, matr);
+        model_ome_free(&ome);
+    }
+    return root;
+}
+
 /* sub_475BB6 + sub_412979 / sub_472C5C: find or load. */
 static game_object_t *obj_get(const c8 *name) {
     game_object_t *o = obj_lookup(name);
@@ -98,13 +125,19 @@ static game_object_t *obj_get(const c8 *name) {
         model_ome_free(&ome);
     }
     /* sub_472C5C @ 0x472D80: weapon "27" loads OB54 into +0xF4 (the flame projectile). */
-    if (!o->is_prop && strncmp(name + 2, "27", 2) == 0) {
-        o->proj = obc_load_ome("OBJETS>OB54.OME", base);
-        memset(&ome, 0, sizeof(ome));
-        if (o->proj && ls_resolve_path(base, "OBJETS>OB54.OME", host, (i32)sizeof(host)) &&
-            model_ome_open(host, &ome)) {
-            ome_load_matr(ome.raw, ome.raw_size, &o->proj_matr);
-            model_ome_free(&ome);
+    if (!o->is_prop && strncmp(name + 2, "27", 2) == 0)
+        o->proj = load_tree("OBJETS>OB54.OME", base, &o->proj_matr);
+    /* 0x472DF7: the flash's origin is zeroed and it casts no shadow
+     * (+0x18 bit 31). */
+    if (!o->is_prop && !g_flash) {
+        const c8 *n = name + 2, *fl = NULL;
+        if (!strncmp(n, "23", 2) || !strncmp(n, "35", 2) || !strncmp(n, "66", 2) || !strncmp(n, "68", 2))
+            fl = "OBJETS>FLAM.OME";
+        else if (!strncmp(n, "32", 2))
+            fl = "OBJETS>FLAM2.OME";
+        if (fl && (g_flash = load_tree(fl, base, &g_flash_matr)) != NULL) {
+            g_flash->pos[0] = g_flash->pos[1] = g_flash->pos[2] = 0;
+            g_flash->raw_18 = (i32)((u32)g_flash->raw_18 | 0x80000000u);
         }
     }
     o->used = 1;

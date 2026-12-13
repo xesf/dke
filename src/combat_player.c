@@ -77,7 +77,6 @@ extern i32  combat_hook_in_cone(const i32 *tgt, const i32 *from, const i32 *dir,
 extern i32  combat_hook_head_track(entity_t *self, entity_t *tgt);  /* = actor_head_track (sub_450DE8), export it */
 extern void combat_hook_objects_flagbits(game_object_t *o);  /* sub_4728DF + byte_4DCCC0 update in sub_473756 */
 extern u8   objets_flags(i32 id);                            /* combat_ability_table[id*20], export from inventory.c */
-extern i32  inv_set_equipped(const c8 *obj_name, i32 on);    /* sub_426BB5 (inventory.c) */
 extern game_object_t *object_get(const c8 *name);            /* export obj_get (sub_475BB6 + sub_472C5C) */
 extern i32  actor_desc_reload(entity_t *e, i32 weapon);      /* actor.c */
 
@@ -876,7 +875,7 @@ void weapon_attach(entity_t *e, game_object_t *o, i32 full) {
     }
     combat_hook_objects_flagbits(o);   /* name[1]=='B': byte_4DCCC0 bit 2 -> bit 4, else
                                           object +0xC4 &= ~2 (0x473863..0x473919) */
-    /* sub_474731 (weapon_resolve_conflicts in scene.c): take it from any
+    /* sub_474731 (weapon_resolve_conflicts above): take it from any
      * other actor holding it, then: */
     EPTR(e, 0xD64) = o;
     if (s_hand_override >= 0) bone_link(e, s_hand_override, 0x1F);
@@ -914,7 +913,53 @@ static void linked_del(entity_t *e, const c8 *name) {
         if (row[i] % 100 == num && (row[i] / 100 == var || !(row[i] / 100))) row[i] = 0;
 }
 
-extern void weapon_resolve_conflicts(void *entity, void *weapon_obj);   /* sub_474731 (scene.c) */
+/* sub_474731 @ 0x474731 — weapon conflict resolution.
+ * When entity picks up weapon_obj, checks if any OTHER entity (player,
+ * companion, secondary companion) already holds it. If so, detaches it
+ * from the conflicting entity and clears their weapon fields.
+ * ECX=entity (new holder), EDX=weapon_obj. */
+static void weapon_resolve_conflicts(void *entity, void *weapon_obj) {
+    /* sub_474731 @ 0x474731 */
+    if (!entity || !weapon_obj) return;
+
+    void *others[3] = { NULL, NULL, NULL };
+    if (entity != g_player_entity)
+        others[0] = g_player_entity;
+    if (entity != g_companion_entity)
+        others[1] = g_companion_entity;
+    if (entity != g_secondary_companion_entity)
+        others[2] = g_secondary_companion_entity;
+
+    for (i32 i = 0; i < 3; i++) {
+        if (!others[i]) continue;
+        u8 *other = (u8 *)others[i];
+
+        for (i32 slot = 0; slot < 2; slot++) {
+            void *held = EPTR((entity_t *)other, 0xD64 + slot * 4);
+            if (held != weapon_obj) continue;
+
+            /* Conflict: other entity holds same weapon */
+            print("weapon_resolve_conflicts: conflict entity=%p slot=%d\n",
+                  others[i], slot);
+
+            /* Clear weapon reference */
+            EPTR((entity_t *)other, 0xD64 + slot * 4) = NULL;
+
+            if (slot == 0) {
+                /* Primary weapon: clear bone attach + weapon name + type */
+                EPTR((entity_t *)other, 0x178) = NULL;
+                *(u8 *)(other + 0xD2) = 0;
+                u8 *other_desc = EDESC((entity_t *)other);
+                if (other_desc) other_desc[0x97] = 0;
+            } else {
+                /* Secondary weapon: clear secondary fields */
+                *(i32 *)(other + 0x164) = 0;
+                *(u8 *)(other + 0xD8) = 0;
+            }
+        }
+    }
+}
+
 
 /* sub_47404E @ 0x47404E (edx = object, ecx = actor, arg = palm bone): the
  * actor carries object instance `name` as its second object (+0xD68). The

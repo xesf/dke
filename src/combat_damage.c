@@ -461,11 +461,27 @@ static void muzzle_flash(entity_t *e) {
     obc_node_t *w = (obc_node_t *)EPTR(e, 0x178);
     if (w && w->child) {
         E32(e, 0xE5C) = 1; E32(e, 0xE58) = now_ms();
-        /* TODO w->child->child = flash mesh (dword_5099C0). */
+        w->child->child = object_flash(NULL);      /* dword_5099C0 under the muzzle */
         effect_shell_casing(&w->raw_88[2], &w->child->raw_88[2],
                             EROOT(e) ? EROOT(e)->rot[2] : 0, EDESC(e)[0x97]);   /* @ 0x41BB2D */
     }
 }
+/* update_game_hud @ 0x467E8B, before an actor is drawn: the flash shrinks
+ * from full size (+0x6C = 0x100) to nothing over 100 ms, then is unhooked.
+ * Returns what is added to the actor's light (+0x64) for this draw. */
+i32 combat_flash_tick(entity_t *e) {
+    if (!e || !E32(e, 0xE5C)) return 0;
+    obc_node_t *w = (obc_node_t *)EPTR(e, 0x178);
+    i32 now = now_ms(), t = now - E32(e, 0xE58);
+    if (E32(e, 0xE58) + 100 < now) {
+        E32(e, 0xE5C) = 0;
+        if (w && w->child) w->child->child = NULL;
+        return 0;
+    }
+    if (w && w->child && w->child->child) w->child->child->raw_60[3] = 0x100 - (t << 8) / 100;
+    return 70 - t * 70 / 100;
+}
+
 static void miss_spark(entity_t *e) {
     if (E32(e, 0xD20) || E32(e, 0xD24) || E32(e, 0xD28)) {
         i32 p[3] = { E32(e, 0xD20), E32(e, 0xD24) + 0x8CA0, E32(e, 0xD28) };
