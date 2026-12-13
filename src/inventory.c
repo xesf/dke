@@ -359,11 +359,9 @@ i32 inv_set_equipped(const c8 *obj_name, i32 on) {
         e->equipped = on ? 1 : 0;
         if (on) {
             hit = 1;
-            /* TODO engine: ent = get_entity_character(e->name);
-             *   slot = sub_4728DF(ent) (= rec.slot when rec.flags&1);
-             *   v = ent->name[4]-'A';
-             *   if (slot>0 && slot<35 && v>=0) byte_4DCCC0[slot*6+v] &= ~2;
-             *   else ent->flags_C4 &= ~2; */
+            /* byte_4DCCC0[slot*6+v] &= ~2 (or object +0xC4 &= ~2): the
+             * variant's copy in the world is no longer placed. */
+            object_world_remove(e->name);
         }
     }
     return hit;

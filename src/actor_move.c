@@ -35,6 +35,7 @@
 #include "object.h"
 #include "sfx.h"
 #include "combat.h"
+#include "scene.h"
 #include "nav_grid.h"
 #include "lieu_action.h"
 #include "world.h"
@@ -1443,11 +1444,24 @@ void actor_walk_update(entity_t *e) {                        /* sub_469222 */
  * Frame order — sub_461468 @ 0x46162B..0x461851
  * ========================================================================= */
 
+/* sub_435A65 @ 0x435A65: the actor's light (+0x64) moves toward the
+ * light-map sample under it by at most 4 a frame, so it fades between light
+ * and shade. After a camera change it takes the sample at once
+ * (apply_model_transform @ 0x4359FF, sub_46E883). */
+static void actor_light_tick(entity_t *e, i32 snap) {
+    i32 v = scene_actor_light(e);
+    if (v == -1) return;
+    i32 d = E32(e, 0x64) - v;
+    if (snap || abs(d) < 4) E32(e, 0x64) = v;
+    else E32(e, 0x64) += d >= 0 ? -4 : 4;
+}
+static i32 s_light_snap = 0;
+
 static void companion_tick(entity_t *c) {
     if (!c || !EDESC(c) || EDESC(c)[0x96]) return;
     if (E32(c, 0xD60)) combat_ai_tick(c);                 /* sub_4701E0 */
-    actor_update(c);
-    /* sub_435A65(c, floor): effect anchor, not ported. */
+    actor_update(c);                                      /* sub_41CCB7 */
+    actor_light_tick(c, s_light_snap);                    /* sub_435A65 */
     actor_control(c);
     if (E32(c, 0xCBC) != 0 || E32(c, 0xCB4) != 0) actor_walk_update(c);
 }
@@ -1514,7 +1528,13 @@ static void actor_trace(u32 now) {
 
 void actor_frame(u32 now) {
     actor_trace(now);
-    if (g_player_entity) actor_update(g_player_entity);
+    static u32 s_cam = 0;
+    s_light_snap = scene_camera_serial() != s_cam;
+    s_cam = scene_camera_serial();
+    if (g_player_entity) {
+        actor_update(g_player_entity);                    /* sub_41CCB7 */
+        actor_light_tick(g_player_entity, s_light_snap);  /* sub_435A65 */
+    }
     companion_tick(g_companion_entity);
     companion_tick(g_secondary_companion_entity);
     /* 0x4617A3: time_backup = current_game_time; current_game_time = now. */

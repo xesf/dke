@@ -72,11 +72,14 @@ i32 scene_get_camera_zfar(i32 camera);
  * on player, companion, and secondary companion. Called from game_init and scene_load_level. */
 void set_entities_combat_mode(void);
 
-/* Weapon system — degradable object pool + weapon entity lifecycle.
- * Used by player.c during player_entity_init_secondary. */
-
 /* The darkness meter (score_counter, 0..0x3FF) and the HUD redraw,
  * update_player_interface(game_context, 1). */
 i32  scene_score_get(void);
 void scene_score_set(i32 v);
 void scene_hud_refresh(void);
+
+/* sub_435A65 support: the light-map sample under an actor (-1 without a
+ * camera), and a counter bumped on every camera change. */
+struct entity_s;
+i32  scene_actor_light(struct entity_s *e);   /* entity_t */
+u32  scene_camera_serial(void);

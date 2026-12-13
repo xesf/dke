@@ -204,6 +204,7 @@ static i32 g_viewport_flags = 0;  /* dword_4B7B24 @ 0x4B7B24 */
  * Any of L/Z may be NULL if the CIF is absent; F is required to render.
  * All freed in scene_release. */
 static bmap_t *g_scene_bg_bmap = NULL;   /* F */
+static u32     g_camera_serial = 0;      /* bumped on every camera change */
 static u8      g_scene_grd[256 * 64];    /* character shade ramp (FL..L0.GRD) */
 static bmap_t  *hud_target(void);
 static void     sub_45D27A(bmap_t *buf, i32 mode);
@@ -766,6 +767,7 @@ static i32 scene_load_camera_backdrop(i32 level_id, i32 camera) {
      * from LIEU / .INF. */
     g_cube_world_x = 0;
     g_cube_world_z = scene_get_camera_zfar(camera) / 3;
+    g_camera_serial++;
     /* sub_46E883: the HUD goes back into the new backdrop and depth image. */
     sub_45D27A(hud_target(), 1);
     update_player_interface(2);
@@ -2214,6 +2216,7 @@ static const ome_matr_t *g_held_matr = NULL;
 static obc_node_t       *g_link_node = NULL;    /* second object (+0xD68) */
 static const ome_matr_t *g_link_matr = NULL;
 static i32                g_light_boost = 0;    /* muzzle flash: added to +0x64 */
+static i32                g_light_actor = -1;   /* an actor's +0x64, -1 = sample */
 
 /* initialize_effect_position: the light-map byte under the ground point
  * (root x, ground_y, root z) * 0.75, the actor's +0x64. */
@@ -2231,6 +2234,26 @@ static i32 scene_light_under(const obc_node_t *root, i32 ground_y) {
     }
     return 96;
 }
+
+/* The light an actor is drawn with. The player and both companions carry a
+ * smoothed value in +0x64 (sub_435A65, actor_move.c); anyone else samples
+ * the light map directly. */
+static i32 scene_entity_light(entity_t *e, i32 ground_y) {
+    if (e == g_player_entity || e == g_companion_entity || e == g_secondary_companion_entity)
+        return E32(e, 0x64);
+    return scene_light_under(EROOT(e), ground_y);
+}
+
+/* initialize_effect_position @ 0x4357CF for sub_435A65: the light-map
+ * sample under the actor, -1 without a camera. */
+i32 scene_actor_light(entity_t *e) {
+    if (!e || !EROOT(e) || !g_proj_valid) return -1;
+    return scene_light_under(EROOT(e), E32(e, 0x8C));
+}
+
+/* Bumped on every camera change: the actors' light snaps to the new room
+ * (apply_model_transform @ 0x4359FF from sub_46E883). */
+u32 scene_camera_serial(void) { return g_camera_serial; }
 
 /* The water height for the current camera (game_state_flags, set on each
  * camera change from dword_4DF590), 0 when the level has none. */
@@ -2259,7 +2282,7 @@ static i32 scene_collect_tree(obc_node_t *root, const ome_matr_t *matr, i32 zv, 
         light[0] = (i32)(((i64)lw[0] * g_proj_R[0] + (i64)lw[1] * g_proj_R[3] + (i64)lw[2] * g_proj_R[6]) >> 14);
         light[1] = (i32)(((i64)lw[0] * g_proj_R[1] + (i64)lw[1] * g_proj_R[4] + (i64)lw[2] * g_proj_R[7]) >> 14);
         light[2] = (i32)(((i64)lw[0] * g_proj_R[2] + (i64)lw[1] * g_proj_R[5] + (i64)lw[2] * g_proj_R[8]) >> 14);
-        light_s = scene_light_under(root, ground_y);
+        light_s = g_light_actor >= 0 ? g_light_actor : scene_light_under(root, ground_y);
         if (g_light_boost) {                                /* 0x467F2E, capped at 255 */
             light_s += g_light_boost;
             if (light_s > 0xFF) light_s = 0xFF;
@@ -2350,6 +2373,7 @@ static i32 scene_collect_actor(entity_t *e, model_draw_t *items, i32 n_items, i3
     g_link_node = link ? EBONE(e, e == g_player_entity ? 0x1F : 0x1A) : NULL;
     g_link_matr = link ? &link->matr : NULL;
     g_light_boost = combat_flash_tick(e);
+    g_light_actor = scene_entity_light(e, E32(e, 0x8C));
     i32 n = scene_collect_tree(EROOT(e), actor_matr(E32(e, 0xB0)), zv, E32(e, 0x8C),
                                items, n_items, max_items,
                                E32(e, 0xE94) != 0xFFFF, E32(e, 0xE98));
@@ -2358,6 +2382,7 @@ static i32 scene_collect_actor(entity_t *e, model_draw_t *items, i32 n_items, i3
     g_link_node = NULL;
     g_link_matr = NULL;
     g_light_boost = 0;
+    g_light_actor = -1;
     return n;
 }
 
@@ -3122,7 +3147,7 @@ i32 scene_render(system_t *sys) {
                 i32 lvl = shadow_level(e, g_gamecfg.shadows, g_render_mode_flag == 1);
                 if (!lvl) continue;
                 shadow_draw(e, lvl, &sc, g_scene_cfg.light_pt[g_scene_camera],
-                            scene_light_under(EROOT(e), E32(e, 0x8C)), fb, fb_w, fb_h,
+                            scene_entity_light(e, E32(e, 0x8C)), fb, fb_w, fb_h,
                             g_scene_bg_bmap, g_scene_bg_bmap ? g_scene_bg_bmap->palette : NULL,
                             (g_scene_grd_loaded && !getenv("DKE_NOGRD")) ? g_scene_grd : NULL);
             }
