@@ -244,14 +244,8 @@ static i32 weapons_clash(entity_t *a, entity_t *b) {
     return 0;
 }
 
-/* =========================================================================
- * Parry sparks — process_parry_effects @ 0x402EFC, render_parry_effects
- * @ 0x403057. 16x16 sprite of 8 random rays from (8,8), colour
- * 0x9B + 50*rand(3), shown at g_spark_pos (camera-projected, +-600 jitter
- * per axis) for 100 ms. TODO: port the overlay; state only here.
- * ========================================================================= */
-static i32 g_spark_active = 0, g_spark_t0 = 0;
-static void parry_sparks(void) { g_spark_active = 1; g_spark_t0 = now_ms(); }
+/* Parry sparks at g_spark_pos — process_parry_effects @ 0x402EFC (fx.c). */
+static void parry_sparks(void) { fx_parry_spark(g_spark_pos); }
 
 /* =========================================================================
  * Weapon wear — consume_action_resource @ 0x4012D6 + execute_counter_attack

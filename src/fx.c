@@ -84,7 +84,13 @@ static i32 rnd(i32 n) {
 }
 static i32 cos_at(i32 a) { return cosine_table[((u32)a >> 4) & 0xFFF]; }
 
+/* Parry spark: the record at parry_effect_display_x (style 8, size 16)
+ * and its 16x16 sprite display_surface. */
+static struct { i32 state, pos[3], t0; } g_spark;   /* +0x70, +0xA8, start_time */
+static u8 g_spark_px[16 * 16];
+
 void fx_reset(void) {
+    memset(&g_spark, 0, sizeof(g_spark));
     memset(g_puff, 0, sizeof(g_puff));
     memset(g_bubble, 0, sizeof(g_bubble));
     g_bub_last = g_bub_snd = g_bub_t0 = 0;
@@ -374,6 +380,71 @@ static void bubbles_draw(u32 *fb, i32 fw, i32 fh, const bmap_t *zimg, const u8 *
     }
 }
 
+/* ---- parry spark ------------------------------------------------------- */
+
+/* process_parry_effects @ 0x402EFC: at `pos` plus 0..599 per axis, for
+ * 100 ms. The original adds the offset in camera space (after
+ * transform_vector); here it is added in world space, before projecting. */
+void fx_parry_spark(const i32 *pos) {
+    g_spark.pos[0] = pos[0] + rnd(0x258);
+    g_spark.pos[1] = pos[1] + rnd(0x258);
+    g_spark.pos[2] = pos[2] + rnd(0x258);
+    g_spark.t0 = now_ms();
+    g_spark.state = 1;
+}
+
+/* draw_particle @ 0x42A370: a 16.16 DDA line in colour c, both ends drawn. */
+static void spark_line(i32 x0, i32 y0, i32 x1, i32 y1, u8 c) {
+    if (x1 == x0 && y1 == y0) return;
+    i32 dx = abs(x1 - x0), dy = abs(y1 - y0), acc = 0;
+    if (dx > dy) {
+        if (x1 < x0) { i32 t = x0; x0 = x1; x1 = t; t = y0; y0 = y1; y1 = t; }
+        i32 step = ((y1 - y0) << 16) / dx, dir = 1;
+        if (y1 < y0) { step = -step; dir = -1; }
+        for (i32 x = x0, y = y0; x <= x1; x++) {
+            if (acc & 0x10000) { acc -= 0x10000; y += dir; }
+            if (x >= 0 && x < 16 && y >= 0 && y < 16) g_spark_px[y * 16 + x] = c;
+            acc += step;
+        }
+    } else {
+        if (y1 < y0) { i32 t = x0; x0 = x1; x1 = t; t = y0; y0 = y1; y1 = t; }
+        i32 step = ((x1 - x0) << 16) / dy, dir = 1;
+        if (x1 < x0) { step = -step; dir = -1; }
+        for (i32 y = y0, x = x0; y <= y1; y++) {
+            if (acc & 0x10000) { acc -= 0x10000; x += dir; }
+            if (x >= 0 && x < 16 && y >= 0 && y < 16) g_spark_px[y * 16 + x] = c;
+            acc += step;
+        }
+    }
+}
+
+/* render_parry_effects @ 0x403057 (once a frame, before the scene): the
+ * sprite is cleared, then 8 random rays from (8,8); after 100 ms the
+ * spark is spent (state 2). update_game_hud case 8 (shared with the smoke
+ * puffs, 0x468428) then draws it at size 16. */
+static void spark_draw(u32 *fb, i32 fw, i32 fh, const bmap_t *zimg, const u8 *pal, i32 now) {
+    memset(g_spark_px, 0, sizeof(g_spark_px));          /* ls_clear_bmap(display_surface) */
+    if (!g_spark.state) return;
+    for (i32 i = 0; i < 8; i++) {
+        i32 a = rnd(0xFFFF), len = rnd(8);
+        i32 x = cos_at(a + 8) / 2048 * len / 8 + 8;
+        i32 y = cos_at(a - 0x3FF8) / 2048 * len / 8 + 8;
+        if (x == 8) x = 9;
+        if (y == 8) y = 9;
+        spark_line(8, 8, x, y, (u8)(0x9B + 50 * rnd(3)));
+    }
+    if (now - g_spark.t0 > 100) g_spark.state = 2;
+    if (g_spark.state != 1) return;
+    i32 sx, sy, cz;
+    if (!scene_fx_project(g_spark.pos[0], g_spark.pos[1], g_spark.pos[2], &sx, &sy, &cz) || !cz) return;
+    i32 zv = scene_fx_zval(g_spark.pos[0], g_spark.pos[1], g_spark.pos[2]);
+    if (!zv) zv = 1;
+    i32 sz = (-(5758976 / cz) * 16 / 32) | 1;
+    bmap_t spr = {0};
+    spr.width = 16; spr.height = 16; spr.stride = 16; spr.pixels = g_spark_px;
+    if (sz < 320) blit_sprite(fb, fw, fh, zimg, pal, &spr, sz, sx, sy, zv);
+}
+
 /* ---- update_game_hud ---------------------------------------------------- */
 
 void fx_draw(u32 *fb, i32 fw, i32 fh, const bmap_t *zimg, const u8 *pal, const u8 *grd, i32 now) {
@@ -389,6 +460,7 @@ void fx_draw(u32 *fb, i32 fw, i32 fh, const bmap_t *zimg, const u8 *pal, const u
         sz = (sz * p->size / 32) | 1;
         if (sz < 320) blit_sprite(fb, fw, fh, zimg, pal, game_init_get_smoke(p->frame), sz, sx, sy, zv);
     }
+    spark_draw(fb, fw, fh, zimg, pal, now);
     bubbles_draw(fb, fw, fh, zimg, pal, now);
     blood_draw(fb, fw, fh, zimg, pal, now);
     burst_draw(fb, fw, fh, zimg, pal, grd, now);
