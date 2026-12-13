@@ -9,8 +9,7 @@
  * Port: stub — platform layer (macos.m / linux.c) already delivers motion_x/y
  * and button state via system_t.actions[]. lsys_init_mouse_system only sets the
  * "mouse enabled" flag (word_55C77C = 1) in the original, so the port matches.
- *
- * TODO: native cursor clip / hide when needed (ls_set_movie_on path).
+ * The platform layers hide the system pointer over the game window.
  */
 
 /* mouse enabled flag — mirrors word_55C77C */

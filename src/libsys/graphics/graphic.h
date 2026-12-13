@@ -131,7 +131,7 @@ void ls_box(bmap_t *dst, i32 x1, i32 y1, i32 x2, i32 y2, u32 color, i32 flags);
  *
  * Clips source and destination rectangles, then copies pixel rows.
  * mode 0 = opaque copy; mode 1 = colour-key (skip zero pixels);
- * mode 2 = alpha-blend (TODO stub).
+ * mode 2 = alpha-blend (lsi_bit_move_alpha): not ported, no caller uses it.
  */
 void ls_bit_move(bmap_t *dst, bmap_t *src,
                  i32 sx, i32 sy, i32 sw, i32 sh,

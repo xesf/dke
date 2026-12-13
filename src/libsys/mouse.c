@@ -8,7 +8,7 @@ void lsys_init_mouse_system(void) {
     // Original: mov word_55C77C, 1 ; retn
     // Platform layer (macos.m / linux.c) handles cursor pos + button state via
     // system_t.motion_x/y and actions[]. Nothing else to init on non-Windows.
-    // TODO: native cursor hide/clip when movie playback path is ported.
+    // The platform layers hide the system pointer over the window.
     g_mouse_enabled = 1;
     print("lsys_init_mouse_system: mouse enabled\n");
 }
@@ -16,7 +16,7 @@ void lsys_init_mouse_system(void) {
 // mirrors lsys_shut_mouse_system
 void lsys_shut_mouse_system(void) {
     // Original: ClipCursor(NULL); word_55C77C = 0;
-    // TODO: release cursor clip on native platform.
+    // The port never clips the cursor, so there is nothing to release.
     g_mouse_enabled = 0;
     print("lsys_shut_mouse_system: mouse disabled\n");
 }

@@ -63,8 +63,8 @@ bmap_t *ls_init_bmap_ex(i32 width, i32 height, i32 bit_depth, i32 bpp_flags) {
     /*
      * Allocate pixel buffer (raw path — surface-backed paths 1/2/4/8 stubbed).
      * Original surface-backed cases call sub_488EF0 (DirectDraw alloc) then
-     * ls_get_video_mode_caps / lsys_get_format_info. Omit on non-Windows.
-     * TODO: if DirectDraw surface wrappers are ever needed, restore cases here.
+     * ls_get_video_mode_caps / lsys_get_format_info: not needed, every
+     * bitmap is a plain memory buffer the platform layer presents.
      */
     i32 buf_size = bm->stride * bm->height;
     bm->pixels       = (u8 *)allocate_memory(bpp_flags, buf_size);
@@ -127,7 +127,7 @@ i32 ls_set_video_mode(i32 width, i32 height, i32 bit_depth, i32 bpp_flags) {
      *   - bpp_flags for back_screen = 2 (offscreen surface).
      *   - Returns 1 on success (C convention), 0 on failure.
      *
-     * TODO: native display-mode change if full-screen is targeted.
+     * The display mode itself is the platform window's business.
      */
 
     /* tear down existing contexts */
@@ -139,8 +139,6 @@ i32 ls_set_video_mode(i32 width, i32 height, i32 bit_depth, i32 bpp_flags) {
         ls_free_bmap(g_graphics_context);
         g_graphics_context = NULL;
     }
-
-    /* TODO: DirectDraw SetDisplayMode → platform display mode set */
 
     /* create primary screen surface (bpp_flags=1 = screen) */
     g_graphics_context = ls_init_bmap_ex(width, height, bit_depth, 1);
@@ -402,10 +400,9 @@ void ls_box(bmap_t *dst, i32 x1, i32 y1, i32 x2, i32 y2, u32 color, i32 flags) {
  * The inner copy calls lsys_bit_move_256 (row-by-row memcpy / colour-key loop).
  * We inline the copy here to avoid the indirection.
  *
- * Cross-format (pixel_format mismatch) falls through to lsi_remap_bmap which
- * is not yet ported — log a TODO and return.
- *
- * TODO: port lsi_bit_move_alpha (mode==2), ls_set_rectangle_2/3 surface paths.
+ * Cross-format copies (lsi_remap_bmap) and mode 2 (lsi_bit_move_alpha)
+ * are not ported: the port's callers only use modes 0 and 1 between
+ * bitmaps of the same format. Both paths log and return.
  */
 void ls_bit_move(bmap_t *dst, bmap_t *src,
                  i32 sx, i32 sy, i32 sw, i32 sh,
@@ -451,7 +448,7 @@ void ls_bit_move(bmap_t *dst, bmap_t *src,
 
     /* Cross-format blit not ported (lsi_remap_bmap) */
     if (dst->pixel_format != src->pixel_format) {
-        print("ls_bit_move: pixel_format mismatch (dst=%d src=%d) — TODO lsi_remap_bmap\n",
+        print("ls_bit_move: pixel_format mismatch (dst=%d src=%d) (lsi_remap_bmap not needed)\n",
               dst->pixel_format, src->pixel_format);
         return;
     }
@@ -483,8 +480,8 @@ void ls_bit_move(bmap_t *dst, bmap_t *src,
             dst_row += dst_stride;
         }
     } else {
-        /* TODO: mode==2 alpha-blend (lsi_bit_move_alpha), other modes */
-        print("ls_bit_move: mode %d not yet ported — TODO lsi_bit_move_alpha\n", mode);
+        /* mode 2 (lsi_bit_move_alpha) has no caller in the port */
+        print("ls_bit_move: mode %d not supported\n", mode);
     }
 }
 
@@ -504,11 +501,8 @@ void draw_image(bmap_t *dst, bmap_t *src,
     /*
      * Original: test global_state_flags & 2 && dst == debug_surface → ls_box.
      * We skip the debug-surface identity check (debug_surface is a game_init
-     * global not yet exposed here) and simply draw the box when any non-NULL
-     * debug mode would trigger it.  The ls_box stub draws a visible outline.
-     * TODO: wire debug_surface global when game_init exposes it.
+     * global) and leave the debug outline out: not needed.
      */
-    /* (debug outline skipped — global_state_flags not yet wired) */
 
     print("draw_image: blit %dx%d src(%d,%d)-(%d,%d) -> dst(%d,%d)\n",
           (i32)src->width, src->height, sx, sy, sw, sh, dx, dy);

@@ -4,8 +4,9 @@
  * C port of tools/src/CRH_to_MP4.py (Python reference by project team).
  * Semantics preserved verbatim; see movie_decoder.h for format spec.
  *
- * Audio streaming is deferred: each frame's A_BYTES block is fseek'd past.
- * TODO: wire decode_audio_block once SDL/CoreAudio streaming is available.
+ * Each frame's A_BYTES audio block is either skipped (crh_next_frame) or
+ * returned to the caller (crh_next_frame_ex) and decoded by
+ * crh_decode_audio; ls_play_movie streams it.
  */
 
 #include <stdlib.h>

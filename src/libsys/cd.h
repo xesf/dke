@@ -10,8 +10,7 @@
  * Port: this is a patched no-CD build. Stub sets g_cd_present = 0 (no CD).
  *   Returns 0 to signal "no CD" just like the original does when mciSendStringA fails.
  *
- * TODO: if CD audio is ever needed, wire platform MCI equivalent or
- *   an audio stream fallback.
+ * CD audio is not needed: the game's music and voices are files.
  */
 
 /* CD present flag — mirrors dword_55C784 */

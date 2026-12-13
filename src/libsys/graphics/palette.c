@@ -71,12 +71,8 @@ i16 word_509B40[0x310] = {0};
  * exists (language-specific file variant check).  Returns 1 if present, 0 if
  * not.  Full implementation lives in game_init.c as a static; this stub
  * mirrors the original asm call at sub_425D50+80.
- *
- * TODO: unify with select_language_version in game_init.c once that function
- * is promoted to a shared header.
  */
 static i32 select_language_version_palette(const c8 *path) {
-    /* TODO: sub_XXXXXX — full language-variant file existence check */
     return ls_exists(path) ? 1 : 0;
 }
 

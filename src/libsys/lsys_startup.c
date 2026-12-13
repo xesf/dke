@@ -43,8 +43,10 @@ u8  g_ls_workspace_b[0x44  * 4] = {0};
 /* ---------------------------------------------------------------------------
  * sub_4953B0 buffer globals  (off_4C7748 → off_4C77D0)
  *
- * Both are 34 dwords = 136 bytes, matching rep movsd ecx=0x22.
- * TODO: identify buffer purpose (palette-related? animation?).
+ * Both are 34 dwords = 136 bytes, matching rep movsd ecx=0x22: a table of
+ * 34 handler pointers, every one the default sub_49AC90 (off_4C7748 is the
+ * defaults, off_4C77D0 the live table sub_48F1D0 hands out). The port has
+ * no handlers to install, so these stay zero.
  * --------------------------------------------------------------------------*/
 /* 0x4C7748 – source buffer (off_4C7748 in original data segment) */
 u8 unknown_data_a[136] = {0};
@@ -115,8 +117,8 @@ void ls_install_default_error_handlers(void) {
  *   pop   esi
  *   retn
  *
- * Copies unknown_data_a → unknown_data_b (136 bytes).
- * TODO: identify buffer purpose.
+ * Copies unknown_data_a → unknown_data_b (136 bytes): the default handler
+ * table into the live one.
  * --------------------------------------------------------------------------*/
 // 004953B0
 void ls_copy_unknown_a_to_b(void) {
@@ -303,7 +305,8 @@ void ls_libsys_init_flags(state_t *state) {
  *
  * 1. Zero-initialises g_ls_workspace_a (0xAA0 dwords) and g_ls_workspace_b
  *    (0x44 dwords).
- * 2. Calls sub_48C5D0 (TODO).
+ * 2. Calls sub_48C5D0, which walks GetLogicalDriveStringsA to find the
+ *    game's drive: not needed, the port resolves paths from its base dir.
  * 3. Builds a virtual root string from g_ls_drive_type and g_ls_drive_num
  *    using the format "%s%d:%c%s" → e.g. "HDISK0:>" and stores it in
  *    g_virtual_root.  Strips a trailing '>' if present.

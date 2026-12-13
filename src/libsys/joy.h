@@ -11,8 +11,7 @@
  * Port: winmm is Windows-only and joystick input is not needed for M1 targets.
  *   Stub — logs and returns immediately.
  *
- * TODO: platform joystick enumeration (SDL_GameController / IOKit / evdev)
- *   when joystick input is implemented.
+ * Joysticks are not ported: the game plays with keyboard and mouse.
  */
 
 /* 0x004811A0 — enumerate and cache connected joysticks */

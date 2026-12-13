@@ -13,9 +13,6 @@ void lsys_init_joy_system(void) {
      *
      * Port: winmm joystick API is Windows-only. NOP stub — joystick input is not
      * wired into the game loop yet (system_t.actions[] covers keyboard/mouse).
-     *
-     * TODO: enumerate controllers via IOKit (macOS) / evdev (Linux) and fill a
-     *   platform-neutral joystick table when joystick support is targeted.
      */
     print("lsys_init_joy_system: stub — joystick enumeration skipped\n");
 }

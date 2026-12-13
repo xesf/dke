@@ -15,7 +15,7 @@
  *   .CAR: glyph atlas index table — 255 entries of 3×i32:
  *         { atlas_x, atlas_y, glyph_width }
  *         followed by a trailing i32 (band height, value 0x1C=28 for FONTE11).
- *   .CIF: compressed glyph atlas bitmap (proprietary format — decoding TODO).
+ *   .CIF: compressed glyph atlas bitmap (decoded by cif_load).
  *
  * Fallback: if font files cannot be loaded or decoded, an embedded 8×8
  *   CP437-style bitmap font covers ASCII 0x20..0x7E.

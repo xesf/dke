@@ -21,14 +21,11 @@ static i32  g_sound_count        = 0;   /* dword_4FB370 @ 0x4FB370 */
  *      → Play primary → SetFormat (22050 Hz, 16-bit stereo, 2 ch).
  *   4. Return 1 on success, 0 on any DirectSound failure.
  *
- * Port: DirectSound is Windows-only. Stub logs and returns 1 (success) so the
- * rest of ls_startup proceeds. The existing ls_init_audio() path in audio.c
- * owns the actual host-audio initialisation.
- *
- * TODO: implement real audio mixing via Core Audio (macOS) / ALSA (Linux).
+ * Port: DirectSound is Windows-only. This returns 1 (success) so the rest
+ * of ls_startup proceeds; the host audio and its mixer live in
+ * libsys/audio (ls_init_audio and the platform backends).
  */
 static b8 lsys_init_sound_system(void) {
-    // TODO: native audio init (Core Audio / ALSA)
     print("lsys_init_sound_system: stub — returning success\n");
     return 1;
 }
@@ -50,7 +47,7 @@ b8 ls_init_sound_system(void) {
 // mirrors ls_shut_sound_system
 void ls_shut_sound_system(void) {
     // Original: calls lsys_shut_sound_system → IDirectSound::Release
-    // TODO: release native audio backend resources
+    // The host audio backend is released by libsys/audio.
     g_audio_enabled = 0;
     print("ls_shut_sound_system: audio disabled\n");
 }

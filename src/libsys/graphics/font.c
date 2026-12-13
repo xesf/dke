@@ -181,7 +181,7 @@ b8 init_font(font_t *out, const c8 *name) {
         /*
          * SYSFONT maps to datas/menus/FONTE11.CAR + FONTE11.CIF.
          * Original: copies font_file_handle → dword_508570, sets dword_508AA4=1.
-         * We attempt to load the .CAR index; CIF decoding is TODO.
+         * The .CAR glyph index is read here, the .CIF atlas below.
          */
         c8 car_path[512];
         const c8 *base = ls_get_base_path();

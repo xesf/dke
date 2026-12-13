@@ -15,7 +15,7 @@ i32 lsys_init_cd_system(void) {
      * Patched no-CD build: MCI call would fail at "open cdaudio wait" and the
      * original returns 0 (no CD). We match that behaviour directly.
      *
-     * TODO: native MCI equivalent if CD audio ever becomes a target.
+     * Not needed: the game's music and voices are files.
      */
     g_cd_present = 0;
     print("lsys_init_cd_system: no-CD build — CD subsystem disabled\n");

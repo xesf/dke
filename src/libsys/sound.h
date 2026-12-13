@@ -11,9 +11,7 @@
  * Port: stub — DirectSound is Windows-only. The existing ls_init_audio()
  *   (libsys/audio/audio.c) already sets up the host audio context.
  *   ls_init_sound_system() delegates to it and sets the audio_enabled flag.
- *
- * TODO: wire a real platform audio backend (Core Audio / ALSA) when
- *   sample playback is needed.
+
  */
 
 /* audio enabled flag — mirrors audio_enabled in original data segment */
