@@ -25,8 +25,8 @@
  * 00437EB7  process_mainmenu_437EB7
  * ASM lines: 77596..80147 (~2551 lines of dkev.asm)
  *
- * Pass 1 scope: static menu display + hover + keyboard nav.
- * Pass 2 (TODO): mouse click routing → sub-menus, save/load slots, trailer.
+ * The main menu: intro reveal, hover, keyboard nav, the quit box, and the
+ * dispatch to the sub-screens (files.c, persos.c, sound.c, cine.c, dial.c).
  *
  * Colour constants — XRGB byte order: 0xFF000000 | (B<<16) | (G<<8) | R
  * matching blit_bmap_to_framebuffer palette expansion.
@@ -798,18 +798,9 @@ void menu_render(menu_t *menu, system_t *sys) {
 
 // 00437EB7
 i32 process_mainmenu(menu_t *menu) {
-    /*
-     * Pass 2 — action dispatch wired.
-     * Pass 3 — cursor sprites loaded and rendered.
-     * Returns the current menu state as i32 (0=MAIN, 2=QUIT) so ls_main
-     * can break the loop.  Selected_item is consumed by menu_dispatch in
-     * menu_update, so we only report state here.
-     *
-     * Deep tree TODOs (pass 3 remainder):
-     *   sub_437ADC (within 0x4379C4) — load-slot picker: SAVE.GIF + 2-button UI
-     *   sub_438CA5 (within 0x437EB7) — options panel: 8-state keyboard nav
-     *   Remaining: palette remap, sub-menu tables, save detection, demo guards
-     */
+    /* Returns the current menu state as i32 (0=MAIN, 2=QUIT) so ls_main
+     * can break the loop. selected_item is consumed by menu_dispatch in
+     * menu_update, so only the state is reported here. */
 
     /* Release cursor bmaps on QUIT (state transitions away from MAIN).
      * menu_release() handles the click sfx; cursors need explicit cleanup here

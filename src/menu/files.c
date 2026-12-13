@@ -55,6 +55,7 @@
 #include "inventory.h"
 #include "lieu_cb.h"
 #include "lieu_action.h"
+#include "screens.h"
 #include "libsys/common.h"
 #include "libsys/system.h"
 #include "libsys/graphics/graphic.h"
@@ -430,8 +431,12 @@ static b8 game_save(i32 slot) {
     put32(f, 1);                                   /* byte_4B7280 */
     put32(f, 0);                                   /* dword_507254 */
     wz(f, NULL, 0xC + 1);
-    put32(f, 0);
-    wz(f, NULL, 0x8000);
+    {                                              /* dword_4B787C + byte_5492B0 */
+        static u8 log[0x8000];
+        i32 n = menu_dial_log_save(log);
+        put32(f, n);
+        wz(f, log, 0x8000);
+    }
     put32(f, state ? (i32)state->current_game_time : 0);
     put32(f, 0);
     wz(f, NULL, 16 * 0xF0);
@@ -458,6 +463,7 @@ typedef struct {
     inv_save_t iv;
     u8  ability[0xD2];
     u8  tab509[0x620];
+    u8  log[0x8000]; i32 log_n;         /* dialogue log (byte_5492B0) */
     i32 score;
     u8  hero[HERO_COUNT * HERO_DESC_SIZE];
     u8  persona[PERSONA_COUNT][PERSONA_DESC_SIZE];
@@ -536,7 +542,10 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
     rd(&r, 4 + 4);
     rdcpy(&r, s->tab509, 0x620);
     rd(&r, 0xC8 + 3 * 0x28 + 0x100 + 0x30 + (0x40 + 0x6E) * 4);
-    rd(&r, 4 + 4 + 0xC + 1 + 4 + 0x8000 + 4 + 4 + 16 * 0xF0);
+    rd(&r, 4 + 4 + 0xC + 1);
+    s->log_n = rd32(&r);
+    rdcpy(&r, s->log, 0x8000);
+    rd(&r, 4 + 4 + 16 * 0xF0);
     s->skip_next = rd32(&r);
     rd32(&r);                                      /* dword_4B2B98 */
     s->combat_flags = rd32(&r);
@@ -577,6 +586,7 @@ static b8 game_load(i32 slot) {
     }
     memcpy(game_init_ability_bytes(), s->ability, 0xD2);    /* byte_4DCCC0 */
     memcpy(lieu_tab509b40(), s->tab509, 0x620);              /* word_509B40 */
+    menu_dial_log_load(s->log, s->log_n);                    /* byte_5492B0 */
     scene_score_set(s->score);                               /* score_counter */
     g_special_mode_active = s->special_mode;
     g_cinematic_mode      = s->cinematic;

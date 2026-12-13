@@ -160,10 +160,7 @@ void menu_update(menu_t *menu, system_t *sys);
 void menu_render(menu_t *menu, system_t *sys);
 
 /*
- * process_mainmenu — 00437EB7 skeleton port.
- * Outer flow: init → update → render loop.
- * Returns menu_action_e on selection (caller decides next state).
- * Deep sub-tree is TODO stubs per function.
+ * process_mainmenu — 00437EB7: returns the menu state (0=MAIN, 2=QUIT).
  */
 i32 process_mainmenu(menu_t *menu);
 

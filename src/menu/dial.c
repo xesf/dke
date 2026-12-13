@@ -70,10 +70,25 @@ static i32 g_log_n = 0;                     /* dword_4B787C */
 /*
  * sub_46A358: append a heard line to the log. `code` is the full line code
  * ("L01D17A"), `speaker` the id the script gave; called by the LIEU dialogue
- * action as sub_46BC74 does right after its busy check. TODO: save / load
- * g_log_* with the savegame (0x43B74B); take `speaker` < 4 from
- * player_entity+0xB0 like the original.
+ * action as sub_46BC74 does right after its busy check. TODO: take
+ * `speaker` < 4 from player_entity+0xB0 like the original.
  */
+/* The log in a savegame (sub_43AB20 / sub_43B9ED): dword_4B787C, then
+ * byte_5492B0 as 0x1000 x {7 code bytes, speaker}. */
+i32 menu_dial_log_save(u8 *buf) {
+    memset(buf, 0, LOG_MAX * 8);
+    for (i32 i = 0; i < g_log_n; i++) { memcpy(buf + i * 8, g_log_code[i], 7); buf[i * 8 + 7] = g_log_who[i]; }
+    return g_log_n;
+}
+
+void menu_dial_log_load(const u8 *buf, i32 n) {
+    g_log_n = (n < 0 || n > LOG_MAX) ? 0 : n;
+    for (i32 i = 0; i < g_log_n; i++) {
+        memcpy(g_log_code[i], buf + i * 8, 7); g_log_code[i][7] = 0;
+        g_log_who[i] = buf[i * 8 + 7];
+    }
+}
+
 void menu_dial_log(const c8 *code, i32 speaker) {
     if (!code || !code[0] || g_log_n >= LOG_MAX || speaker < 0 || speaker == 0x45) return;
     if (speaker == 0 || speaker == 1) speaker = 1;
