@@ -27,6 +27,7 @@
  *   <room> <zone> exit       press action (all headings) until the room changes
  *   <room> 0 wait:<ms>       let the scripts run
  *   <room> <zone> stand:<ms> stand in the zone (no key) for <ms>
+ *   <room> 0 hold:OBnnX      put the item in hand (inventory Space, no use event)
  *   <room> <zone> talk:<id>  stand by persona <id> inside its zone <zone>, face it, press action
  * '#' starts a comment. A step that changes nothing after a few tries stops
  * the plan ("auto: PLAN step n FAILED").
@@ -455,7 +456,7 @@ static void reopen_all(void) {
 
 
 /* ---- plan mode (DKE_AUTOPLAY_PLAN) ----------------------------------- */
-enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK };
+enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD };
 typedef struct { i32 room, zone, how, arg, line; c8 item[8]; } plan_step_t;
 static plan_step_t s_plan[512];
 static i32 s_nplan = -1, s_pstep, s_pphase, s_ptry, s_pdone;
@@ -480,6 +481,7 @@ static i32 plan_load(void) {
         st.line = ln;
         if (!strcmp(how, "any")) st.how = HOW_ANY;
         else if (!strcmp(how, "exit")) st.how = HOW_EXIT;
+        else if (!strncmp(how, "hold:", 5)) { st.how = HOW_HOLD; snprintf(st.item, sizeof st.item, "%s", how + 5); }
         else if (how[0] == 'z') { st.how = HOW_ZONE; st.arg = atoi(how + 1); }
         else if (how[0] == 'h') { st.how = HOW_HEAD; st.arg = (i32)strtol(how + 1, NULL, 16); }
         else if (!strncmp(how, "use:", 4)) { st.how = HOW_USE; snprintf(st.item, sizeof st.item, "%s", how + 4); }
@@ -580,7 +582,7 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
                 }
             }
         }
-        teleport(p, cx, cz, EROOT(p)->rot[2]);
+        if (st->zone > 0) teleport(p, cx, cz, EROOT(p)->rot[2]);   /* zone 0: stay put */
         snap(s_pbase);
         s_pphase = st->how == HOW_STAND ? 9 : 1; s_pt = t;
         return;
@@ -599,7 +601,8 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         }
         EROOT(p)->rot[2] = head;
         snap(s_pbase);
-        if (st->how == HOW_USE) {
+        if (st->how == HOW_HOLD) { inv_use_by_name(st->item, 0);   /* in hand, no "use" event */ }
+        else if (st->how == HOW_USE) {
             c8 a, b, letter = 0; i32 id = 0;
             if (sscanf(st->item, "%c%c%02d%c", &a, &b, &id, &letter) >= 3) {
                 g_used_object = id;

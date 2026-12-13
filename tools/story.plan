@@ -38,3 +38,18 @@
 28 6 use:OB81A # read Rylsadhar's parchment (V_LCOD23_SEEN = 1), it stays in hand
 28 6 hF497     # the mechanism, parchment in hand: the hideout opens, the metal plate OB03A
 28 0 wait:6000 # event 1 after 5 s: the plate is taken
+# 7. Back to the barracks
+28 10 h4000    # out of the archive (27)
+27 6 h4000     # temple door to the temple square (20)
+20 10 exit     # the upper square (10)
+10 1 exit      # the Guardians' house (8)
+8 12 hold:OB77B # the empty flask in hand
+8 12 h1F40     # the stohll barrel: the flask becomes the full gourd OB24
+8 8 exit       # down into the barracks hall (2)
+2 8 exit       # up to the weapons room (7)
+7 21 any       # the battle-ax OB26A left there in chapter 1
+7 0 hold:OB24B # the gourd in hand: Phedoria will not talk to an armed man
+7 3 talk:26    # Phedoria
+7 3 talk:26    # Phedoria again
+7 5 exit       # back to the hall (2)
+2 9 hFFFF      # the glass doors behind the staircase: the balcony (9)

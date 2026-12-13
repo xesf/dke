@@ -204,7 +204,7 @@ first zone that holds the hero, so a step's spot must be in its zone and in no l
 zone moves with it: `talk:<id>` stands beside the persona, inside that zone. The first step in a new
 room waits until the room's entry script has finished with the hero.
 
-Status (2026-12-13): `tools/story.plan` covers chapter 1 and chapter 2 up to the archive. From a new
+Status (2026-12-13): `tools/story.plan` covers chapters 1 and 2. From a new
 game the bot dresses, has the Kalhi scene, takes the sword, gets past Muldar to the provost, crosses
 the platform and the upper square, and takes its post in the temple square. The guard opens the gate,
 the Council scene plays (SC02, the assassin fight, SC03), and the hero wakes contaminated in the
@@ -213,7 +213,10 @@ Phedoria at the door). It takes OB91A and the gas canister OB86, leaves through 
 goes to the father's apartments (25). There it takes the empty flask and talks to Rylsadhar (Kalhi
 arrives; "meet me at the Archivist's"), and it takes the parchment from under the bed. It crosses the
 upper square and the temple square into the temple (27) and the archive (28). Sesekhan talks, the
-parchment is read, and the mechanism opens the hideout; the metal plate OB03A is taken. Run:
+parchment is read, and the mechanism opens the hideout; the metal plate OB03A is taken. Back at the
+Guardians' house (8) the empty flask is filled at the stohll barrel (OB77B becomes the gourd OB24B).
+In the weapons room (7) the bot takes the battle-ax, puts the gourd in hand and talks to Phedoria
+twice, then goes through the hall (2) to the balcony (9): the end of chapter 2. Run:
 
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \
         DKE_NOAUDIO=1 DKE_NOMOVIE=1 DKE_NEWGAME=1 ./dke
