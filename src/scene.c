@@ -139,7 +139,6 @@ extern bmap_t *g_render_buffer2;
 
 /* INTFANI3 bmap — cursor/mask overlay source (loaded in game_init phase 14).
  * Mirrors asm dword_4F4DF4.  Set externally; NULL until wired. */
-static bmap_t *g_intfani3_bmap = NULL;
 
 /* 768-entry (24 rows x 32 cols) coarse brightness map: max pixel value
  * per 20x20 tile of render_buffer2. Built by sub_45E070, queried for
@@ -161,7 +160,6 @@ static i32 g_cached_special_mode = 0; /* dword_4B6F74 @ 0x4B6F74 */
 static i32 g_cached_score = 0;        /* dword_4B6F78 @ 0x4B6F78 */
 /* g_special_mode_active (special_mode_active) lives in actor_move.c */
 static i32 g_score_counter = 0;       /* score_counter — player score/energy counter */
-static i32 g_player_movement_enabled = 0; /* player_movement_enabled */
 static i32 g_color_mode = 0;          /* color_mode @ 0x4B4514 — 0=8bit 1=16bit */
 
 /* Viewport globals — set in Phase 18, used by rendering pipeline. */
@@ -208,6 +206,9 @@ static i32 g_viewport_flags = 0;  /* dword_4B7B24 @ 0x4B7B24 */
  * All freed in scene_release. */
 static bmap_t *g_scene_bg_bmap = NULL;   /* F */
 static u8      g_scene_grd[256 * 64];    /* character shade ramp (FL..L0.GRD) */
+static bmap_t  *hud_target(void);
+static void     sub_45D27A(bmap_t *buf, i32 mode);
+static void     update_player_interface(i32 mode);
 static i32     g_scene_grd_loaded = 0;
 
 /* Per-camera active region (INF zone polygon, world X/Z). The engine picks
@@ -766,6 +767,9 @@ static i32 scene_load_camera_backdrop(i32 level_id, i32 camera) {
      * from LIEU / .INF. */
     g_cube_world_x = 0;
     g_cube_world_z = scene_get_camera_zfar(camera) / 3;
+    /* sub_46E883: the HUD goes back into the new backdrop and depth image. */
+    sub_45D27A(hud_target(), 1);
+    update_player_interface(2);
     print("scene: camera %d loaded (F %dx%d, L=%s, Z=%s)\n",
           camera, (i32)fb->width, fb->height,
           lb ? "yes" : "no", zb ? "yes" : "no");
@@ -934,21 +938,6 @@ static void build_inverse_z_lut(i32 zfar_value) {
     g_frustum_nw = -inv_len_b;      /* dbl_510F60 */
 }
 
-/* render_sprite_time_based_effect @ 0x404F80 — periodic animated effect.
- * Reads system timer, extracts 3-bit frame index (0..7) from timer>>6,
- * blits a 64-pixel strip from graphics_context into loading bmap. */
-static void render_sprite_time_based_effect(void) {
-    /* render_sprite_time_based_effect @ 0x404F80 */
-    bmap_t *loading_bmap = NULL;
-    u8 *pal = NULL;
-    game_init_get_menu_backdrop(&loading_bmap, &pal);
-    if (!loading_bmap || !g_graphics_context) return;
-
-    i32 frame = (ls_tick() >> 6) & 7;
-    draw_image(loading_bmap, g_graphics_context,
-               frame * 64, 0, frame * 64 + 64, 64, 10, 406);
-}
-
 /* sub_45619D — build 64×64 navigation grid from world controller zones. */
 static void build_nav_grid(void) { /* sub_45619D @ 0x45619D */
     if (!g_world.world_controller) return;
@@ -1007,266 +996,149 @@ static void overlay_cursor_image(bmap_t *src, bmap_t *dst,
     ls_bit_move(dst, src, sx, sy, sw, sh, dx, dy, 1);
 }
 
-/* sub_45D27A @ 0x45D27A — HUD mask stamp + overlay (77 instructions).
- * If mode != 0: stamps 0xFF into render_buffer2 wherever INTFANI3 has non-zero
- * pixels in a 70×119 region starting at byte offset 0x56 from pixel base.
- * Then always calls overlay_cursor_image to blit the HUD background sprite. */
-static void sub_45D27A(void *buf, i32 mode) {
-    /* sub_45D27A @ 0x45D27A */
-    if (!g_intfani3_bmap || !g_intfani3_bmap->pixels) return;
-    if (!g_render_buffer2 || !g_render_buffer2->pixels) return;
-
-    if (mode != 0) {
-        i32 width  = 0x46;  /* 70 */
-        i32 height = 0x77;  /* 119 */
-
-        /* src starts at flat byte offset 0x56 from INTFANI3 pixel base */
-        u8 *src = g_intfani3_bmap->pixels + 0x56;
-        /* dst starts at (rb2.height - 119) rows down in render_buffer2 */
-        u8 *dst = g_render_buffer2->pixels
-                  + (g_render_buffer2->height - height) * g_render_buffer2->stride;
-
-        for (i32 row = 0; row < height; row++) {
-            for (i32 col = 0; col < width; col++) {
-                if (src[col] != 0)
-                    dst[col] = 0xFF;
-            }
-            src += g_intfani3_bmap->stride;
-            dst += g_render_buffer2->stride;
-        }
-    }
-
-    overlay_cursor_image(g_intfani3_bmap, (bmap_t *)buf,
-                         0x56, 0, 0x9C, 0x77, 0, 0x169);
+/* The HUD (INTFANI3 sprites). The original draws it into render_buffer1,
+ * the 8-bit copy of the backdrop that the screen is restored from, and into
+ * game_context, the screen. The port repaints the screen from the backdrop
+ * every frame, so both are the backdrop here: one draw does for both. The
+ * level palettes share their upper 128 entries with INTFANI3, so its
+ * indices go straight in. */
+static bmap_t *hud_target(void) {
+    return (g_scene_bg_bmap && g_scene_bg_bmap->pixels) ? g_scene_bg_bmap : NULL;
 }
 
-/* ls_lock_bmap / ls_unlock_bmap — DirectDraw surface lock/unlock.
- * No-op in software renderer port: pixels are always accessible. */
-static void ls_lock_bmap(bmap_t *b) { (void)b; }
-static void ls_unlock_bmap(bmap_t *b) { (void)b; }
+/* sub_45D27A @ 0x45D27A: with mode != 0, 0xFF (nearest) goes into the depth
+ * image (render_buffer2) under every non-zero pixel of the 70x119 frame at
+ * the bottom left, so actors pass behind the HUD; then the frame is drawn. */
+static void sub_45D27A(bmap_t *buf, i32 mode) {
+    bmap_t *intf = game_init_get_intfani3();
+    if (!intf || !intf->pixels || !buf) return;
+    bmap_t *z = g_scene_z_bmap;
+    if (mode != 0 && z && z->pixels && z->height >= 0x77 && (i32)z->width >= 0x46) {
+        const u8 *src = intf->pixels + 0x56;
+        u8 *dst = z->pixels + (z->height - 0x77) * z->stride;
+        for (i32 row = 0; row < 0x77; row++) {
+            for (i32 col = 0; col < 0x46; col++)
+                if (src[col]) dst[col] = 0xFF;
+            src += intf->stride;
+            dst += z->stride;
+        }
+    }
+    overlay_cursor_image(intf, buf, 0x56, 0, 0x9C, 0x77, 0, 0x169);
+}
 
-/* sub_45CAE8 @ 0x45CAE8 — HUD masked darken pass.
- * Applies a brightness remap (index_buffer[pixel+0x600]) to the HUD region,
- * masked by INTFANI3 sprite pixels. Mode 1: health/stamina area (70×119).
- * Mode !=1: combat meter area (32×84). Writes to both game_context and
- * render_buffer1 so the effect persists across frames. */
+/* sub_45CAE8 @ 0x45CAE8: while a script holds the player
+ * (player_movement_enabled), the HUD is darkened: each pixel under the
+ * sprite mask goes through index_buffer[pixel + 0x600], shade 6 of the
+ * ramp (the port's GRD is colour-major: grd[c * 64 + 6]). Mode 1: the
+ * 70x119 frame; else the 32x84 air canister. */
 static void hud_animate_ticker(i32 mode) {
-    /* sub_45CAE8 @ 0x45CAE8 */
-    bmap_t *intfani3 = game_init_get_intfani3();
-    bmap_t *rb1 = game_init_get_render_buffer1();
-    bmap_t *gc = (bmap_t *)game_init_get_game_context();
-    if (!intfani3 || !rb1 || !gc) return;
-
-    u8 *idx_buf = (u8 *)game_init_get_index_buffer();
-    if (!idx_buf) return;
-
-    ls_lock_bmap(intfani3);
-    ls_lock_bmap(rb1);
-    ls_lock_bmap(gc);
-
-    i32 width, height;
-    u8 *src;   /* mask pixels from INTFANI3 */
-    u8 *dst_gc;
-    u8 *dst_rb;
-
+    bmap_t *intf = game_init_get_intfani3();
+    bmap_t *bg = hud_target();
+    if (!intf || !intf->pixels || !bg || !g_scene_grd_loaded) return;
+    i32 w, h;
+    const u8 *src;
+    u8 *dst;
     if (mode == 1) {
-        /* Health/stamina area: 70×119 at bottom of screen */
-        width = 0x46;
-        height = 0x77;
-        dst_gc = gc->pixels + (gc->height - height) * gc->stride;
-        dst_rb = rb1->pixels + (rb1->height - height) * rb1->stride;
-        src = intfani3->pixels + 0x56;
+        w = 0x46; h = 0x77;
+        dst = bg->pixels + (bg->height - h) * bg->stride;
+        src = intf->pixels + 0x56;
     } else {
-        /* Combat meter area: 32×84 at bottom-right */
-        width = 0x20;
-        height = 0x54;
-        dst_gc = gc->pixels + (gc->height - 0x14 - height) * gc->stride
-                 + 0x26C - width;
-        dst_rb = rb1->pixels + (rb1->height - 0x14 - height) * rb1->stride
-                 + 0x26C - width;
-        src = intfani3->pixels + 0x9D;
+        w = 0x20; h = 0x54;
+        dst = bg->pixels + (bg->height - 0x14 - h) * bg->stride + 0x26C - w;
+        src = intf->pixels + 0x9D;
     }
-
-    /* 8-bit darken pass (colour_mode == 0) */
-    for (i32 row = 0; row < height; row++) {
-        for (i32 col = 0; col < width; col++) {
-            if (src[col] != 0) {
-                u8 darkened = idx_buf[dst_rb[col] + 0x600];
-                dst_gc[col] = darkened;
-                dst_rb[col] = darkened;
-            }
-        }
-        src += intfani3->stride;
-        dst_rb += rb1->stride;
-        dst_gc += gc->stride;
+    for (i32 row = 0; row < h; row++) {
+        for (i32 col = 0; col < w; col++)
+            if (src[col]) dst[col] = g_scene_grd[dst[col] * 64 + 6];
+        src += intf->stride;
+        dst += bg->stride;
     }
-
-    ls_unlock_bmap(gc);
-    ls_unlock_bmap(intfani3);
-    ls_unlock_bmap(rb1);
 }
 
-/* sub_45CD9C @ 0x45CD9C — HUD health bar + weapon/special mode indicator.
- * Reads player descriptor health (entity+0xAC→+0x84), scales to 66-pixel bar.
- * Also draws weapon icon (entity+0xD60) or special mode icon, plus stamina bar
- * (score_counter scaled to 98 pixels). Dirty-check caches prevent redundant redraws. */
+/* sub_45CD9C @ 0x45CD9C: the frame, the life bar (66 px for 1024 life),
+ * the stance icon (sword drawn, or the special mode) and the light bar
+ * (98 px for score_counter 0..0x3FF). Redrawn only when one of them, or
+ * color_mode, changed, or when mode != 0. */
 static void hud_draw_health_bar(i32 mode) {
-    /* sub_45CD9C @ 0x45CD9C */
     extern u8 color_table[];
     if (g_hud_active == -1) return;
-
-    bmap_t *intfani3 = game_init_get_intfani3();
-    if (!intfani3) return;
-    intfani3->reserved_18 = (uintptr_t)color_table;
-
-    bmap_t *rb1 = game_init_get_render_buffer1();
-    bmap_t *gc = (bmap_t *)game_init_get_game_context();
-    if (!rb1 || !gc) return;
-
-    /* Dirty check: skip redraw if nothing changed and mode==0 */
-    i32 cur_health = 0;
-    if (g_player_entity) {
-        u8 *desc = EDESC((entity_t *)g_player_entity);
-        if (desc) cur_health = *(i32 *)(desc + 0x84);
-    }
-
-    if (cur_health == g_cached_health &&
-        g_color_mode == g_cached_color_mode &&
+    bmap_t *intf = game_init_get_intfani3();
+    bmap_t *bg = hud_target();
+    if (!intf || !bg || !g_player_entity || !EDESC(g_player_entity)) return;
+    intf->reserved_18 = (uintptr_t)color_table;
+    i32 life = *(i32 *)(EDESC(g_player_entity) + 0x84);
+    if (life == g_cached_health && g_color_mode == g_cached_color_mode &&
         g_special_mode_active == g_cached_special_mode &&
-        g_score_counter == g_cached_score &&
-        mode == 0) {
-        goto health_done;
-    }
+        g_score_counter == g_cached_score && mode == 0)
+        goto done;
 
-    /* Health bar: 66 pixels, scale = 66/1024 = 0.064453125 */
-    overlay_cursor_image(intfani3, rb1, 0x56, 0, 0x9C, 0x77, 0, 0x169);
+    overlay_cursor_image(intf, bg, 0x56, 0, 0x9C, 0x77, 0, 0x169);
+    i32 y = (i32)(66.0 - (f64)life * 0.064453125);
+    overlay_cursor_image(intf, bg, 0, y, 9, 0x42, 0x1F, y + 0x194);
+    g_cached_health = life;
 
-    {
-        f64 fill = (f64)cur_health * (66.0 / 1024.0);
-        i32 bar_y = (i32)(66.0 - fill);
-
-        overlay_cursor_image(intfani3, rb1,
-                             0, bar_y, 9, 0x42, 0x1F, bar_y + 0x194);
-        overlay_cursor_image(intfani3, gc,
-                             0, bar_y, 9, 0x42, 0x1F, bar_y + 0x194);
-    }
-    g_cached_health = cur_health;
-
-    /* Weapon/special mode icon */
-    if (g_player_entity && *(i32 *)((u8 *)g_player_entity + 0xD60) != 0) {
-        overlay_cursor_image(intfani3, rb1, 0x0A, 0x1B, 0x22, 0x35, 0x18, 0x177);
-        overlay_cursor_image(intfani3, gc,  0x0A, 0x1B, 0x22, 0x35, 0x18, 0x177);
-    } else if (g_special_mode_active) {
-        overlay_cursor_image(intfani3, rb1, 0x0A, 0x00, 0x22, 0x1A, 0x18, 0x177);
-        overlay_cursor_image(intfani3, gc,  0x0A, 0x00, 0x22, 0x1A, 0x18, 0x177);
-    }
+    if (E32(g_player_entity, 0xD60))
+        overlay_cursor_image(intf, bg, 0x0A, 0x1B, 0x22, 0x35, 0x18, 0x177);
+    else if (g_special_mode_active)
+        overlay_cursor_image(intf, bg, 0x0A, 0x00, 0x22, 0x1A, 0x18, 0x177);
     g_cached_special_mode = g_special_mode_active;
 
-    /* Stamina bar: 98 pixels, scale = 98/1024 = 0.095703125 */
     {
-        f64 fill2 = (f64)g_score_counter * (98.0 / 1024.0);
-        f64 bar_val = 98.0 - fill2;
-        if (g_score_counter == 0x3FF && bar_val == 0.0) bar_val = 1.0;
-        i32 bar_y2 = (i32)bar_val;
-
-        overlay_cursor_image(intfani3, rb1,
-                             0x23, bar_y2, 0x55, 0x62, 0x0A, bar_y2 + 0x16C);
-        overlay_cursor_image(intfani3, gc,
-                             0x23, bar_y2, 0x55, 0x62, 0x0A, bar_y2 + 0x16C);
+        f64 v = 98.0 - (f64)g_score_counter * 0.095703125;
+        if (g_score_counter != 0x3FF && v == 0.0) v = 1.0;
+        i32 y2 = (i32)v;
+        overlay_cursor_image(intf, bg, 0x23, y2, 0x55, 0x62, 0x0A, y2 + 0x16C);
     }
     g_cached_score = g_score_counter;
 
-    if (g_player_movement_enabled)
-        hud_animate_ticker(1);  /* sub_45CAE8(1) */
-
-    /* Final blit to graphics context (mode==1 only, not render_mode 1) */
-    if (mode == 1 && g_render_mode_flag != 1 && g_viewport_active == 0) {
-        draw_image(g_graphics_context, gc, 0, 0x169, 0x46, 0x1E0, 0, 0x169);
-    }
-
-health_done:
+    if (lieu_player_blocked()) hud_animate_ticker(1);
+    /* mode 1: draw_image(graphics_context, game_context, ..) shows it at
+     * once; the port's next frame does. */
+done:
     g_cached_color_mode = g_color_mode;
 }
 
-/* sub_45D0BA @ 0x45D0BA — HUD combat/stamina meter indicator (right side).
- * Only active when render_mode_flag==1. Draws a 61-pixel vertical bar from
- * INTFANI3 onto render_buffer1, scaled by combat_meter/combat_meter_max ratio.
- * Dirty-check caches prevent redundant redraws. */
+/* sub_45D0BA @ 0x45D0BA: underwater only, the air canister at the bottom
+ * right and its 61 px bar (combat_meter / combat_meter_max). */
 static void hud_draw_mode_indicator(i32 mode) {
-    /* sub_45D0BA @ 0x45D0BA */
     extern u8 color_table[];
     if (g_hud_active == -1) return;
-
-    bmap_t *intfani3 = game_init_get_intfani3();
-    if (!intfani3) return;
-    intfani3->reserved_18 = (uintptr_t)color_table;
-
-    bmap_t *rb1 = game_init_get_render_buffer1();
-    bmap_t *gc = (bmap_t *)game_init_get_game_context();
-    if (!rb1 || !gc) return;
-
-    /* Dirty check */
-    if (g_combat_meter == g_cached_meter &&
-        g_color_mode == g_cached_color_mode2 &&
-        mode == 0) {
-        goto indicator_done;
-    }
-
-    /* Background frame for indicator area */
-    overlay_cursor_image(intfani3, rb1, 0x9D, 0, 0xBD, 0x54, 0x24C, 0x178);
-
-    /* Bar fill: 61 pixels, ratio = combat_meter / combat_meter_max */
+    bmap_t *intf = game_init_get_intfani3();
+    bmap_t *bg = hud_target();
+    if (!intf || !bg) return;
+    intf->reserved_18 = (uintptr_t)color_table;
+    if (g_combat_meter == g_cached_meter && g_color_mode == g_cached_color_mode2 && mode == 0)
+        goto done;
+    overlay_cursor_image(intf, bg, 0x9D, 0, 0xBD, 0x54, 0x24C, 0x178);
     if (g_combat_meter < 0) g_combat_meter = 0;
     {
-        f64 ratio = (g_combat_meter_max > 0)
-            ? (f64)g_combat_meter / (f64)g_combat_meter_max
-            : 0.0;
-        i32 bar_y = (i32)(61.0 - ratio * 61.0);
-
-        overlay_cursor_image(intfani3, rb1,
-                             9, bar_y + 0x36, 0x0C, 0x73, 0x24F, bar_y + 0x189);
+        f64 r = g_combat_meter_max > 0 ? (f64)g_combat_meter / (f64)g_combat_meter_max : 0.0;
+        i32 y = (i32)(61.0 - r * 61.0);
+        overlay_cursor_image(intf, bg, 9, y + 0x36, 0x0C, 0x73, 0x24F, y + 0x189);
     }
     g_cached_meter = g_combat_meter;
-
-    /* Blit composited region from render_buffer1 to game_context */
-    draw_image(gc, rb1, 0x24C, 0x178, 0x26C, 0x1CC, 0x24C, 0x178);
-
-indicator_done:
+done:
     g_cached_color_mode2 = g_color_mode;
 }
 
-/* update_player_interface @ 0x45D1F6 — HUD overlay controller.
- * Composites INTFANI3 health bar + mode indicator sprites onto game_context.
- * ECX=game_context bmap, EDX=mode (2=full init). */
-static void update_player_interface(void *ctx, i32 mode);
+/* update_player_interface @ 0x45D1F6: the frame, the air canister frame
+ * when underwater, then both gauges. mode 2 = full redraw. */
 
 /* Combat hooks: update_player_interface(game_context, 1) and the darkness
  * meter (score_counter, 0..0x3FF). */
-void scene_hud_refresh(void) { update_player_interface(game_init_get_game_context(), 1); }
+void scene_hud_refresh(void) { update_player_interface(1); }
 i32  scene_score_get(void)   { return g_score_counter; }
 void scene_score_set(i32 v)  { g_score_counter = v < 0 ? 0 : v > 0x3FF ? 0x3FF : v; }
 
-static void update_player_interface(void *ctx, i32 mode) {
-    /* update_player_interface @ 0x45D1F6 */
-    bmap_t *intfani3 = game_init_get_intfani3();
-    bmap_t *dst = (bmap_t *)ctx;
-    if (!intfani3 || !dst) return;
-
-    /* Primary HUD overlay — health bar area @ 0x45D205 */
-    overlay_cursor_image(intfani3, dst, 0x56, 0, 0x9C, 0x77, 0, 0x169);
-
-    /* Secondary indicator area — only when render_mode_flag == 1 */
-    if (g_render_mode_flag == 1) {
-        overlay_cursor_image(intfani3, dst, 0x9D, 0, 0xBD, 0x54, 0x24C, 0x178);
-    }
-
-    /* Health bar / stamina / weapon indicators */
-    hud_draw_health_bar(mode);  /* sub_45CD9C @ 0x45CD9C */
-
-    /* Combat meter indicator (right side) */
-    if (g_render_mode_flag == 1) {
-        hud_draw_mode_indicator(mode);  /* sub_45D0BA @ 0x45D0BA */
-    }
+static void update_player_interface(i32 mode) {
+    bmap_t *intf = game_init_get_intfani3();
+    bmap_t *bg = hud_target();
+    if (!intf || !bg) return;
+    overlay_cursor_image(intf, bg, 0x56, 0, 0x9C, 0x77, 0, 0x169);
+    if (g_render_mode_flag == 1)
+        overlay_cursor_image(intf, bg, 0x9D, 0, 0xBD, 0x54, 0x24C, 0x178);
+    hud_draw_health_bar(mode);
+    if (g_render_mode_flag == 1) hud_draw_mode_indicator(mode);
 }
 
 /* sub_45E070 @ 0x45E070 — screen light intensity map downsampler.
@@ -1928,10 +1800,11 @@ i32 scene_load_level(i32 level_id) {
     }
 
     /* -----------------------------------------------------------------
-     * Phase 17 — render_sprite_time_based_effect + sub_45619D
+     * Phase 17 — sub_45619D. render_sprite_time_based_effect @ 0x404F80
+     * (the 64x64 loading animation at (10,406) on the screen) is not
+     * needed: the port presents no frame while a level loads.
      * ----------------------------------------------------------------- */
-    print("scene: phase 17 — render_sprite_time_based_effect + sub_45619D\n");
-    render_sprite_time_based_effect();   /* sub_404F80 @ 0x404F80 */
+    print("scene: phase 17 — sub_45619D\n");
     build_nav_grid();                        /* sub_45619D @ 0x45619D */
     if (getenv("DKE_FLOORDBG") && g_world.world_controller) {
         const sol_limit_t *w = g_world.world_controller;
@@ -1987,8 +1860,8 @@ i32 scene_load_level(i32 level_id) {
     print("scene: phase 20 — clear bmaps + interface update\n");
     clear_bmap(g_graphics_context);                      /* ls_clear_bmap(graphics_context) @ 0x46E63B */
     clear_bmap(game_init_get_game_context());             /* ls_clear_bmap(game_context) @ 0x46E644 */
-    sub_45D27A(game_init_get_render_buffer1(), 1);        /* sub_45D27A(render_buffer1, 1) */
-    update_player_interface(game_init_get_game_context(), 2); /* update_player_interface @ 0x45D1F6 */
+    sub_45D27A(hud_target(), 1);                          /* sub_45D27A(render_buffer1, 1) */
+    update_player_interface(2);                           /* update_player_interface @ 0x45D1F6 */
     build_brightness_map();                     /* sub_45E070 @ 0x45E070 */
     composite_entity_pass(0);              /* sub_47674F @ 0x47674F */
 
@@ -2883,6 +2756,7 @@ i32 scene_render(system_t *sys) {
         static i32 n; extern void files_selftest(void);
         if (++n == atoi(getenv("DKE_SAVETEST"))) files_selftest();
     }
+    hud_draw_health_bar(0);                        /* sub_461468 @ 0x461AC0: sub_45CD9C(0) */
     combat_keys_latch(sys);                        /* process_input_command / _event */
     {
         /* Headless: DKE_FIGHT=<persona hex>[:<frame>] starts a fight. */
