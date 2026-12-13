@@ -564,13 +564,8 @@ static b8 game_load(i32 slot) {
     if (!ok) { free(s); return 0; }
 
     /* 0x43B9FF: sub_43A63D(0, -1) resets the game (script variables
-     * included), then sub_46E4A8 drops the level. A level already running
-     * is left to scene_load_level, like the menu's NEW GAME.
-     * TODO hook: scene_unload_level() (see report). */
-    if (state && state->current_level_id > 0) {
-        lieu_exit();
-        actor_release_companions();
-    }
+     * included), then sub_46E4A8 drops the level. */
+    if (state && state->current_level_id > 0) scene_unload_level();
     actor_new_game();
 
     /* Globals restored before the level loads (read pass). */

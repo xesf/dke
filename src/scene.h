@@ -22,6 +22,11 @@
  */
 i32 scene_load_level(i32 level_id);
 
+/* scene_release_level_resources_46E4A8: stop the room's script, empty the
+ * companion slots and free the room's world data, before another level
+ * loads. */
+void scene_unload_level(void);
+
 /*
  * scene_render — per-frame render of the currently loaded scene.
  *

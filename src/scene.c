@@ -2523,6 +2523,20 @@ static void scene_xform_fade(u32 *fb, i32 np) {
 }
 
 extern i32 lieu_game_exit_take(void);
+/* scene_release_level_resources_46E4A8 @ 0x46E4A8, the parts the port
+ * needs: the room's script stops, the companion slots empty, and the room's
+ * world data goes. scene_load_level's phase 8 mirrors the asm's
+ * "cmp world_controller, 0 / jnz skip", so without clearing it the next
+ * room silently keeps this room's boundary polygon, collision zones and
+ * camera regions (L02 was building a nav grid byte-identical to L01's). */
+void scene_unload_level(void) {
+    lieu_exit();
+    actor_release_companions();
+    g_player_seeded = 0;
+    world_free();
+    g_world_controller = NULL;
+}
+
 i32 scene_render(system_t *sys) {
     envfx_tick(system_get_gametime());             /* 0x42F565 */
     if (!state) return 0;
@@ -2702,18 +2716,7 @@ i32 scene_render(system_t *sys) {
         if (next >= 0 && next != g_scene_bg_level) {
             print("scene: CHANGEPIECE -> load level %d (entry %d)\n", next, entry);
             if (!g_screen_keep_black) screen_dissolve(500);   /* sub_44A58B loc_44BA83 */
-            lieu_exit();
-            actor_release_companions();            /* sub_46E4A8 */
-            g_player_seeded = 0;
-            /* Release the old room's world data (the engine's teardown
-             * sub_46E4A8 @ 0x46E4A8 does this before loading the target).
-             * scene_load_level's phase 8 mirrors the asm's
-             * "cmp world_controller, 0 / jnz skip", so without clearing it
-             * the new room silently keeps the previous room's boundary
-             * polygon, collision zones and camera regions — L02 was building
-             * a nav grid byte-identical to L01's. */
-            world_free();
-            g_world_controller = NULL;
+            scene_unload_level();
             scene_load_level(next);
             return 0;   /* new level loaded; resume next frame */
         }
