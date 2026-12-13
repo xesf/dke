@@ -545,8 +545,14 @@ static void play_movie_impl(const c8 *path) {
             }
         }
 
-        /* 0x431216 show_sbt: the line whose [start, end) holds this frame. */
+        /* 0x431216 show_sbt: the line whose [start, end) holds this frame.
+         * The text sits in the bar under the picture, which the frame blit
+         * does not touch: clear it first, as clear_sbt_32k @ 0x4311C4 does
+         * (ls_fill_rect 0,440..640,479, black) when a line ends. */
         if (sbt_n && graphic && graphic->front_buffer) {
+            i32 y0 = graphic->height * 440 / 480;
+            memset(graphic->front_buffer + (size_t)y0 * graphic->width, 0,
+                   (size_t)(graphic->height - y0) * graphic->width * sizeof(u32));
             i32 fno = first_frame + (i32)shown - 1;
             for (i32 k = 0; k < sbt_n; k++)
                 if (fno >= sbt[k].start && fno < sbt[k].end) {
