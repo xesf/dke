@@ -779,7 +779,7 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
       else { ln = 1.0/sqrt(ln); Lx*=ln; Ly*=ln; Lz*=ln; } }
 
     static mrw_vert_t P[MRB_MAX_VERTS];
-    static struct { const model_face_t *f; i32 base; i64 key; i32 z; i32 it; } F[MRB_MAX_FACES];
+    static struct { const model_face_t *f; i32 base; i64 key; i32 z; i32 it; u8 back; } F[MRB_MAX_FACES];
     i32 nv = 0, nf = 0;
 
     for (i32 it = 0; it < n_items; it++) {
@@ -817,8 +817,18 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
                 P[nv].shade = row > 63 ? 63 : row;
             }
         }
+        /* sub_420D80 culls a one-sided face by its stored normal against the
+         * eye in model space (the camera origin brought back through the
+         * item's transform), not by its screen winding: some faces are
+         * wound against their normal. */
+        f64 eye[3];
+        for (i32 r = 0; r < 3; r++)
+            eye[r] = -((f64)M[r * 3] * T[0] + (f64)M[r * 3 + 1] * T[1] + (f64)M[r * 3 + 2] * T[2]) / 16384.0;
         for (i32 f = 0; f < m->face_count && nf < MRB_MAX_FACES; f++, nf++) {
             const model_face_t *face = &m->faces[f];
+            const model_vec3_t *v0 = &m->vertices[face->i0];
+            F[nf].back = !face->two_sided &&
+                face->fn[0] * (eye[0] - v0->x) + face->fn[1] * (eye[1] - v0->y) + face->fn[2] * (eye[2] - v0->z) <= 0;
             F[nf].f = face;
             F[nf].base = base;
             F[nf].z = items[it].zval;
@@ -838,6 +848,7 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
         const model_face_t *face = F[i].f;
         i32 b = F[i].base;
         g_actor_z = F[i].z;
+        if (F[i].back) continue;
         const mrw_vert_t *va = &P[b + face->i0], *vb = &P[b + face->i1], *vc = &P[b + face->i2];
         mrw_vert_t flat[3];
         if (face->flat && items[F[i].it].light_s >= 0 &&
@@ -873,11 +884,8 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
                         ff.tu[q] = (u8)((i32)uu & 0xFF);
                         ff.tv[q] = (u16)(vv < 0 ? 0 : (i32)vv);
                     }
-                i64 cross_z = (i64)(tri[1]->sx - tri[0]->sx) * (i64)(tri[2]->sy - tri[0]->sy)
-                            - (i64)(tri[1]->sy - tri[0]->sy) * (i64)(tri[2]->sx - tri[0]->sx);
                 if (pal && grd && (face->tex || face->ramp || face->mat_base) &&
                     tri[0]->shade >= 0 && tri[1]->shade >= 0 && tri[2]->shade >= 0) {
-                    if (cross_z >= 0 && !face->two_sided) continue;
                     fill_tri_shaded(&ff, tri[0], tri[1], tri[2], fb, fb_w, fb_h, z_bmap, pal, grd);
                 } else {
                     mrw_draw_face(&ff, tri[0], tri[1], tri[2], fb, fb_w, fb_h, l_bmap, z_bmap,
@@ -889,9 +897,6 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
         if (pal && grd && (face->tex || face->ramp || face->mat_base) &&
             va->shade >= 0 && vb->shade >= 0 && vc->shade >= 0) {
             if (!va->vis && !vb->vis && !vc->vis) continue;
-            i64 cross_z = (i64)(vb->sx - va->sx) * (i64)(vc->sy - va->sy)
-                        - (i64)(vb->sy - va->sy) * (i64)(vc->sx - va->sx);
-            if (cross_z >= 0 && !face->two_sided) continue;
             fill_tri_shaded(face, va, vb, vc, fb, fb_w, fb_h, z_bmap, pal, grd);
             continue;
         }

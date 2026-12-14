@@ -555,7 +555,7 @@ i32 inv_give_all(void) {
         if (!r || r->nbobj <= 0) continue;
         c8 name[8];
         snprintf(name, sizeof(name), "OB%02d", id);
-        if (inv_add(name, r->nbobj, 1)) n++;
+        if (inv_add(name, r->nbobj, 0)) n++;   /* not new: they go on their own pages */
     }
     return n;
 }
@@ -1622,6 +1622,44 @@ static void inv_draw_ammo(u32 *fb, i32 fw, i32 fh, i32 k) {
     }
 }
 
+/* sub_416320 size 7: FONTE11 at half size, every glyph column and row pair
+ * folded onto one pixel, a plain colour; the pen moves w/2 + 2 (sub_416950).
+ * `abgr` is a framebuffer pixel. */
+static void inv_text_small(u32 *fb, i32 fw, i32 fh, i32 x, i32 y, const c8 *s, u32 abgr) {
+    const i32 *g = game_init_font_glyphs();
+    const u16 *mask = game_init_font_mask();
+    if (!g || !mask) return;
+    for (const u8 *p = (const u8 *)s; *p; p++) {
+        i32 gw = *p < 255 ? g[3 * *p + 2] : 0;
+        if (gw > 16) gw = 16;
+        for (i32 row = 0; row < 19; row++)
+            for (i32 col = 0; col < gw; col++) {
+                if (!(mask[19 * *p + row] & (1u << col))) continue;
+                i32 px = x + col / 2, py = y + row / 2;
+                if (px >= 0 && py >= 0 && px < fw && py < fh) fb[py * fw + px] = abgr;
+            }
+        x += gw / 2 + 2;
+    }
+}
+
+/* 0x10002D60: the selected window's item casts a drop shadow 8 px right
+ * and down, the background under it shaded at level 0x10. */
+static void inv_draw_model_shadowed(u32 *fb, i32 fw, i32 fh, i32 k) {
+    static u32 under[160 * 160];
+    static u8 cover[160 * 160];
+    i32 x0 = WIN_X[k], y0 = WIN_Y[k];
+    if (x0 + 160 > fw || y0 + 160 > fh) { inv_draw_model(&g_win_model[k], &S.win[k], k, 1); return; }
+    for (i32 v = 0; v < 160; v++) memcpy(under + v * 160, fb + (y0 + v) * fw + x0, 160 * 4);
+    inv_draw_model(&g_win_model[k], &S.win[k], k, 1);
+    for (i32 i = 0; i < 160 * 160; i++) cover[i] = fb[(y0 + i / 160) * fw + x0 + i % 160] != under[i];
+    inv_shade_t sh;
+    inv_shade_fit(&sh, 0x10, g_bg[0] ? g_bg[0]->palette : NULL);
+    for (i32 v = 8; v < 160; v++)
+        for (i32 u = 8; u < 160; u++)
+            if (!cover[v * 160 + u] && cover[(v - 8) * 160 + u - 8])
+                fb[(y0 + v) * fw + x0 + u] = inv_shade_px(&sh, under[v * 160 + u]);
+}
+
 static void inv_draw(const u32 *game_view) {
     u32 *fb = state->graphic.front_buffer;
     i32 fw = state->graphic.width, fh = state->graphic.height;
@@ -1637,21 +1675,37 @@ static void inv_draw(const u32 *game_view) {
     for (i32 k = 1; k <= 4; k++) {
         inv_window_t *w = &S.win[k];
         if (w->inv_index < 0) continue;
-        inv_draw_model(&g_win_model[k], w, k, k == S.sel);
+        if (k == S.sel) inv_draw_model_shadowed(fb, fw, fh, k);
+        else inv_draw_model(&g_win_model[k], w, k, 0);
         inv_draw_badges(fb, fw, fh, k);
         inv_draw_ammo(fb, fw, fh, k);
     }
-    /* 0x100039E0 Name list (every mode): every listable item, the 4 shown
-     * in windows darker, the selection darkest. */
-    for (i32 r = 0; r < S.count && r < 20; r++) {   /* 12 px rows: the system font is ~11 px tall */
-        i32 idx = inv_nth_listable(r);
-        if (idx < 0) break;
-        c8 nm[64];
-        inv_text_rec(g_names_txt, inv_name_id(g_inv[idx].name), nm, (i32)sizeof(nm));
-        if (!nm[0]) snprintf(nm, sizeof(nm), "%.4s", g_inv[idx].name);
-        u32 col = (r == S.scroll + S.sel - 1) ? 0xFF000000u
-                : (r >= S.scroll && r < S.scroll + 4) ? 0xFF3A3028u : 0xFF7A6A58u;   /* pale panel */
-        draw_text_tinted(font_handle, 48, 122 + r * 12, nm, col);
+    /* 0x100039E0 Name list: up to 20 names from the first window's item
+     * (scroll), 9 px apart from y 160 in the small font. The items shown in
+     * the windows sit on a band shaded at level 22 (44..122, y..y+8); the
+     * selection is written in colour 0x80, the rest in colour 0. In 16-bit
+     * mode sub_416950 turns those into 0 (black) and 576 / 1152 (RGB555 /
+     * RGB565 dark green). */
+    {
+        for (i32 r = 0; r < 20 && S.scroll + r < S.count; r++) {
+            i32 idx = inv_nth_listable(S.scroll + r);
+            if (idx < 0) break;
+            i32 y = 160 + r * 9;
+            i32 shown = 0;
+            for (i32 k = 1; k <= 4; k++) if (S.win[k].inv_index == idx) shown = 1;
+            if (shown) inv_shade_rect(fb, fw, 44, y, 122, y + 8, 22);
+            c8 nm[64];
+            inv_text_rec(g_names_txt, inv_name_id(g_inv[idx].name), nm, (i32)sizeof(nm));
+            if (!nm[0]) snprintf(nm, sizeof(nm), "%.4s", g_inv[idx].name);
+            inv_text_small(fb, fw, fh, 49, y, nm, idx == S.win[S.sel].inv_index ? 0xFF009200u : 0xFF000000u);
+        }
+        /* 0x10008AB9: the scroll thumb, atlas (103,114)-(120,177) keyed, at
+         * (14, 122 + rank * 180 / count) (0x10003010). */
+        if (S.count > 0 && S.mode != INV_MODE_PICKUP) {
+            i32 rank = S.scroll + S.sel - 1;
+            if (rank < 0) rank = 0;
+            inv_atlas_blit(fb, fw, fh, 103, 114, 120, 177, 14, 122 + rank * 180 / S.count, 1);
+        }
     }
     /* Description of the selection. */
     if (S.win[S.sel].inv_index >= 0) {
@@ -1687,7 +1741,7 @@ void inventory_screen_run(void) {
         sfx_pump();                                  /* music / voices keep playing */
         inv_input_t in = {0};
 #define EDGE(k) (sys->actions[k] && !prev[k])
-        in.esc = EDGE(27); in.back = EDGE(8); in.key_i = EDGE(105); in.f1 = EDGE(112);
+        in.esc = EDGE(27); in.back = EDGE(8); in.key_i = EDGE(105); in.f1 = EDGE(112) || EDGE(9);   /* F1; Tab and a pad's X too */
         in.left = EDGE(37); in.right = EDGE(39); in.up = EDGE(38); in.down = EDGE(40);
         in.pgup = EDGE(33); in.pgdn = EDGE(34); in.space = EDGE(32); in.enter = EDGE(13);
         in.digit = -1;
