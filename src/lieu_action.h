@@ -152,6 +152,7 @@ void lieu_action_run(u32 now_ms);
 i32 lieu_action_pending(void);
 void lieu_action_dump_heads(void);   /* debug: head of each pile */
 i32 lieu_action_count(i32 pile);
+const lieu_action_t *lieu_action_head(i32 pile);   /* debug panel */
 
 /*
  * Object timers (engine table object_timers @ 0x4FFB90, 20 slots of 16

@@ -80,4 +80,6 @@ void inv_restore(void);
 /* sub_42701B: run the inventory screen (blocking), then fold new items in. */
 void inventory_screen_open(void);
 
+i32 inv_give_all(void);   /* debug panel: every item, as new */
+
 #endif /* DKE_INVENTORY_H */

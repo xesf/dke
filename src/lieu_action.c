@@ -58,6 +58,11 @@ static u32 g_now_ms   = 0;
 
 i32 lieu_action_pending(void) { return g_pending; }
 
+/* The head of pile `p` (debug panel), or NULL. */
+const lieu_action_t *lieu_action_head(i32 p) {
+    return (p >= 0 && p < LA_PILE_COUNT && g_count[p] > 0) ? &g_pile[p][0] : NULL;
+}
+
 i32 lieu_action_count(i32 pile) {
     if (pile < 0 || pile >= LA_PILE_COUNT) return 0;
     return g_count[pile];

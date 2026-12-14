@@ -296,11 +296,12 @@ static int32_t on_key(const AInputEvent *e) {
     }
     case AKEYCODE_BUTTON_A:
     case AKEYCODE_DPAD_CENTER: set_key(32, down); set_key(13, down); return 1;   /* some pads send DPAD_CENTER (23) for it */
+    case AKEYCODE_BUTTON_THUMBL: set_key(192, down); return 1;   /* the debug panel */
     case AKEYCODE_BUTTON_THUMBR:
         if (s_system) s_system->mouse_left = down ? (s_system->mouse_left ? s_system->mouse_left : 2) : 0;
         return 1;
-    case AKEYCODE_BUTTON_L2:  s_key_l2 = down; set_key(113, s_key_l2 || s_trig_l); return 1;
-    case AKEYCODE_BUTTON_R2:  s_key_r2 = down; set_key(114, s_key_r2 || s_trig_r); return 1;
+    case AKEYCODE_BUTTON_L2:  s_key_l2 = down; set_key(121, s_key_l2 || s_trig_l); return 1;
+    case AKEYCODE_BUTTON_R2:  s_key_r2 = down; set_key(122, s_key_r2 || s_trig_r); return 1;
     default: break;
     }
     int vk = key_to_vk(k);
@@ -357,8 +358,8 @@ static int32_t on_motion(const AInputEvent *e) {
         float gas = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_GAS, 0);
         s_trig_l = (lt > brake ? lt : brake) > 0.5f;
         s_trig_r = (rt > gas ? rt : gas) > 0.5f;
-        set_key(113, s_key_l2 || s_trig_l);
-        set_key(114, s_key_r2 || s_trig_r);
+        set_key(121, s_key_l2 || s_trig_l);   /* F2 / F3 as the scene reads them */
+        set_key(122, s_key_r2 || s_trig_r);
         return 1;
     }
 

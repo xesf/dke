@@ -27,6 +27,8 @@ Arrow keys or WASD move, Shift runs, Space is the action key, `I` opens the inve
 
 Attacks need the weapon drawn (`C`) and the attack key held. The attack key is Ctrl, or `X` on macOS, where Ctrl+arrows are taken by Mission Control. With the default scheme Attack+Up/Left/Right strikes forward/left/right and Attack+Down parries. With the alternate scheme (PERSOS menu) Attack alone turns to the nearest enemy and picks the move. On the Vita: L = Shift, R = Ctrl (attack), Circle = `C`, Triangle = inventory, Square = Tab, Cross = Space/Enter, Start = Esc, Select = pause.
 
+The debug panel opens with `` ` `` (backquote, macOS) or the left stick press (L3) on an Android gamepad. It pauses the game and switches overlays on and off: floor and obstacles, script zones with their numbers, collision circles, and the script state (room, hero, zone, keys, queued actions). It can also hide shadows, textures, depth occlusion or objects, fix the camera, free the hero from script locks, give every item, and go to any room. Each switch starts from its `DKE_*` variable (`DKE_ZONEDBG`, `DKE_NOSHADOW`, `DKE_NOTEX`, `DKE_NOZ`, `DKE_NOOBJ`, `DKE_NOAUTOCAM`, `DKE_UNLOCK`).
+
 ## Compiling
 
 The project tries to be cross-platform with minimal dependencies to facilitate the compilation process on different platforms. Mac OS X and Windows are the main platforms we are targeting.

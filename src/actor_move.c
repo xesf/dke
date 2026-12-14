@@ -39,6 +39,7 @@
 #include "nav_grid.h"
 #include "lieu_action.h"
 #include "world.h"
+#include "debug.h"
 
 /* Engine globals the controller reads. Values are the ones the port runs
  * with until the systems that set them are ported. */
@@ -1471,7 +1472,7 @@ static void player_tick(void) {
     entity_t *p = g_player_entity;
     if (!p) return;
     combat_ai_cinematic();                                /* 0x466446 */
-    if (getenv("DKE_UNLOCK")) g_player_movement_locked = 0;
+    if (dbg_on(DBG_UNLOCK)) g_player_movement_locked = 0;
     if (E32(p, 0xCBC) != 0) { actor_walk_update(p); return; }
     if (!g_player_movement_locked) {
         /* 0x466884: COMBAT on a hero id (dword_4B219C) fights for the hero

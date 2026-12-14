@@ -82,6 +82,7 @@ app deletes them.
 | L1 | Shift | Run, sidestep |
 | R1 | Ctrl | Attack (with the D-pad) |
 | L2, R2 | F2, F3 | Save and load screens |
+| Left stick press (L3) | ` | Debug panel |
 | Start | Esc | Menu |
 | Select | P | Pause |
 | Right stick | Mouse | Move the pointer |

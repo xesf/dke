@@ -2742,3 +2742,54 @@ void lieu_debug_fight(i32 id, const c8 *clip) {
     print("debug: fight with persona %d at (%d,%d)\n", id, x, z);
 
 }
+
+/* -------------------------------------------------------------------------
+ * Debug panel (debug.c): the zones and the script state, read only. Not in
+ * the original.
+ * ---------------------------------------------------------------------- */
+i32 lieu_debug_zone(i32 i, i32 *cx, i32 *cz, i32 *sx, i32 *sz, i32 *active) {
+    if (i < 0 || i >= LIEU_ZONE_COUNT) return 0;
+    const zone_t *zn = &g_zones[i];
+    if (zn->center_x == -1 && !zn->entity) return 0;
+    i32 x = zn->center_x, z = zn->center_z;
+    if (zn->entity) {
+        const entity_t *e = (const entity_t *)zn->entity;
+        if (!EROOT(e)) return 0;
+        x = EROOT(e)->pos[0]; z = EROOT(e)->pos[2];
+    }
+    *cx = x; *cz = z; *sx = zn->size_x; *sz = zn->size_z; *active = zn->active;
+    return 1;
+}
+
+/* The zone the player stands in, any activity (no key edge consumed). */
+static i32 debug_zone_under_player(void) {
+    i32 px, pz;
+    if (!player_get_pos(&px, NULL, &pz)) return -1;
+    for (i32 i = 1; i < LIEU_ZONE_COUNT; i++) {
+        i32 cx, cz, sx, sz, act;
+        if (!lieu_debug_zone(i, &cx, &cz, &sx, &sz, &act)) continue;
+        if (g_zones[i].entity == g_player_entity) continue;
+        if (abs(cx - px) <= sx / 2 && abs(cz - pz) <= sz / 2) return i;
+    }
+    return -1;
+}
+
+i32 lieu_debug_lines(c8 (*out)[96], i32 max) {
+    i32 n = 0;
+    if (n < max) snprintf(out[n++], 96, "room %d  hero %d  zone %d  timers %d",
+                          g_lieu_level, (i32)LIEU_ST(g_lieu_state, ST_HERO), debug_zone_under_player(),
+                          lieu_timer_count());
+    if (n < max) snprintf(out[n++], 96, "key %d  pressed %d  blocked %d  busy %d  stance %d",
+                          g_action_key, g_action_pressed, g_player_blocked,
+                          (i32)LIEU_ST(g_lieu_state, 0x030), (i32)LIEU_ST(g_lieu_state, ST_COMBAT_STANCE));
+    for (i32 p = 0; p < 3 && n < max; p++) {
+        const lieu_action_t *h = lieu_action_head(p);
+        i32 c = lieu_action_count(p);
+        if (h && c > 0)
+            snprintf(out[n++], 96, "pile %d: %d queued, %s %.12s (actor %d, op %d)",
+                     p, c, lieu_action_name(h->type), h->name, h->actor, h->x);
+        else
+            snprintf(out[n++], 96, "pile %d: empty", p);
+    }
+    return n;
+}

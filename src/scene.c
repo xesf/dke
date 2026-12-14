@@ -37,6 +37,7 @@
 
 #include "gamma.h"
 #include "shadow.h"
+#include "debug.h"
 #include "envfx.h"
 #include "cjr.h"
 #include "libsys/audio/wav.h"
@@ -2158,8 +2159,66 @@ static void scene_draw_sol(const sol_limit_t *s, i32 y, u32 col) {
     }
 }
 
+/* Debug panel overlays (not in the original): the script zones with their
+ * numbers (yellow: always tested, orange: only on the action key), each
+ * party actor's collision circle (actor_collide: two bodies touch at 32400,
+ * so 16200 each), and the script state. */
+static void scene_debug_overlays(void) {
+    if (!g_proj_valid) return;
+    i32 floor = g_world.world_controller ? *(const i32 *)((const u8 *)g_world.world_controller + 0x1E0) : 0;
+    if (dbg_on(DBG_ZONES)) {
+        for (i32 i = 1; i < 41; i++) {
+            i32 cx, cz, w, d, act;
+            if (!lieu_debug_zone(i, &cx, &cz, &w, &d, &act)) continue;
+            i32 y = actor_floor_height(cx, cz, NULL);
+            if (!y) y = floor;
+            i32 xs[4] = { cx - w / 2, cx + w / 2, cx + w / 2, cx - w / 2 };
+            i32 zs[4] = { cz - d / 2, cz - d / 2, cz + d / 2, cz + d / 2 };
+            u32 col = act == 1 ? 0xFF00FFFFu : 0xFF0080FFu;
+            for (i32 k = 0; k < 4; k++) {
+                i32 x0, y0, x1, y1;
+                if (scene_project_world(xs[k], y, zs[k], &x0, &y0) &&
+                    scene_project_world(xs[(k + 1) & 3], y, zs[(k + 1) & 3], &x1, &y1))
+                    scene_draw_line(x0, y0, x1, y1, col);
+            }
+            i32 sx, sy;
+            if (scene_project_world(cx, y, cz, &sx, &sy)) {
+                c8 t[8];
+                snprintf(t, sizeof(t), "%d", i);
+                draw_text_at(font_handle, sx - 4, sy - 6, t, col);
+            }
+        }
+    }
+    if (dbg_on(DBG_COLL)) {
+        entity_t *who[3] = { g_player_entity, g_companion_entity, g_secondary_companion_entity };
+        for (i32 a = 0; a < 3; a++) {
+            entity_t *e = who[a];
+            if (!e || !EROOT(e)) continue;
+            i32 cx = EROOT(e)->pos[0], cz = EROOT(e)->pos[2];
+            i32 y = actor_floor_height(cx, cz, NULL);
+            i32 px = 0, py = 0, first = 1;
+            for (i32 k = 0; k <= 32; k++) {
+                f64 t = k * 6.283185307179586 / 32;
+                i32 sx, sy;
+                i32 vis = scene_project_world(cx + (i32)(16200 * cos(t)), y, cz + (i32)(16200 * sin(t)), &sx, &sy);
+                if (vis && !first) scene_draw_line(px, py, sx, sy, a ? 0xFFFF60FFu : 0xFF40FF40u);
+                px = sx; py = sy; first = !vis;
+            }
+        }
+    }
+    if (dbg_on(DBG_SCRIPT) && state && state->graphic.front_buffer) {
+        c8 lines[6][96];
+        i32 n = lieu_debug_lines(lines, 6);
+        u32 *fb = state->graphic.front_buffer;
+        i32 fw = state->graphic.width;
+        for (i32 y = 4; y < 8 + n * 16 && y < state->graphic.height; y++)
+            for (i32 x = 4; x < 470 && x < fw; x++) fb[y * fw + x] = 0xFF000000u | ((fb[y * fw + x] >> 2) & 0x3F3F3F);
+        for (i32 i = 0; i < n; i++) draw_text_at(font_handle, 8, 6 + i * 16, lines[i], 0xFFE0FFE0u);
+    }
+}
+
 static void scene_draw_zone_overlay(void) {
-    if (!getenv("DKE_ZONEDBG") || !g_proj_valid) return;
+    if (!dbg_on(DBG_FLOOR) || !g_proj_valid) return;
     i32 floor = g_world.world_controller ? *(const i32 *)((const u8 *)g_world.world_controller + 0x1E0) : 0;
     scene_draw_sol(g_world.world_controller, floor, 0xFF00FF00u);
     for (i32 i = 0; i < g_world.num_collisions; i++)
@@ -2360,9 +2419,9 @@ static i32 scene_collect_tree(obc_node_t *root, const ome_matr_t *matr, i32 zv, 
                 for (i32 k = 0; k < 9; k++)
                     it->m3[k] = scaled ? (i32)((i64)cur.m[k] * n->raw_60[3] / 0x100) : cur.m[k];
                 for (i32 k = 0; k < 3; k++) it->t[k] = cur.t[k];
-                it->zval = getenv("DKE_NOZ") ? -1 : zv;
+                it->zval = dbg_on(DBG_NOZ) ? -1 : zv;
                 it->light[0] = light[0]; it->light[1] = light[1]; it->light[2] = light[2];
-                it->light_s = getenv("DKE_NOTEX") ? -1 : light_s;
+                it->light_s = dbg_on(DBG_NOTEX) ? -1 : light_s;
             }
             n = n->child;
         }
@@ -2594,6 +2653,13 @@ i32 scene_render(system_t *sys) {
      * settles back to normal play. */
     if (g_ui_state == 10) g_ui_state = 2;
     else if (g_ui_state != 1) g_ui_state = 1;
+    /* ` or a pad's L3: the debug panel (not in the original). */
+    {
+        static i32 s_dbg_prev = 0;
+        i32 k = sys ? sys->actions[DBG_PANEL_KEY] : 0;
+        if (k && !s_dbg_prev && g_ui_state == 1 && !cjr_active()) debug_panel_run();
+        s_dbg_prev = sys ? sys->actions[DBG_PANEL_KEY] : 0;
+    }
     /* 'I' (process_menu): the inventory screen, when the player is free. */
     {
         static i32 s_i_prev = 0;
@@ -2709,6 +2775,10 @@ i32 scene_render(system_t *sys) {
     {
         i32 entry = 0;
         i32 next  = lieu_poll_level_change(&entry);
+        if (next < 0) {                                  /* the debug panel's "go to room" */
+            i32 g = debug_take_goto();
+            if (g > 0) next = g;
+        }
         if (next < 0 && getenv("DKE_GOTO")) {         /* test hook: force a room change */
             static i32 fired = 0;
             static i32 frames = 0;
@@ -2991,7 +3061,7 @@ i32 scene_render(system_t *sys) {
     /* Auto camera switch: pick the camera whose region contains the player
      * (dkev auto mode). Skipped while the script locked the camera (mode 2). */
     if (g_player_seeded && g_cam_region_count > 0 && !g_camera_forced && g_xf_mode == 0 &&
-        !getenv("DKE_NOAUTOCAM")) {
+        !dbg_on(DBG_NOAUTOCAM)) {
         i32 wantcam = scene_camera_for_position(g_player_wx, g_player_wz, g_scene_camera);
         if (wantcam >= 0 && wantcam != g_scene_camera) {
             print("scene: auto camera %d -> %d (player wX=%d wZ=%d)\n",
@@ -3105,7 +3175,7 @@ i32 scene_render(system_t *sys) {
         {
             const u8 *opal = g_scene_bg_bmap ? g_scene_bg_bmap->palette : NULL;
             const u8 *ogrd = (g_scene_grd_loaded && !getenv("DKE_NOGRD")) ? g_scene_grd : NULL;
-            for (i32 oi = 0; oi < OBJ_SLOTS && !getenv("DKE_NOOBJ"); oi++) {
+            for (i32 oi = 0; oi < OBJ_SLOTS && !dbg_on(DBG_NOOBJ); oi++) {
                 game_object_t *o = object_slot(oi);
                 if (!o || !o->root || (o->flags & OBJ_F_FREE)) continue;
                 /* Held by an actor: drawn with that actor. */
@@ -3142,7 +3212,7 @@ i32 scene_render(system_t *sys) {
             }
         }
         /* update_game_hud, first pass: each actor's shadow on the backdrop. */
-        if (g_scene_cfg.loaded && g_scene_camera < SCENE_MAX_CAMERAS && !getenv("DKE_NOSHADOW")) {
+        if (g_scene_cfg.loaded && g_scene_camera < SCENE_MAX_CAMERAS && !dbg_on(DBG_NOSHADOW)) {
             if (g_gamecfg.shadows == 0) g_gamecfg.shadows = 1;
             shadow_cam_t sc;
             for (i32 k = 0; k < 9; k++) sc.R[k] = g_proj_R[k];
@@ -3258,7 +3328,8 @@ i32 scene_render(system_t *sys) {
     }
 
     /* Debug (DKE_ZONEDBG): label the personas the LIEU script placed. */
-    if (getenv("DKE_ZONEDBG")) {
+    scene_debug_overlays();
+    if (dbg_on(DBG_FLOOR)) {
         i32 np = lieu_spawn_count();
         for (i32 i = 0; i < np; i++) {
             i32 wxt = 0, wzt = 0, pv = 0;

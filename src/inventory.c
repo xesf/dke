@@ -546,6 +546,20 @@ i32 inv_add_stack(const c8 *name) {
     return inv_add(name, r ? r->nbobj : 1, 0);
 }
 
+/* Debug panel (not in the original): every object OBJETS.CTX gives a
+ * quantity for, as a stack, shown as new on the next inventory screen. */
+i32 inv_give_all(void) {
+    i32 n = 0;
+    for (i32 id = 1; id < OBJ_RECORDS && id < 100; id++) {
+        const obj_record_t *r = obj_rec(id);
+        if (!r || r->nbobj <= 0) continue;
+        c8 name[8];
+        snprintf(name, sizeof(name), "OB%02d", id);
+        if (inv_add(name, r->nbobj, 1)) n++;
+    }
+    return n;
+}
+
 /* Names of the items held (autoplay). Returns the count written. */
 i32 inv_list(c8 (*out)[8], i32 max) {
     i32 n = 0;
