@@ -19,6 +19,7 @@
 #include "menu/screens.h"
 #include "sfx.h"
 #include "lieu_cb.h"
+#include "entity.h"
 
 /*
  * menu.c — Main menu skeleton (Slice B pass 1)
@@ -539,7 +540,16 @@ static void menu_dispatch(menu_t *menu) {
             break;
 
         case MENU_ACTION_RESUME:                   /* var_C 7: leave the menu */
-            if (menu->game_running) menu->state = MENU_STATE_LOADING;
+            if (!menu->game_running) break;
+            /* process_mainmenu, LABEL_238: leaving with the hero's vie (+0xAC -> +0x84) at 0
+             * or less, and no game loaded from FILES, runs sub_43A63D(-1, 1):
+             * a new game instead of going back to the dead one. */
+            if (g_player_entity && EDESC(g_player_entity) &&
+                *(const i32 *)(EDESC(g_player_entity) + 0x84) <= 0) {
+                print("menu: resume with the hero dead -> new game\n");
+                if (menu_new_game() != 0) { print("menu: scene_load_level failed\n"); break; }
+            }
+            menu->state = MENU_STATE_LOADING;
             break;
 
         case MENU_ACTION_QUIT:                     /* var_C 8: open the DIAB box */
