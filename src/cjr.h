@@ -24,6 +24,11 @@ i32  cjr_start(const c8 *game_path, i32 n, i32 now);
  * Returns 1 when the backdrop changed. */
 i32  cjr_tick(i32 now, u8 *pixels, i32 w, i32 h);
 
+/* dword_4FB1AC: the number of the animation playing (or last played), and
+ * dword_4FB1CC: the frame shown. */
+i32  cjr_number(void);
+i32  cjr_frame(void);
+
 /* bonus_mode_active. */
 b8   cjr_active(void);
 

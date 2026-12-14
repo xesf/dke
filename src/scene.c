@@ -2915,9 +2915,27 @@ i32 scene_render(system_t *sys) {
     if (!fb) return 0;
 
     /* Big animation (LIEU op 17, sub_454690): deltas land in the backdrop. */
-    if (cjr_active() && g_scene_bg_bmap && g_scene_bg_bmap->pixels)
+    if (cjr_active() && g_scene_bg_bmap && g_scene_bg_bmap->pixels) {
         cjr_tick(system_get_gametime(), (u8 *)g_scene_bg_bmap->pixels,
                  (i32)g_scene_bg_bmap->width, g_scene_bg_bmap->height);
+        /* 0x454731: animations 0 and 2 are the lift of room 10. Its car is
+         * floor zone 27 (render_buffer_pool[27], dword_4F91CC): the floor
+         * height follows the frame, falling faster and faster, and the
+         * hero and both companions are carried by the same amount. */
+        i32 an = cjr_number();
+        if ((an == 0 || an == 2) && g_world.num_stairs > 27 && g_world.stair_zones[27]) {
+            u8 *z = (u8 *)g_world.stair_zones[27];
+            f64 f = cjr_frame();
+            i32 before = *(i32 *)(z + 0x1EC);
+            i32 h = (i32)((f * (-0.065 * f - 0.03) - 820.0) * 600.0);
+            *(i32 *)(z + 0x1E0) = h;
+            *(i32 *)(z + 0x1EC) = h;
+            i32 d = before - h;
+            entity_t *who[3] = { g_player_entity, g_companion_entity, g_secondary_companion_entity };
+            for (i32 k = 0; k < 3; k++)
+                if (who[k] && EROOT(who[k])) EROOT(who[k])->pos[1] -= d;
+        }
+    }
 
     /* Step 1 — plain F blit as backdrop. */
     if (g_scene_bg_bmap && g_scene_bg_bmap->pixels && g_scene_bg_bmap->palette) {

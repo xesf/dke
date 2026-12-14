@@ -20,6 +20,7 @@ static i32  s_records;                   /* frame records found */
 static i32  s_t0;                        /* bonus_timer */
 static i32  s_last;                      /* dword_4FB1CC */
 static b8   s_active;
+static i32  s_num = -1;                  /* dword_4FB1AC */
 
 static i32 rd16(const u8 *p) { return (i16)(p[0] | (p[1] << 8)); }
 static u32 rd32(const u8 *p) { return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24); }
@@ -31,6 +32,8 @@ void cjr_stop(void) {
 }
 
 b8 cjr_active(void) { return s_active; }
+i32 cjr_number(void) { return s_num; }
+i32 cjr_frame(void) { return s_last; }
 
 void cjr_shift_time(i32 delta) { if (s_active) s_t0 += delta; }
 
@@ -65,6 +68,7 @@ i32 cjr_start(const c8 *game_path, i32 n, i32 now) {
     s_t0 = now;
     s_last = 0;
     s_active = 1;
+    s_num = n;
     return 1;
 }
 
