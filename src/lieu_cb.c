@@ -1491,6 +1491,7 @@ static i32 cb_divers(i32 op, i32 a, i32 b) {
     /* op 22 @ 0x447EAC — menu_gametime_5072C8 = now; sub_42E0E0(500);
      * sub_43E038(0,0) (native screen); update_display_state. Mode 0xE. */
     case 22:                                   /* 0x447EAC */
+        files_keep_game_frame();               /* the thumbnail: game_context, not the dissolved screen */
         screen_dissolve(500);
         menu_files_save_run();                 /* sub_43E038(0, 0) */
         return 0;

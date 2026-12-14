@@ -12,6 +12,7 @@
 #include "libsys/common.h"
 
 i32  menu_files_save_run(void);   /* sub_43E038(0, 0): save screen */
+void files_keep_game_frame(void);  /* keep the game frame for the next save thumbnail */
 i32  files_save_slot(i32 slot); /* headless save, 1 = ok */
 i32  files_load_slot(i32 slot); /* headless load (DKE_LOADGAME), 1 = ok */
 i32  menu_files_run(void);      /* sub_43E038: save / load; 1 = a game was loaded */

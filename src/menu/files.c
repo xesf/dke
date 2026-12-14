@@ -816,6 +816,17 @@ static void screen_free(void) {
     S = NULL;
 }
 
+/* game_context: the last game frame, kept before a transition (the save
+ * point's dissolve) blacks out the screen, for the thumbnail. */
+static u32 *s_game_frame;
+void files_keep_game_frame(void) {
+    if (!state || !state->graphic.front_buffer) return;
+    size_t n = (size_t)state->graphic.width * state->graphic.height;
+    free(s_game_frame);
+    s_game_frame = (u32 *)malloc(n * 4);
+    if (s_game_frame) memcpy(s_game_frame, state->graphic.front_buffer, n * 4);
+}
+
 /* sub_43E038. save_mode = !(mode & 1). Returns 1 after a load. */
 static i32 files_run(i32 save_mode) {
     if (!state || !state->graphic.front_buffer) return 0;
@@ -836,8 +847,10 @@ static i32 files_run(i32 save_mode) {
     u32 *game = NULL;
     if (save_mode) {
         game = (u32 *)malloc((size_t)fw * fh * 4);
-        if (game) memcpy(game, fb, (size_t)fw * fh * 4);
+        if (game) memcpy(game, s_game_frame ? s_game_frame : fb, (size_t)fw * fh * 4);
     }
+    free(s_game_frame);
+    s_game_frame = NULL;
 
 reopen:
     files_set_dir();
