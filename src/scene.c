@@ -2753,6 +2753,10 @@ i32 scene_render(system_t *sys) {
             player_input_t din = {0};
             player_input_update(&din, sys);
             advance = din.want_action;               /* mouse-left click edge */
+            /* Not in the original: Enter (a pad's A) skips the line too. */
+            static i32 s_enter_prev = 0;
+            if (sys->actions[13] && !s_enter_prev) advance = 1;
+            s_enter_prev = sys->actions[13];
         }
         if (getenv("DKE_AUTOADV")) {                  /* headless: auto-pace */
             static u32 s_next = 0;
