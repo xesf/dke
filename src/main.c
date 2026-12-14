@@ -226,6 +226,16 @@ i32 ls_main(system_t *system, c8 **argv) {
     state->game_path = ls_get_base_path();
     load_configuration(state);
     load_dke_config(state);
+    /* The title names the language being played (DKE.CFG Language, the
+     * dlg_lang_code order), not the first DIALOGUE folder of the install. */
+    {
+        static const game_type_e by_lang[] = { DKE_FR, DKE_UK, DKE_US, DKE_DE, DKE_IT, DKE_SP, DKE_JP };
+        i32 l = state->language_id;
+        if (l >= 0 && l < (i32)(sizeof(by_lang) / sizeof(by_lang[0]))) {
+            system->title = (c8 *)get_game_title(by_lang[l]);
+            snprintf(state->title, 64, "%s", system->title);
+        }
+    }
     b8 first_run = !gamecfg_exists();
     gamecfg_load();                            /* config_load_gamedke_cfg_45AE70 */
 
