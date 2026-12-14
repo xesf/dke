@@ -158,6 +158,8 @@ void menu_update(menu_t *menu, system_t *sys);
  * Calls blit_bmap_to_framebuffer for backdrop then draw_text_at for labels.
  */
 void menu_render(menu_t *menu, system_t *sys);
+/* Replay the menu's reveal over the current screen (back from the game). */
+void menu_intro_restart(void);
 
 /*
  * process_mainmenu — 00437EB7: returns the menu state (0=MAIN, 2=QUIT).

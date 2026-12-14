@@ -28,6 +28,9 @@ void ls_shut_movie(void);
 /* skeleton — logs and returns without decoding. */
 void ls_play_movie(const c8 *path);
 
+/* The last frame of the last movie played (NULL before any), w x h. */
+const u32 *ls_movie_last_frame(i32 *w, i32 *h);
+
 /*
  * Per-movie options for the next ls_play_movie call (reset after it).
  *   ls_set_movie_subtitles  0x432799: text callback, called every frame with the

@@ -12,6 +12,9 @@
 #include "audio/audio.h"
 #include "../state.h"
 
+static u32 *s_last;                 /* the last movie frame (game_context) */
+static i32  s_last_w, s_last_h;
+
 /* seb_* sub-allocator state (originals: _allocation_size, _number_allocations,
  * dword_508E30[]) */
 #define SEB_MAX_ALLOCS  256
@@ -605,7 +608,19 @@ static void play_movie_impl(const c8 *path) {
         }
     }
 
-    /* cine_clear_movie_background: zero front_buffer after playback */
+    /* cine_clear_movie_background: zero front_buffer after playback. The
+     * original clears the screen surface only; the movie's last frame stays
+     * in game_context, which the main menu's reveal slides over. */
+    if (graphic && graphic->front_buffer) {
+        size_t n = (size_t)graphic->width * graphic->height;
+        if (s_last_w != graphic->width || s_last_h != graphic->height) {
+            free(s_last);
+            s_last = (u32 *)malloc(n * sizeof(u32));
+            s_last_w = s_last ? graphic->width : 0;
+            s_last_h = s_last ? graphic->height : 0;
+        }
+        if (s_last) memcpy(s_last, graphic->front_buffer, n * sizeof(u32));
+    }
     if (graphic && graphic->front_buffer) {
         memset(graphic->front_buffer, 0,
                (size_t)(graphic->width * graphic->height) * sizeof(u32));
@@ -620,6 +635,12 @@ static void play_movie_impl(const c8 *path) {
 
 /* The frame correction (gamma.h) does not apply to movies: they have their
  * own, ls_set_movie_correction. */
+const u32 *ls_movie_last_frame(i32 *w, i32 *h) {
+    if (w) *w = s_last_w;
+    if (h) *h = s_last_h;
+    return s_last;
+}
+
 void ls_play_movie(const c8 *path) {
     gamma_bypass(1);
     play_movie_impl(path);

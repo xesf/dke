@@ -96,7 +96,11 @@ static void fade_scan_offsets(bmap_t *bmap, i32 *row_offsets,
 static i32   g_wipe_off[480];                         /* var_790 */
 static i32   g_wipe_lo, g_wipe_hi;                    /* var_4B48 / var_4B5C */
 static i32   g_intro_on;
+static i32   g_intro_ready;                           /* the seams were found */
+static i32   g_intro_from_game;                       /* back from the game by Esc */
 static u32   g_intro_t0;
+static u32  *g_intro_under;                           /* game_context as the menu opened */
+static i32   g_intro_under_w, g_intro_under_h;
 static wav_t g_intro_wav;
 
 static inline u32 pal_rgb(const u8 *pal, u8 idx) {
@@ -141,6 +145,22 @@ static i32 intro_render(menu_t *menu, u32 *fb, i32 fb_w, i32 fb_h) {
     u32 now = ls_tick();
     if (!g_intro_t0) {
         g_intro_t0 = now ? now : 1;
+        /* 0x438790..0x43883A: the halves slide in over game_context as it
+         * is, the last frame of the intro movie or the game left by Esc
+         * (remapped to the menu palette in 8-bit mode only). */
+        if (g_intro_under_w != fb_w || g_intro_under_h != fb_h) {
+            free(g_intro_under);
+            g_intro_under = (u32 *)malloc((size_t)fb_w * fb_h * sizeof(u32));
+            g_intro_under_w = fb_w; g_intro_under_h = fb_h;
+        }
+        if (g_intro_under) {
+            i32 mw, mh;
+            const u32 *mv = ls_movie_last_frame(&mw, &mh);
+            if (!g_intro_from_game && mv && mw == fb_w && mh == fb_h)
+                memcpy(g_intro_under, mv, (size_t)fb_w * fb_h * sizeof(u32));
+            else
+                memcpy(g_intro_under, fb, (size_t)fb_w * fb_h * sizeof(u32));
+        }
         if (!g_intro_wav.samples && state && state->game_path) {
             c8 p[512];
             snprintf(p, sizeof(p), "%s/wav/ANIMS/INVENT1.WAV", state->game_path);
@@ -149,6 +169,7 @@ static i32 intro_render(menu_t *menu, u32 *fb, i32 fb_w, i32 fb_h) {
         if (g_intro_wav.samples) sfx_ui_play(&g_intro_wav, 0, 0);
     }
     u32 dt = now - g_intro_t0;
+    if (g_intro_under) memcpy(fb, g_intro_under, (size_t)fb_w * fb_h * sizeof(u32));
     if (dt < INTRO_WIPE_MS) {
         intro_wipe(fb, fb_w, fb_h, spr, pal, (f64)dt / INTRO_WIPE_MS);
         return 1;
@@ -416,6 +437,7 @@ void menu_init(menu_t *menu) {
             if (ob->pixels && ob->width > 0 && ob->height > 0) {
                 fade_scan_offsets(ob, g_wipe_off, &g_wipe_lo, &g_wipe_hi);
                 g_intro_on = 1;
+                g_intro_ready = 1;
                 g_intro_t0 = 0;
             }
         } else {
@@ -654,6 +676,14 @@ void menu_update(menu_t *menu, system_t *sys) {
     if (menu->hovered_item != prev_hovered) menu->dirty = 1;
 }
 
+/* process_mainmenu runs its reveal on every entry, from the game too. */
+void menu_intro_restart(void) {
+    if (!g_intro_ready) return;
+    g_intro_from_game = 1;
+    g_intro_on = 1;
+    g_intro_t0 = 0;
+}
+
 // 00437EB7 (render phase — draw_image + text overlay)
 void menu_render(menu_t *menu, system_t *sys) {
     /* Sub-screens are modal; they draw over the frame buffer and the menu
@@ -685,7 +715,7 @@ void menu_render(menu_t *menu, system_t *sys) {
     i32  fb_w = state->graphic.width;
     i32  fb_h = state->graphic.height;
 
-    if (menu->backdrop_bmap && menu->backdrop_palette) {
+    if (menu->backdrop_bmap && menu->backdrop_palette && !g_intro_on) {
         i32 bmp_w = (i32)menu->backdrop_bmap->width;
         i32 bmp_h = menu->backdrop_bmap->height;
         i32 off_x = (fb_w > bmp_w) ? (fb_w - bmp_w) / 2 : 0;

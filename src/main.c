@@ -367,6 +367,7 @@ i32 ls_main(system_t *system, c8 **argv) {
                 menu.hovered_item = 6;               /* var_4AEC = 6: resume */
                 menu.dirty = 1;
                 menu.startup_frames_remaining = 15;  /* re-arm click grace */
+                menu_intro_restart();
             }
         } else {
             menu_render(&menu, system);
