@@ -76,7 +76,7 @@ app deletes them.
 |---|---|---|
 | D-pad, left stick | Arrows | Walk, turn, menu selection |
 | A | Space and Enter | Action, talk, OK |
-| B | C | Draw or sheathe the weapon |
+| B | C, or Esc in menus | Draw or sheathe the weapon; back in menus and screens |
 | X | Tab | Walk set |
 | Y | I | Inventory |
 | L1 | Shift | Run, sidestep |

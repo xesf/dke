@@ -345,6 +345,7 @@ i32 ls_main(system_t *system, c8 **argv) {
         system->timer.tick = ls_tick();
         ls_update_events(system);
 
+        ui_set_main_menu(menu.state != MENU_STATE_LOADING);
         /* Update hover / keyboard nav state */
         menu_update(&menu, system);
 

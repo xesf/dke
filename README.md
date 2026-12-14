@@ -45,7 +45,7 @@ The project tries to be cross-platform with minimal dependencies to facilitate t
 
 > make android-install
 
-Builds `platforms/android/build/dke.apk` with the Android SDK and NDK and installs it with `adb`. Copy the game data to the device as described in [platforms/android/README.md](platforms/android/README.md). On a gamepad: A = Space/Enter, B = `C`, X = Tab, Y = inventory, L1 = Shift, R1 = Ctrl (attack), L2/R2 = save/load, Start = Esc, Select = pause, right stick = mouse pointer, R3 = left click.
+Builds `platforms/android/build/dke.apk` with the Android SDK and NDK and installs it with `adb`. Copy the game data to the device as described in [platforms/android/README.md](platforms/android/README.md). On a gamepad: A = Space/Enter, B = `C` (Esc in menus), X = Tab, Y = inventory, L1 = Shift, R1 = Ctrl (attack), L2/R2 = save/load, Start = Esc, Select = pause, right stick = mouse pointer, R3 = left click.
 
 ## Releases
 

@@ -30,6 +30,7 @@
 
 #include "gamma.h"
 #include "envfx.h"
+extern int ui_back_is_esc(void);   /* pause.c: a menu or screen has the input */
 #include "../system.h"
 #include "../common.h"
 #include "../vclock.h"
@@ -261,7 +262,6 @@ static int key_to_vk(int32_t k) {
     case AKEYCODE_PAGE_DOWN: return 34;
     case AKEYCODE_BUTTON_X: return 9;
     case AKEYCODE_BUTTON_Y: return 105;
-    case AKEYCODE_BUTTON_B: return 0x43;
     case AKEYCODE_BUTTON_L1: return 0x10;
     case AKEYCODE_BUTTON_R1: return 0x11;
     case AKEYCODE_BUTTON_START: return 27;
@@ -275,6 +275,9 @@ static int32_t on_key(const AInputEvent *e) {
     int32_t action = AKeyEvent_getAction(e);
     if (action != AKEY_EVENT_ACTION_DOWN && action != AKEY_EVENT_ACTION_UP) return 0;
     int down = action == AKEY_EVENT_ACTION_DOWN;
+    /* A held key repeats its DOWN event: the state is already set, and a
+     * repeat would set a key a screen cleared when it closed. */
+    if (down && AKeyEvent_getRepeatCount(e) > 0) return 1;
     if (k == AKEYCODE_VOLUME_UP || k == AKEYCODE_VOLUME_DOWN || k == AKEYCODE_VOLUME_MUTE) return 0;
 
     switch (k) {
@@ -282,6 +285,15 @@ static int32_t on_key(const AInputEvent *e) {
     case AKEYCODE_DPAD_DOWN:  s_dpad[PAD_DOWN] = down;  update_arrows(); return 1;
     case AKEYCODE_DPAD_LEFT:  s_dpad[PAD_LEFT] = down;  update_arrows(); return 1;
     case AKEYCODE_DPAD_RIGHT: s_dpad[PAD_RIGHT] = down; update_arrows(); return 1;
+    case AKEYCODE_BUTTON_B: {
+        /* Back (Esc) in menus and screens, draw / sheathe (C) in play. The
+         * key chosen at the press is the one released. */
+        static int held;
+        if (down && !held) held = ui_back_is_esc() ? 27 : 0x43;
+        if (held) set_key(held, down);
+        if (!down) held = 0;
+        return 1;
+    }
     case AKEYCODE_BUTTON_A:
     case AKEYCODE_DPAD_CENTER: set_key(32, down); set_key(13, down); return 1;   /* some pads send DPAD_CENTER (23) for it */
     case AKEYCODE_BUTTON_THUMBR:

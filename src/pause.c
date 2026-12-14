@@ -89,12 +89,19 @@ void game_time_freeze(i32 ctx) {
     }
 }
 
+static i32 s_ui_main_menu, s_ui_screens;
+void ui_set_main_menu(i32 showing) { s_ui_main_menu = showing; }
+void ui_screen_enter(void) { s_ui_screens++; }
+void ui_screen_leave(void) { if (s_ui_screens > 0) s_ui_screens--; }
+i32  ui_back_is_esc(void) { return s_depth > 0 || s_ui_main_menu || s_ui_screens > 0; }
+
 /* Shared body of 0x4064C3 (reload = 0) and 0x4067EA (reload = 1). */
 static void thaw(i32 refresh_clock, i32 ctx, i32 reload) {
     if (!state) return;
     if (!s_depth) { s_time_delta = 0; return; }
     --s_depth;
     lieu_swallow_action_key();
+    state->system.actions[27] = 0;   /* the Esc that closed the screen does not open the menu */
     if (s_depth < TIMER_STACK && s_ctx[s_depth] != ctx && state->debug_enabled)
         print("pause: restore_display_mode: mismatched context %d (opened as %d)\n", ctx, s_ctx[s_depth]);
     if (!s_time_delta || s_depth) return;

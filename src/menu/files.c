@@ -54,6 +54,7 @@
 #include "obc.h"
 #include "inventory.h"
 #include "lieu_cb.h"
+#include "pause.h"
 #include "lieu_action.h"
 #include "screens.h"
 #include "libsys/common.h"
@@ -803,6 +804,7 @@ static i32 confirm_overwrite(void) {
     #undef EDGE
     while (!sys->quit && (sys->mouse_left || sys->mouse_right)) { ls_update_events(sys); ls_delay(10); }
     lieu_swallow_action_key();
+    sys->actions[27] = 0;                           /* nor its Esc the menu */
     memcpy(fb, under, (size_t)fw * fh * 4);
     free(under);
     f_free_bmap(box);
@@ -934,6 +936,7 @@ reopen:
     /* 0x43EF8B: wait for the buttons to come up. */
     while (!sys->quit && (sys->mouse_left || sys->mouse_right)) { ls_update_events(sys); ls_delay(10); }
     lieu_swallow_action_key();
+    sys->actions[27] = 0;                           /* nor its Esc the menu */
     f_free_bmap(S->logo); S->logo = NULL;           /* 0x43EF76 */
 
     if (result != 11) { screen_free(); free(game); return 0; }
@@ -991,10 +994,16 @@ void files_selftest(void) {
 
 /* Main menu FILES (sub_43E038(1, 1)) and in-game F3 (sub_43E038(1, 0)). */
 i32 menu_files_run(void) {
-    return files_run(0);
+    ui_screen_enter();
+    i32 r = files_run(0);
+    ui_screen_leave();
+    return r;
 }
 
 /* In-game F2: sub_43E038(0, 0). */
 i32 menu_files_save_run(void) {
-    return files_run(1);
+    ui_screen_enter();
+    i32 r = files_run(1);
+    ui_screen_leave();
+    return r;
 }
