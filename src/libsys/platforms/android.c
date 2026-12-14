@@ -282,7 +282,8 @@ static int32_t on_key(const AInputEvent *e) {
     case AKEYCODE_DPAD_DOWN:  s_dpad[PAD_DOWN] = down;  update_arrows(); return 1;
     case AKEYCODE_DPAD_LEFT:  s_dpad[PAD_LEFT] = down;  update_arrows(); return 1;
     case AKEYCODE_DPAD_RIGHT: s_dpad[PAD_RIGHT] = down; update_arrows(); return 1;
-    case AKEYCODE_BUTTON_A:   set_key(32, down); set_key(13, down); return 1;
+    case AKEYCODE_BUTTON_A:
+    case AKEYCODE_DPAD_CENTER: set_key(32, down); set_key(13, down); return 1;   /* some pads send DPAD_CENTER (23) for it */
     case AKEYCODE_BUTTON_THUMBR:
         if (s_system) s_system->mouse_left = down ? (s_system->mouse_left ? s_system->mouse_left : 2) : 0;
         return 1;
