@@ -2283,10 +2283,16 @@ i32 lieu_action_dispatch(lieu_action_t *n, u32 now_ms) {
     case LA_DIVERSEMPILE:                      /* case 37 @ 0x44CC77 */
         if (n->x == 42) return lieu_hero_transform(n);
 
-        /* dkev completes the node BEFORE the call; nothing in sub_446E19
-         * queues, so calling first and returning 1 is equivalent. */
-        cb_divers(n->x, n->y, n->z);
-        return 1;
+        /* dkev completes the node BEFORE the call (sub_4442EE, then
+         * sub_446E19). It matters: op 22 saves the game from inside the
+         * call, and a node still at the head would be saved with it and
+         * open the save screen again on load. 0 = already completed. */
+        {
+            i32 op = n->x, a = n->y, b = n->z;
+            lieu_action_done(n);
+            cb_divers(op, a, b);
+        }
+        return 0;
 
     /* 15-18, 25, 29-31, 34 (DIRECPERSO..DISTANCE, PRINT, RANDOM, SELECTPILE,
      * ONJOINDRE, DIVERS): the default case, done at once. Already covered by

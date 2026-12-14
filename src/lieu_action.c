@@ -250,6 +250,14 @@ void lieu_piles_load(const u8 *in, const i32 st[7]) {
             a->slot74 = (v >= LA_VARS && v < LA_VARS + 0xFA0) ? lieu_state_slot((i32)(v - LA_VARS)) : NULL;
         }
     }
+    /* Saves the port wrote before DIVERSEMPILE completed ahead of its call
+     * hold the save point's own "open the save screen" (DIVERS 22) at a
+     * head: the original never saves it, so drop it. */
+    for (i32 p = 0; p < LA_PILE_COUNT; p++)
+        if (g_count[p] > 0 && g_pile[p][0].type == LA_DIVERSEMPILE && g_pile[p][0].x == 22) {
+            for (i32 i = 0; i < g_count[p] - 1; i++) g_pile[p][i] = g_pile[p][i + 1];
+            g_pile[p][--g_count[p]].type = -1;
+        }
     g_pending = g_count[0] > 0 && g_pile[0][0].type != -1;
 }
 
