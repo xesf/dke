@@ -472,6 +472,19 @@ static void menu_release_cursors(menu_t *menu) {
     }
 }
 
+/* sub_43A63D(1, -1): New Game drops the level being played
+ * (scene_release_level_resources_46E4A8) and game_init_46BEEB rebuilds the
+ * hero and persona records and the ability flags, so nothing of a game
+ * loaded or played before leaks into the new one. */
+i32 menu_new_game(void) {
+    if (state && state->current_level_id > 0) scene_unload_level();
+    actor_desc_reset();                                   /* 0x46C10C..0x46C219 */
+    memset(game_init_ability_bytes(), 0, 0xD2);           /* byte_4DCCC0 */
+    menu_dial_log_load(NULL, 0);                          /* dword_4B787C = 0 */
+    actor_new_game();
+    return scene_load_level(state->first_room);
+}
+
 /*
  * menu_dispatch — central action router for both mouse and keyboard.
  * Called when selected_item is set. Routes action_code → state transitions
@@ -493,8 +506,7 @@ static void menu_dispatch(menu_t *menu) {
     switch (act) {
         case MENU_ACTION_NEW_GAME:                 /* sub_43A63D(1, -1) */
             print("menu: starting new game (level=%d)\n", state->first_room);
-            actor_new_game();
-            if (scene_load_level(state->first_room) == 0) {
+            if (menu_new_game() == 0) {
                 menu->state = MENU_STATE_LOADING;
                 menu->game_running = 1;
             } else {

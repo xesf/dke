@@ -153,6 +153,7 @@ i32 actor_corridor_blocked(const i32 *from, const i32 *to);
  * script action piles and run the player's controller. */
 void actor_frame(u32 now_ms);
 
+void actor_desc_reset(void);
 /* sub_43A63D: reset actor globals for a new game. */
 void actor_new_game(void);
 

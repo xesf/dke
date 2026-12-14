@@ -169,3 +169,6 @@ i32 process_mainmenu(menu_t *menu);
  * Call once after the menu loop exits.
  */
 void menu_release(void);
+
+/* New Game from the menu: reset the game, then load the first room. */
+i32 menu_new_game(void);

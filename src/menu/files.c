@@ -605,7 +605,13 @@ static b8 game_load(i32 slot) {
     /* 0x43D20A: scene_load_level_46DFEC(world_state), with dword_4B476C
      * set: the room's INIT is told it is a reload and arms nothing. */
     i32 level = s->world_state;
-    lieu_set_reload(1);
+    /* Port saves written before the zones and piles were stored carry zeros
+     * there (the original always fills them): such a room runs its INIT as a
+     * fresh entry instead, or it comes back with no zone and no exit. */
+    b8 legacy = 1;
+    for (i32 i = 0; i < (i32)sizeof(s->zones) && legacy; i++) if (s->zones[i]) legacy = 0;
+    if (legacy) print("files: slot %d predates zones in saves, room %d re-runs its INIT\n", slot, level);
+    lieu_set_reload(!legacy);
     if (level <= 0 || level > 99 || scene_load_level(level) != 0) {
         lieu_set_reload(0);
         print("files: scene_load_level(%d) failed\n", level);
@@ -616,7 +622,7 @@ static b8 game_load(i32 slot) {
 
     /* sub_448F4D skips its clears on a loaded game (0x449094 ->
      * 0x449245): every timer, the piles and the zones stay as read. */
-    {
+    if (!legacy) {
         u32 now = state ? state->current_game_time : 0;
         lieu_timer_remove(-1);
         lieu_timers_load((const i32 (*)[3])s->timer, s->ntimers, now);
@@ -678,7 +684,7 @@ static b8 game_load(i32 slot) {
     }
 
     /* The zones last: their actors must be back (0x43B19F). */
-    lieu_zones_load(s->zones);
+    if (!legacy) lieu_zones_load(s->zones);
 
     /* Inventory tables, then the equipped item back in hand (sub_426D2C). */
     inv_load_state(&s->iv);

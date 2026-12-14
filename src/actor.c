@@ -70,7 +70,9 @@ static u32 now_ms(void) { return state ? state->current_game_time : 0; }
  * Tables
  * ========================================================================= */
 
-void actor_tables_reset(void) {
+/* The hero and persona records (0x46C10C..0x46C219); game_init_46BEEB
+ * rebuilds them for every new game (sub_43A63D). */
+void actor_desc_reset(void) {
     /* 0x46C10C: four hero records, stride 0x318 */
     memset(g_hero_desc, 0, sizeof(g_hero_desc));
     for (i32 i = 0; i < HERO_COUNT; i++) {
@@ -81,6 +83,10 @@ void actor_tables_reset(void) {
     memset(g_persona_desc, 0, sizeof(g_persona_desc));
     for (i32 i = 0; i < PERSONA_COUNT; i++)
         for (i32 j = 0; j < 0x1F; j++) *(i32 *)&g_persona_desc[i].raw[4 + j * 4] = -1;
+}
+
+void actor_tables_reset(void) {
+    actor_desc_reset();
     /* 0x46C23C: memset(companion_entity, 0, 8) */
     g_companion_entity = NULL;
     g_secondary_companion_entity = NULL;
