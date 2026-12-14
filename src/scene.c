@@ -761,14 +761,15 @@ static i32 scene_load_camera_backdrop(i32 level_id, i32 camera) {
     {
         c8 gp[80], host[512];
         const c8 *base = (state && state->game_path) ? state->game_path : ".";
-        i32 st = lieu_room_state(), found = 0;
-        if (st > 0) {
-            scene_layer_vpath(gp, sizeof(gp), "PAL", 'F', level_id, camera, st, "GRD");
-            found = ls_resolve_path(base, gp, host, (i32)sizeof(host)) != NULL;
+        /* L<state>, else L0 (sub_46C930). ls_resolve_path names a file
+         * whether or not it exists: only opening it tells. */
+        i32 st = lieu_room_state();
+        FILE *gf = NULL;
+        for (i32 s = st > 0 ? st : 0; s >= 0 && !gf; s = s ? 0 : -1) {
+            scene_layer_vpath(gp, sizeof(gp), "PAL", 'F', level_id, camera, s, "GRD");
+            if (ls_resolve_path(base, gp, host, (i32)sizeof(host))) gf = fopen(host, "rb");
         }
-        if (!found) scene_layer_vpath(gp, sizeof(gp), "PAL", 'F', level_id, camera, 0, "GRD");
-        if (found || ls_resolve_path(base, gp, host, (i32)sizeof(host))) {
-            FILE *gf = fopen(host, "rb");
+        {
             if (gf) {
                 size_t n = fread(g_scene_grd, 1, sizeof(g_scene_grd), gf);
                 fclose(gf);
