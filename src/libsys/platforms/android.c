@@ -284,7 +284,15 @@ static int32_t on_key(const AInputEvent *e) {
     default: break;
     }
     int vk = key_to_vk(k);
-    if (!vk) return 0;
+    if (!vk) {
+        /* Name each unknown button once in logcat, to tell what a pad sends. */
+        static unsigned char seen[512];
+        if (down && k >= 0 && k < 512 && !seen[k]) {
+            seen[k] = 1;
+            __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "input: key code %d has no mapping", k);
+        }
+        return 0;
+    }
     set_key(vk, down);
     return 1;
 }
