@@ -42,6 +42,11 @@ i32  shadow_level(const entity_t *e, i32 setting, b8 underwater);
 void shadow_draw(entity_t *e, i32 level, const shadow_cam_t *cam, const i32 light[3], i32 light_s,
                  u32 *fb, i32 fb_w, i32 fb_h, const bmap_t *bg, const u8 *pal, const u8 *grd);
 
+/* The depth test for the next shadow_draw calls: a pixel whose Z image
+ * value is above `zval` (nearer: scenery in front, or the HUD stamped 0xFF)
+ * keeps its colour. z NULL: no test. */
+void shadow_set_depth(const bmap_t *z, i32 zval);
+
 /* Start a frame: forget which pixels are shadowed. */
 void shadow_frame_begin(void);
 

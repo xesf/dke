@@ -285,6 +285,10 @@ static void shade_px(u32 *p, i32 x, i32 y, const bmap_t *bg, const u8 *pal, cons
     }
 }
 
+static const bmap_t *s_z;
+static i32 s_zval;
+void shadow_set_depth(const bmap_t *z, i32 zval) { s_z = (z && z->pixels) ? z : NULL; s_zval = zval; }
+
 static void composite(u32 *fb, i32 fb_w, i32 fb_h, const bmap_t *bg, const u8 *pal, const u8 *grd, i32 col) {
     if (s_maxx < 0 || s_miny == SH_H || s_minx == SH_W) return;   /* nothing on screen */
     if (s_maxx > SH_W - 1) s_maxx = SH_W - 1;
@@ -297,6 +301,10 @@ static void composite(u32 *fb, i32 fb_w, i32 fb_h, const bmap_t *bg, const u8 *p
         for (i32 x = s_minx; x <= s_maxx && x < fb_w; x++) {
             i32 i = y * SH_W + x;
             if (!s_mask[i] || s_done[i]) continue;
+            /* As the actor's own test (model.c plot_pixel): nearer scenery
+             * and the HUD frame (stamped 0xFF) hide the shadow too. */
+            if (s_z && x < (i32)s_z->width && y < s_z->height &&
+                s_zval < s_z->pixels[y * (i32)s_z->width + x]) continue;
             s_done[i] = 1;
             shade_px(&fb[y * fb_w + x], x, y, bg, pal, grd, col);
         }

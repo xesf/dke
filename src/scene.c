@@ -2173,11 +2173,19 @@ static void scene_draw_zone_overlay(void) {
 /* calculate_model_scale @ 0x4207FA — an actor's depth on the backdrop Z
  * image scale: distance along the camera's view axis over (zbuffer * 600),
  * quantised through the 41-step table at 0x4B2FB8 (0xFE near .. 0 far). */
-static i32 scene_actor_zval(i32 x, i32 y, i32 z) {
-    static const u8 zt[41] = {
+static const u8 g_zt[41] = {
         0xFE,0xF9,0xF6,0xF2,0xEE,0xEB,0xE7,0xE3,0xE0,0xDC,0xD8,0xD4,0xD0,0xCC,
         0xC8,0xC4,0xC0,0xBB,0xB7,0xB3,0xAE,0xA9,0xA4,0xA0,0x9A,0x95,0x90,0x8A,
         0x85,0x7F,0x78,0x73,0x6D,0x66,0x5E,0x56,0x4E,0x44,0x3B,0x2F,0x20 };
+
+/* The depth value one table step nearer than v (0xFE stays). */
+static i32 scene_zval_step_nearer(i32 v) {
+    for (i32 i = 40; i > 0; i--) if (g_zt[i] >= v) return g_zt[i - 1];
+    return 0xFE;
+}
+
+static i32 scene_actor_zval(i32 x, i32 y, i32 z) {
+    const u8 *zt = g_zt;
     /* View axis = camera-space -z row of the camera matrix; eye = -T. */
     f64 fx = -g_proj_R[2] / 16384.0, fy = -g_proj_R[5] / 16384.0, fz = -g_proj_R[8] / 16384.0;
     f64 d = ((f64)x - g_proj_eye[0]) * fx + ((f64)y - g_proj_eye[1]) * fy +
@@ -3156,6 +3164,10 @@ i32 scene_render(system_t *sys) {
                 }
                 i32 lvl = shadow_level(e, g_gamecfg.shadows, g_render_mode_flag == 1);
                 if (!lvl) continue;
+                /* The shadow lies on the floor around the feet, part of it
+                 * one depth step nearer than the actor: test it one step on. */
+                shadow_set_depth(zact, scene_zval_step_nearer(
+                    scene_actor_zval(EROOT(e)->pos[0], EROOT(e)->pos[1], EROOT(e)->pos[2])));
                 shadow_draw(e, lvl, &sc, g_scene_cfg.light_pt[g_scene_camera],
                             scene_entity_light(e, E32(e, 0x8C)), fb, fb_w, fb_h,
                             g_scene_bg_bmap, g_scene_bg_bmap ? g_scene_bg_bmap->palette : NULL,
