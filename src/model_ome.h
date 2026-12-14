@@ -72,7 +72,7 @@ typedef struct {
  * mapped through slot_map (the engine's lib[0x10 + 0xFF - slot] table).
  * ------------------------------------------------------------------------- */
 
-#define OME_MATR_MAX_MATS  64
+#define OME_MATR_MAX_MATS  256   /* the engine's slot table, lib[0x10 + 0xFF - slot]; P11 / P72 / P94 / P95 have 128 */
 
 typedef struct {
     u8   r, g, b;       /* mean colour of the material's texels (fallback) */
@@ -87,7 +87,7 @@ typedef struct {
 typedef struct {
     ome_mat_t mats[OME_MATR_MAX_MATS];
     i32       mat_count;
-    i8        slot_map[OME_MATR_MAX_MATS];   /* face slot -> mats[] or -1 */
+    i16       slot_map[OME_MATR_MAX_MATS];   /* face slot -> mats[] or -1 */
     i32       tex_w, tex_h;                  /* 0 = no embedded texture   */
     u8        tex_pal[768];
     u8       *tex_pix;                       /* tex_w * tex_h, heap-owned */

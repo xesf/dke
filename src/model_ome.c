@@ -144,7 +144,7 @@ i32 ome_load_matr(const u8 *file, i32 size, ome_matr_t *out) {     /* sub_44F92D
         mt->flags = read_i32_le(r + 0x40);
         if (mt->bitmap < 0) mt->bitmap = 0;
         if (nbitmaps > 0 && mt->bitmap >= nbitmaps) mt->bitmap = nbitmaps - 1;
-        out->slot_map[sl] = (i8)out->mat_count++;
+        out->slot_map[sl] = (i16)out->mat_count++;
     }
 
     /* sub_44F58E: the embedded 8bpp image. Its length is not stored; the

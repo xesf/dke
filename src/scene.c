@@ -2089,7 +2089,7 @@ static void scene_update_bone_positions(const can_frame_t *kf) {
  * node's atom with that camera-space transform. Faces of the whole actor are
  * painter-sorted together.
  * ---------------------------------------------------------------------- */
-#define ACTOR_MATR_CACHE 16
+#define ACTOR_MATR_CACHE 100   /* every persona of a session (P00..P99): a full cache drew them untextured */
 static struct { i32 num; ome_matr_t matr; i32 ok; } g_actor_matr[ACTOR_MATR_CACHE];
 static i32 g_actor_matr_n = 0;
 
