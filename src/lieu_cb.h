@@ -214,6 +214,7 @@ void lieu_zone_detach(void *entity);
 
 /* Action key (Space) state for sub_449F9F's zone gating. */
 void lieu_set_action_key(i32 down);
+void lieu_swallow_action_key(void);   /* a modal screen closed: a held key is no new press */
 void lieu_set_updown_key(i32 down);
 
 /* 1 while the INIT burst is drained at level start (dword_4B52DC == -1). */

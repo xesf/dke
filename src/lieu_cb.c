@@ -95,6 +95,12 @@ static i32    g_action_pressed = 0;    /* dword_505C4C */
 /* sub_449F9F feeds the action key in; scene.c calls this every frame. */
 static i32 g_updown_key = 0;           /* arrow up/down held (dword_505C44) */
 void lieu_set_action_key(i32 down) { g_action_key = down; }
+/* lieu_detect_zone's last key state. The original's key-down events are
+ * read by whichever screen is open, so a press made in a modal screen (the
+ * save screen confirmed with a pad's A, which sends Space and Enter) is
+ * never seen as a new press by the room: count the key as already down. */
+static i32 s_key_prev = 0;
+void lieu_swallow_action_key(void) { s_key_prev = 1; }
 void lieu_set_updown_key(i32 down) { g_updown_key = down; }
 
 /* dword_4B52DC: -1 while the level script's INIT burst is being drained. */
@@ -2611,7 +2617,6 @@ i32 lieu_detect_zone(void) {                              /* sub_449E03 */
     /* 0x44A179: process_input_event(0x20) is a key-down EDGE, so the
      * action flag is 1 for one frame per press. A press while the player is
      * locked keeps the previous value; no press clears it. */
-    static i32 s_key_prev = 0;
     i32 edge = g_action_key && !s_key_prev;
     s_key_prev = g_action_key;
     if (g_player_entity && E32(g_player_entity, 0xD60) == 0 && edge) {

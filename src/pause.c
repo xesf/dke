@@ -40,6 +40,7 @@
 #include "sfx.h"
 #include "pause.h"
 #include "cjr.h"
+#include "lieu_cb.h"
 
 extern state_t *state;
 
@@ -93,6 +94,7 @@ static void thaw(i32 refresh_clock, i32 ctx, i32 reload) {
     if (!state) return;
     if (!s_depth) { s_time_delta = 0; return; }
     --s_depth;
+    lieu_swallow_action_key();
     if (s_depth < TIMER_STACK && s_ctx[s_depth] != ctx && state->debug_enabled)
         print("pause: restore_display_mode: mismatched context %d (opened as %d)\n", ctx, s_ctx[s_depth]);
     if (!s_time_delta || s_depth) return;
