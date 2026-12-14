@@ -84,6 +84,8 @@ app deletes them.
 | L2, R2 | F2, F3 | Save and load screens |
 | Start | Esc | Menu |
 | Select | P | Pause |
+| Right stick | Mouse | Move the pointer |
+| Right stick press (R3) | Left click | Click, skip a dialogue line |
 
 A touch on the screen moves the mouse to that point, and a tap clicks it, for
 the menus. Back is Esc. A keyboard works as on the desktop.

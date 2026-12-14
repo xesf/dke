@@ -230,6 +230,10 @@ static void on_cmd(struct android_app *app, int32_t cmd) {
 enum { PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_COUNT };
 static int s_hat[PAD_COUNT], s_stick[PAD_COUNT], s_dpad[PAD_COUNT];
 static int s_trig_l, s_trig_r, s_key_l2, s_key_r2;
+/* Right stick: the mouse pointer (moved every frame, as the stick only
+ * reports changes); pressing it (R3) is the left button. */
+static float s_rx, s_ry, s_cur_x = -1, s_cur_y = -1;
+static u32 s_cur_ms;
 
 static void set_key(int vk, int down) {
     if (s_system && vk > 0 && vk < 256) s_system->actions[vk] = down ? 1 : 0;
@@ -279,6 +283,9 @@ static int32_t on_key(const AInputEvent *e) {
     case AKEYCODE_DPAD_LEFT:  s_dpad[PAD_LEFT] = down;  update_arrows(); return 1;
     case AKEYCODE_DPAD_RIGHT: s_dpad[PAD_RIGHT] = down; update_arrows(); return 1;
     case AKEYCODE_BUTTON_A:   set_key(32, down); set_key(13, down); return 1;
+    case AKEYCODE_BUTTON_THUMBR:
+        if (s_system) s_system->mouse_left = down ? (s_system->mouse_left ? s_system->mouse_left : 2) : 0;
+        return 1;
     case AKEYCODE_BUTTON_L2:  s_key_l2 = down; set_key(113, s_key_l2 || s_trig_l); return 1;
     case AKEYCODE_BUTTON_R2:  s_key_r2 = down; set_key(114, s_key_r2 || s_trig_r); return 1;
     default: break;
@@ -324,6 +331,13 @@ static int32_t on_motion(const AInputEvent *e) {
         s_hat[PAD_LEFT] = hx < -0.5f;   s_hat[PAD_RIGHT] = hx > 0.5f;
         s_hat[PAD_UP] = hy < -0.5f;     s_hat[PAD_DOWN] = hy > 0.5f;
         update_arrows();
+        /* Most pads put the right stick on Z / RZ, some on RX / RY. */
+        float rx = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_Z, 0);
+        float ry = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_RZ, 0);
+        float ax = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_RX, 0);
+        float ay = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_RY, 0);
+        if (ax * ax + ay * ay > rx * rx + ry * ry) { rx = ax; ry = ay; }
+        s_rx = rx; s_ry = ry;
         float lt = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_LTRIGGER, 0);
         float rt = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_RTRIGGER, 0);
         float brake = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_BRAKE, 0);
@@ -392,6 +406,27 @@ void ls_update_events(system_t *system) {
     /* The press edge (2) lasts one frame, then the button is held (1). */
     if (system->mouse_left == 2) system->mouse_left = 1;
     drain_events();
+    /* Right stick -> pointer: up to 640 px/s, with a dead zone and a
+     * squared response for fine aiming. */
+    u32 now = ls_tick();
+    u32 dt = s_cur_ms ? now - s_cur_ms : 0;
+    s_cur_ms = now;
+    if (dt > 100) dt = 100;
+    const float dead = 0.15f;
+    if (dt && (s_rx * s_rx + s_ry * s_ry) > dead * dead) {
+        if (s_cur_x < 0) { s_cur_x = (float)system->motion_x; s_cur_y = (float)system->motion_y; }
+        float sx = s_rx * (s_rx < 0 ? -s_rx : s_rx), sy = s_ry * (s_ry < 0 ? -s_ry : s_ry);
+        s_cur_x += sx * 0.64f * (float)dt;
+        s_cur_y += sy * 0.64f * (float)dt;
+        if (s_cur_x < 0) s_cur_x = 0;
+        if (s_cur_y < 0) s_cur_y = 0;
+        if (s_cur_x > system->width - 1) s_cur_x = (float)(system->width - 1);
+        if (s_cur_y > system->height - 1) s_cur_y = (float)(system->height - 1);
+        system->motion_x = (i32)s_cur_x;
+        system->motion_y = (i32)s_cur_y;
+    } else {
+        s_cur_x = -1;                     /* follow the touch pointer when the stick rests */
+    }
 }
 
 u32 ls_tick(void) {
