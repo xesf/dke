@@ -480,6 +480,11 @@ static void play_movie_impl(const c8 *path) {
     i32 sbt_n = s_sbt_cb ? sbt_load(path, s_sbt_lang, sbt) : 0;
     const i32 first_frame = 0;
     bool skipped = false;
+    /* Keys already down when the movie starts (Space used to talk) must be
+     * let go first: only a press made during the movie skips it. */
+    static const i32 skip_keys[3] = { 27, 13, 32 };
+    i32 key_was[3] = { 1, 1, 1 };
+    if (sys) for (i32 k = 0; k < 3; k++) key_was[k] = sys->actions[skip_keys[k]] != 0;
 
     for (;;) {
         /* Keep the decoder MOVIE_LEAD frames ahead of the display. */
@@ -570,12 +575,19 @@ static void play_movie_impl(const c8 *path) {
             ls_flip(sys);
             ls_update_events(sys);
             if (sys->quit) break;
-            /* ESC skips the movie — consume the edge so the menu doesn't
-             * also see it. */
-            if (sys->actions[27] == 1) {
-                sys->actions[27] = 0;
-                printf("ls_play_movie: skipped by ESC at frame %u/%u\n",
-                       shown, (u32)r.frame_count);
+            /* Esc, Enter, Space, a click or tap (pad A) skip the movie.
+             * The edge is consumed so the menu doesn't also see it. */
+            i32 key = 0;
+            for (i32 k = 0; k < 3; k++) {
+                i32 down = sys->actions[skip_keys[k]] != 0;
+                if (down && !key_was[k] && !key) key = skip_keys[k];
+                key_was[k] = down;
+            }
+            if (key || sys->mouse_left == 2) {
+                if (key) sys->actions[key] = 0;
+                if (sys->mouse_left == 2) sys->mouse_left = 1;
+                printf("ls_play_movie: skipped (%s) at frame %u/%u\n",
+                       key ? "key" : "click", shown, (u32)r.frame_count);
                 skipped = true;
                 break;
             }
