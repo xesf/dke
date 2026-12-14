@@ -670,25 +670,40 @@ static void scene_free_bmap(bmap_t **pb) {
  *
  * Returns 1 on success, 0 on failure (bmap left untouched).
  */
-static i32 scene_load_camera_backdrop(i32 level_id, i32 camera) {
+/* sub_46C930: a picture of the camera, "<kind><light><room>C<cam>L<state>"
+ * for the room state (CHANGEPIECE's second argument), else L0. */
+static void scene_layer_vpath(c8 *out, size_t n, const c8 *dir, c8 kind,
+                              i32 level_id, i32 camera, i32 st, const c8 *ext) {
+    snprintf(out, n, "DATAS>L%02d>%s>%c%c%02dC%dL%d.%s",
+             level_id, dir, kind, g_light_char, level_id, camera, st, ext);
+}
+static bmap_t *scene_load_layer(c8 kind, i32 level_id, i32 camera) {
     c8 vpath[80];
+    i32 st = lieu_room_state();
+    if (st > 0) {
+        scene_layer_vpath(vpath, sizeof(vpath), "IMAGES", kind, level_id, camera, st, "CIF");
+        c8 host[512];
+        const c8 *base = (state && state->game_path) ? state->game_path : ".";
+        if (ls_resolve_path(base, vpath, host, (i32)sizeof(host))) {
+            bmap_t *b = game_init_load_cursor(vpath);
+            if (b) return b;
+        }
+    }
+    scene_layer_vpath(vpath, sizeof(vpath), "IMAGES", kind, level_id, camera, 0, "CIF");
+    return game_init_load_cursor(vpath);
+}
 
+static i32 scene_load_camera_backdrop(i32 level_id, i32 camera) {
     /* F layer — required. */
-    snprintf(vpath, sizeof(vpath),
-             "DATAS>L%02d>IMAGES>F%c%02dC%dL0.CIF",
-             level_id, g_light_char, level_id, camera);
-    print("scene: loading F '%s'\n", vpath);
-    bmap_t *fb = game_init_load_cursor(vpath);
+    print("scene: loading F of camera %d (room state %d)\n", camera, lieu_room_state());
+    bmap_t *fb = scene_load_layer('F', level_id, camera);
     if (!fb) {
-        print("scene: F load failed for '%s'\n", vpath);
+        print("scene: F load failed for camera %d\n", camera);
         return 0;
     }
 
     /* L layer — grayscale light map at half res. Optional. */
-    snprintf(vpath, sizeof(vpath),
-             "DATAS>L%02d>IMAGES>L%c%02dC%dL0.CIF",
-             level_id, g_light_char, level_id, camera);
-    bmap_t *lb = game_init_load_cursor(vpath);
+    bmap_t *lb = scene_load_layer('L', level_id, camera);
     if (lb) {
         print("scene: L loaded -> %dx%d\n", (i32)lb->width, lb->height);
     } else {
@@ -697,10 +712,7 @@ static i32 scene_load_camera_backdrop(i32 level_id, i32 camera) {
 
     /* Z layer — depth. Optional, currently unused (reserved for entity
      * occlusion). */
-    snprintf(vpath, sizeof(vpath),
-             "DATAS>L%02d>IMAGES>Z%c%02dC%dL0.CIF",
-             level_id, g_light_char, level_id, camera);
-    bmap_t *zb = game_init_load_cursor(vpath);
+    bmap_t *zb = scene_load_layer('Z', level_id, camera);
     if (zb) {
         print("scene: Z loaded -> %dx%d (stored for later occlusion)\n",
               (i32)zb->width, zb->height);
@@ -748,10 +760,14 @@ static i32 scene_load_camera_backdrop(i32 level_id, i32 camera) {
     g_scene_grd_loaded = 0;
     {
         c8 gp[80], host[512];
-        snprintf(gp, sizeof(gp), "DATAS>L%02d>PAL>F%c%02dC%dL0.GRD",
-                 level_id, g_light_char, level_id, camera);
         const c8 *base = (state && state->game_path) ? state->game_path : ".";
-        if (ls_resolve_path(base, gp, host, (i32)sizeof(host))) {
+        i32 st = lieu_room_state(), found = 0;
+        if (st > 0) {
+            scene_layer_vpath(gp, sizeof(gp), "PAL", 'F', level_id, camera, st, "GRD");
+            found = ls_resolve_path(base, gp, host, (i32)sizeof(host)) != NULL;
+        }
+        if (!found) scene_layer_vpath(gp, sizeof(gp), "PAL", 'F', level_id, camera, 0, "GRD");
+        if (found || ls_resolve_path(base, gp, host, (i32)sizeof(host))) {
             FILE *gf = fopen(host, "rb");
             if (gf) {
                 size_t n = fread(g_scene_grd, 1, sizeof(g_scene_grd), gf);
@@ -2772,6 +2788,9 @@ i32 scene_render(system_t *sys) {
     /* Room change: the LIEU script fired CHANGEPIECE (slot 10) — walk to the
      * target room. Teardown the current level, load the target; the new room's
      * INIT (trig00 POSPERSO) places the player at the entry door. */
+    /* CHANGEPIECE to this room in a new state: its pictures and 2D anims. */
+    if (lieu_room_state_changed() && g_scene_bg_level > 0)
+        scene_load_camera_backdrop(g_scene_bg_level, g_scene_camera);
     {
         i32 entry = 0;
         i32 next  = lieu_poll_level_change(&entry);

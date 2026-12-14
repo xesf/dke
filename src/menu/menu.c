@@ -18,6 +18,7 @@
 #include "libsys/audio/wav.h"
 #include "menu/screens.h"
 #include "sfx.h"
+#include "lieu_cb.h"
 
 /*
  * menu.c — Main menu skeleton (Slice B pass 1)
@@ -482,6 +483,7 @@ i32 menu_new_game(void) {
     memset(game_init_ability_bytes(), 0, 0xD2);           /* byte_4DCCC0 */
     menu_dial_log_load(NULL, 0);                          /* dword_4B787C = 0 */
     actor_new_game();
+    lieu_set_room_state(0);                               /* dword_4B52E0 = 0 */
     return scene_load_level(state->first_room);
 }
 

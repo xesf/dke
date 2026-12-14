@@ -196,6 +196,11 @@ i32 lieu_movie_start(void);   /* the _500 suffix: first frame */
  * none). Set when the LIEU script calls slot 10 to walk to another room.
  * Clears on read; writes the destination entry-point id to *entry. */
 i32 lieu_poll_level_change(i32 *entry);
+/* The room state (dword_4B52E0): picks the L<state> pictures and the
+ * A<n><state> 2D anims. _changed reports (once) a change in the room. */
+i32  lieu_room_state(void);
+void lieu_set_room_state(i32 s);
+i32  lieu_room_state_changed(void);
 
 /* ChangeCamera (slot 9): pending camera the script requested (or -1). Clears
  * on read; *mode gets the mode (2 = forced/locked, else auto-follow). */

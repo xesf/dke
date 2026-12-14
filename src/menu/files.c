@@ -427,7 +427,7 @@ static b8 game_save(i32 slot) {
     wz(f, g_hero_desc, HERO_COUNT * HERO_DESC_SIZE);
     for (i32 i = 0; i < PERSONA_COUNT; i++)
         wz(f, g_persona_desc[i].raw, PERSONA_DESC_SIZE);
-    put32(f, 0); put32(f, 0);
+    put32(f, 0); put32(f, lieu_room_state());      /* 4B7278, dword_4B52E0 */
     wz(f, lieu_tab509b40(), 0x620);                /* word_509B40 */
     wz(f, NULL, 0xC8 + 3 * 0x28);
     wz(f, NULL, 0x100 + 0x30);
@@ -466,6 +466,7 @@ typedef struct {
     u8  lieu[0xFA0];
     inv_save_t iv;
     u8  ability[0xD2];
+    i32 room_state;
     u8  tab509[0x620];
     u8  log[0x8000]; i32 log_n;         /* dialogue log (byte_5492B0) */
     i32 score;
@@ -548,7 +549,8 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
     rd(&r, 2 * 4 + 0xE + 0x3000);
     rdcpy(&r, s->hero, sizeof(s->hero));
     rdcpy(&r, s->persona, sizeof(s->persona));
-    rd(&r, 4 + 4);
+    rd32(&r);                                      /* need_change_level_id_4B7278 */
+    s->room_state = rd32(&r);                      /* dword_4B52E0 */
     rdcpy(&r, s->tab509, 0x620);
     rd(&r, 0xC8 + 3 * 0x28 + 0x100 + 0x30 + (0x40 + 0x6E) * 4);
     rd(&r, 4 + 4 + 0xC + 1);
@@ -595,6 +597,7 @@ static b8 game_load(i32 slot) {
     }
     memcpy(game_init_ability_bytes(), s->ability, 0xD2);    /* byte_4DCCC0 */
     memcpy(lieu_tab509b40(), s->tab509, 0x620);              /* word_509B40 */
+    lieu_set_room_state(s->room_state);                      /* dword_4B52E0 */
     menu_dial_log_load(s->log, s->log_n);                    /* byte_5492B0 */
     scene_score_set(s->score);                               /* score_counter */
     g_special_mode_active = s->special_mode;

@@ -673,21 +673,35 @@ i32 lieu_poll_camera_change(i32 *mode) {
     return c;
 }
 /* CHANGEPIECE (slot 10, sub_4455EE @ 0x4455EE): queue a move to room `a`
- * through entry `b` (node +0x08 / +0x5C). A negative room only sets the
- * entry point (dword_4B52E0). Case 10 of the dispatcher performs it. */
+ * in state `b` (node +0x08 / +0x5C). A negative room only sets the state.
+ * Case 10 of the dispatcher performs it.
+ *
+ * The room state (dword_4B52E0, "ROOMETAT" in DKE.CFG) picks the variant
+ * of the room's pictures: sub_46C930 loads F/L/Z<room>C<cam>L<state>
+ * (GRD, MAP too) before L0, and sub_4130FB the 2D anims C<cam>A<n><state>.
+ * Room 10 has the lift's cart, then the dying guard, in states 1 to 3. */
 static i32 g_next_level = -1;
-static i32 g_next_entry = 0;      /* dword_4B52E0 */
+static i32 g_room_state = 0;      /* dword_4B52E0 */
+static i32 g_room_state_changed;  /* port: the current room's pictures must reload */
 static void cb_change_piece(i32 a, i32 b) {
-    if (a < 0) { g_next_entry = b; return; }
+    if (a < 0) {
+        if (b != g_room_state) g_room_state_changed = 1;
+        g_room_state = b;
+        return;
+    }
     lieu_action_t *n = lieu_action_push(LA_CHANGEPIECE);
     n->p58   = a;                 /* +0x08 in the original node */
     n->num5C = b < 0 ? 0 : b;
 }
 
+i32  lieu_room_state(void) { return g_room_state; }
+void lieu_set_room_state(i32 s) { g_room_state = s; g_room_state_changed = 0; }
+i32  lieu_room_state_changed(void) { i32 c = g_room_state_changed; g_room_state_changed = 0; return c; }
+
 /* Pending room change target (or -1). Clears on read; fills *entry. */
 i32 lieu_poll_level_change(i32 *entry) {
     i32 t = g_next_level;
-    if (t >= 0) { if (entry) *entry = g_next_entry; g_next_level = -1; }
+    if (t >= 0) { if (entry) *entry = g_room_state; g_next_level = -1; }
     return t;
 }
 /* slot 11 sub_44569A @ 0x44569A "Bruitage" — queue a sound (action 0x0B):
@@ -2066,8 +2080,12 @@ i32 lieu_action_dispatch(lieu_action_t *n, u32 now_ms) {
 
     case LA_CHANGEPIECE:                       /* case 10 @ 0x44BA2C */
         if (dlg_is_active() || cjr_active()) return 0;      /* !bonus_mode_active */
-        g_next_entry = n->num5C;
-        if (n->p58 == g_lieu_level) return 1;
+        if (n->p58 == g_lieu_level) {
+            if (n->num5C != g_room_state) g_room_state_changed = 1;
+            g_room_state = n->num5C;
+            return 1;
+        }
+        g_room_state = n->num5C;
         /* need_change_level_id; the next room starts on camera 0 in auto
          * mode (color_mode = dword_506BD0 = 0, dword_4B7284 = -2). */
         print("lieu_act: CHANGEPIECE target=%d entry=%d (cur=%d)\n", n->p58, n->num5C, g_lieu_level);
