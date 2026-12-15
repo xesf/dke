@@ -1,6 +1,12 @@
-# Builds the engine for macOS, Linux and Windows on every push and pull
-# request. Pushing a tag such as v0.1.0 also publishes a GitHub release
-# with the binaries and that version's section of CHANGES.md.
+# Builds the engine for macOS, Linux, Windows, Android and the PlayStation
+# Vita on every push and pull request. Pushing a tag such as v0.1.0 also
+# publishes a GitHub release with the binaries and that version's section
+# of CHANGES.md.
+#
+# Android signing: the repository secrets ANDROID_KEYSTORE_BASE64 (the
+# keystore, base64), ANDROID_KEYSTORE_PASS and ANDROID_KEY_ALIAS name the
+# release key. Without them each run signs with a new debug key, and an APK
+# installed from one run cannot be updated by one from another.
 #
 # The packages hold the engine only. Players copy the files of their own
 # copy of Dark Earth next to the executable (see README.md).
@@ -78,9 +84,79 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  android:
+    name: android
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "ANDROID_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build
+        env:
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          [[ "$GITHUB_REF" == refs/tags/v* ]] && version="$GITHUB_REF_NAME" || version=v0.0.0
+          platforms/android/build.sh "$version"
+
+      - name: Package
+        run: |
+          version="${GITHUB_REF_NAME//\//-}"
+          [[ "$GITHUB_REF" == refs/tags/* ]] || version="${GITHUB_SHA::7}"
+          mkdir -p dist
+          cp platforms/android/build/dke.apk "dist/dke-${version}-android.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dke-android
+          path: dist/*
+          if-no-files-found: error
+
+  vita:
+    name: vita
+    runs-on: ubuntu-24.04
+    env:
+      VITASDK: /home/runner/vitasdk
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install VitaSDK
+        run: |
+          git clone --depth 1 https://github.com/vitasdk/vdpm "$RUNNER_TEMP/vdpm"
+          cd "$RUNNER_TEMP/vdpm"
+          ./bootstrap-vitasdk.sh
+          echo "$VITASDK/bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: make vita VITASDK="$VITASDK"
+
+      - name: Package
+        run: |
+          version="${GITHUB_REF_NAME//\//-}"
+          [[ "$GITHUB_REF" == refs/tags/* ]] || version="${GITHUB_SHA::7}"
+          mkdir -p dist
+          cp build/vita/dke.vpk "dist/dke-${version}-vita.vpk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dke-vita
+          path: dist/*
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, android, vita]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
