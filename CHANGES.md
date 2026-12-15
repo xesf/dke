@@ -2,6 +2,47 @@
 ## A Dark Earth engine changes
 - List of all changes during public version releases
 
+## 0.3.0 - 2026-12-15
+
+### Gameplay
+- f797b5f fix: the room state (CHANGEPIECE's second argument) picks the room's picture, shade ramp and 2D animation variant, and is kept in saves: the lift car in room 10 is drawn
+- e7d7001 fix: the lift ride carries the hero and companions down with the car (sub_454690)
+- 7c50001 fix: Resume after the game-over sequence starts a new game instead of going back to the dead hero
+- 3171288 fix: old saves and New Game after a load bring rooms back alive
+- 56432b4 feat: a loaded game resumes the room's script where it was saved; 5ebdb51 game-wide countdowns survive room changes and saves
+- 4fc1535 fix: a hero swap sets the player's navigation workspace
+- 06bf402 feat: persona loot (INVENT.CTX); the strike flag is shared with the scripts
+- bc2899b feat: hero autofight in LIEU61; broken weapons lose their blade
+- d332ec9, 3f89ee3, 635e03e feat: the remaining DIVERS actions, CINEMA holding the pile until the movie plays, 2D script animations and FreeAnim
+
+### Graphics
+- 984564c fix: characters keep their textures in room variants without their own shade ramp (room 10 after coming back from room 20)
+- 0d68036 fix: inventory models lose no polygons (back faces culled by the face normal, like sub_420D80)
+- 797fc47 fix: Dhorkan and other characters drawn with their textures
+- e7d9044 fix: shadows are hidden by nearer scenery and by the HUD
+- a2c6eb8 fix: save thumbnails show the game, not the save point's black dissolve
+- 391bb18, 7a0b969 feat: gun muzzle flash and parry sparks
+- 77a5152 feat: the in-game HUD; d8d0e59 smoothed actor light
+
+### Menus and inventory
+- 0d68036 feat: inventory item list with the selection band and colours of the original, scroll thumb, shadow under the selected item, and a key/button to switch the objects and weapons pages
+- 749c576 fix: the menu reveal slides in over the last movie frame or the game, on every entry
+- 3ebfa8a feat: the menu intro reveal (two halves sliding in, then a sideways shake)
+- 5321951 feat: Enter, Space, a click or a tap skip movies, the intro movies included
+- c1f9884 feat: Enter (a pad's A) skips the current dialogue line
+- 7537aab, aed7ca5, 36b50a7 fix: pad B goes back in menus; the save point and its save screen no longer reopen
+- c5e84fd feat: the dialogue log is kept in saves
+- af4c1b1 fix: the window title names the language set in DKE.CFG
+
+### Platforms
+- d51394f, aa50029 android: the right stick moves the pointer and R3 clicks; D-pad centre works as A
+- 8c076d8, 803586d android: the game's logo as the launcher icon
+- 527e626 the system pointer is hidden over the game window
+
+### Tools
+- b127057 debug panel (backquote, L3 on a pad): overlays, render switches, give every item, go to room
+- afbe754, 0f0d3a2 and later: the autoplay bot follows a written story route (tools/story.plan) from a new game or a save, through chapter 2 to the lift to the lower city
+
 ## 0.2.0 - 2026-12-12
 
 ### Platforms
