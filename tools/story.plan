@@ -288,3 +288,22 @@
 12 2 talk:7       # the bow is the proof: crystal part 2
 12 0 wait:6000
 12 0 save:72
+# 20. Dhorkan by Armal's: 12 -> lift (17) -> 11 -> 10 (1) -> lift (7) -> 14 -> 19 (5) -> 48 (22) -> 49 (2)
+12 17 h8412
+11 0 wait:2000
+11 1 exit
+10 0 wait:2000
+10 7 h4650        # the lift down to the Lower City (14)
+14 0 wait:2000
+14 5 stand:3000
+19 0 wait:2000
+19 22 stand:3000
+48 0 wait:2000
+48 2 stand:3000
+49 0 wait:3000
+49 0 save:71
+49 0 hold:OB26B
+49 0 fight:11     # Dhorkan
+49 0 wait:4000
+49 4 talk:11      # his body: crystal part 3 and the map from Before
+49 0 wait:3000
