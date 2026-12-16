@@ -489,3 +489,18 @@
 26 0 mode:1
 26 0 wait:2000
 26 0 save:53
+# The well in the upper square (10): 26 -> 25 -> 23 -> 10
+26 10 z35         # the wall door back to the apartments
+25 0 wait:3000
+25 5 h4000
+23 0 wait:2000
+23 1 exit
+10 0 wait:3000
+10 0 save:52
+10 0 hold:OB96A   # the large steel key
+10 14 z18         # the grille over the well opens (V_ROUTE_STAGE 2)
+10 0 hold:OB40
+10 14 z18         # throw the oiled object in: it goes off in 6 s (lieu10 event 11)
+10 11 stand:9000  # far from the well (zones 14-17, > 500): the square caves in, the well (51)
+51 0 wait:3000
+51 0 save:51
