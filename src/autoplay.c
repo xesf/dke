@@ -655,7 +655,8 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         if (st->how == HOW_WAIT) { s_pphase = 9; s_pt = t; return; }
         if (st->how == HOW_MODE) {               /* Tab (sheathed only), one press per 400 ms */
             if (g_special_mode_active == st->arg) { plan_next("mode set", 0, 0); s_pt = t; return; }
-            if (t - s_pt > 10000) { plan_fail("Tab did not switch the walk set"); return; }
+            if (t - s_pt > 30000) { plan_fail("Tab did not switch the walk set"); return; }
+            if (lieu_player_blocked()) return;
             if (E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; return; }   /* sheathe */
             if ((t / 200) & 1) sys->actions[9] = 1;
             return;
@@ -752,6 +753,7 @@ void autoplay_tick(system_t *sys) {
     sys->actions[32] = 0;
     sys->actions[0x11] = 0;
     sys->actions[0x43] = 0;
+    sys->actions[9] = 0;                         /* Tab (mode: steps) */
     sys->actions[37] = sys->actions[38] = sys->actions[39] = sys->actions[40] = 0;
 
     if (state->current_level_id != s_level) {

@@ -354,3 +354,20 @@
 4 7 h88B8         # again: crystal part 4 falls out (OB19)
 4 0 wait:3000
 4 0 save:65
+# 23. Bogdaran: Danrys first, about the object from Before. 4 -> 3 -> 2 -> 8 -> 10 -> lift -> 14 -> 15
+4 0 mode:1        # back to Light
+4 2 exit
+3 0 wait:2000
+3 6 stand:3000
+2 0 wait:2000
+2 5 exit
+8 10 exit
+10 0 wait:2000
+10 7 h4650
+14 0 wait:2000
+14 6 stand:3000
+15 0 wait:3000
+15 0 hold:OB41A   # the object from Before
+15 2 talk:9
+15 0 wait:4000
+15 0 save:64
