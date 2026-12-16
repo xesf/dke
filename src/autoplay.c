@@ -669,6 +669,11 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
     }
     i32 cx = 0, cz = 0, sx, sz, act;
     if (s_pphase <= 1 && st->zone > 0 && !lieu_zone_get(st->zone, &cx, &cz, &sx, &sz, &act)) {   /* a press may remove it */
+        /* Two presses on one zone (Zed's body: a look, then the search): the skip taps during
+         * the first one's long scene can make the second press too, and the zone goes. */
+        if (s_pstep > 0 && s_plan[s_pstep - 1].room == st->room && s_plan[s_pstep - 1].zone == st->zone) {
+            plan_next("already done by the press before", 0, 0); s_pt = t; return;
+        }
         if (t - s_pt > 10000) plan_fail("zone not active");
         return;
     }
