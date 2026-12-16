@@ -211,3 +211,31 @@
 6 3 z17           # down the steps (46)
 46 0 wait:6000
 46 0 save:81
+# 15. The passage to the Lower City, then Kalhi by Armal's: 46 -> 14 (1) -> 19 (5) -> 48 (22) -> 49 (2)
+46 1 stand:3000
+14 0 wait:3000
+14 5 stand:3000
+19 0 wait:2000
+19 22 stand:3000
+48 0 wait:2000
+48 2 stand:3000
+49 0 wait:6000    # a Malrot has Kalhi at knife point
+49 0 save:80
+49 0 hold:OB26B    # the jailer's weapon (the stiletto is still in hand)
+49 0 fight:68
+49 0 wait:3000
+49 3 talk:13      # Kalhi
+49 0 wait:6000
+49 0 save:79
+# 16. Back up to the temple: 49 -> 48 (9) -> 19 (4) -> 14 (11) -> lift -> 10 -> 20 (6) -> 27 (12)
+49 9 stand:3000
+48 0 wait:2000
+48 4 stand:3000
+19 0 wait:2000
+19 11 stand:3000
+14 0 wait:2000
+14 8 h494F        # the lift up
+10 0 wait:3000
+10 6 exit         # temple square (20)
+20 12 hC350       # into the temple (27)
+27 0 wait:10000

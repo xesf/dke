@@ -564,18 +564,28 @@ static void strike_keys(system_t *sys, u32 t) {
 /* fight:<id>, run before the bot's sheathe: stay beside the persona, weapon drawn, striking. */
 /* Step next to an opponent that is out of reach (the fight bot does not walk). Not into a zone
  * that acts on entry (a room exit), or the hero leaves mid-fight: try the four sides of the
- * opponent, starting from the hero's. */
-static void close_in(entity_t *p, entity_t *who) {
+ * opponent, starting from the hero's. An opponent whose hit points have not moved for 8 s is
+ * out of reach as well (behind a pillar, say): then the next side is tried. */
+static void close_in(entity_t *p, entity_t *who, u32 t) {
+    static entity_t *s_who;
+    static i32 s_hp, s_side;
+    static u32 s_since;
     if (lieu_player_blocked()) return;
+    i32 hp = EDESC(who) ? *(i32 *)(EDESC(who) + 0x84) : 0;
+    if (who != s_who || hp != s_hp) { s_who = who; s_hp = hp; s_since = t; }
     f64 dx = (f64)(EROOT(p)->pos[0] - EROOT(who)->pos[0]), dz = (f64)(EROOT(p)->pos[2] - EROOT(who)->pos[2]);
     f64 d = sqrt(dx * dx + dz * dz);
-    if (d <= 45000.0) return;
+    i32 stuck = t - s_since > 8000;
+    if (d <= 45000.0 && !stuck) return;
     if (d < 1.0) { dx = 0; dz = 1; d = 1; }
+    if (stuck) { s_side++; s_since = t; }
+    else s_side = 0;
     i32 x = 0, z = 0;
     for (i32 k = 0; k < 4; k++) {
-        f64 ux = k == 0 ? dx / d : k == 1 ? -dz / d : k == 2 ? dz / d : -dx / d;
-        f64 uz = k == 0 ? dz / d : k == 1 ? dx / d : k == 2 ? -dx / d : -dz / d;
-        x = EROOT(who)->pos[0] + (i32)(ux * 36000.0); z = EROOT(who)->pos[2] + (i32)(uz * 36000.0);
+        i32 sd = (k + s_side) & 3;
+        f64 ux = sd == 0 ? dx / d : sd == 1 ? -dz / d : sd == 2 ? dz / d : -dx / d;
+        f64 uz = sd == 0 ? dz / d : sd == 1 ? dx / d : sd == 2 ? -dx / d : -dz / d;
+        x = EROOT(who)->pos[0] + (i32)(ux * 30000.0); z = EROOT(who)->pos[2] + (i32)(uz * 30000.0);
         if (!walk_in_zone_at(x, z)) break;
     }
     teleport(p, x, z, EROOT(p)->rot[2]);
@@ -586,10 +596,10 @@ static i32 plan_fight(system_t *sys, entity_t *p, u32 t) {
     plan_step_t *st = &s_plan[s_pstep];
     if (st->how != HOW_FIGHT || s_pphase != 1 || s_level != st->room) return 0;
     if (*lieu_state_slot(0x190 + st->arg * 4) == 2) { plan_next("killed", 0, 0); s_pt = t; return 0; }   /* ST_VIE == VIE_DEAD (3.. are other states) */
-    if (t - s_pt > 60000) { plan_fail("still alive after 60 s"); return 0; }
+    if (t - s_pt > 180000) { plan_fail("still alive after 3 min"); return 0; }
     entity_t *who = actor_find(st->arg);
     if (!who || !EROOT(who)) { plan_fail("persona not placed"); return 0; }
-    close_in(p, who);
+    close_in(p, who, t);
     EROOT(p)->rot[2] = bam_to(p, EROOT(who)->pos[0], EROOT(who)->pos[2]);
     if (!E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; }      /* draw */
     else strike_keys(sys, t);
@@ -772,7 +782,7 @@ void autoplay_tick(system_t *sys) {
     if (en) {                                    /* fight: draw, hold attack */
         /* Not while a plan step keeps the hero away on purpose (the jailer's scene, lieu04). */
         if (!(plan_load() && s_pstep < s_nplan && (s_plan[s_pstep].how == HOW_LIFT || s_plan[s_pstep].how == HOW_STAND)))
-            close_in(p, en);
+            close_in(p, en, t);
         if (!E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; }
         else {
             EROOT(p)->rot[2] = bam_to(p, EROOT(en)->pos[0], EROOT(en)->pos[2]);
