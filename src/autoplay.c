@@ -841,6 +841,13 @@ void autoplay_tick(system_t *sys) {
     }
     entity_t *en = enemy();
     if (en) {                                    /* fight: draw, hold attack */
+        /* A stand step brings the opponent on: once one draws, it is over. The plan does not tick
+         * during a fight, and the hero, kept from closing in while it lasts, would face a jailer
+         * waiting on guard for good (lieu04, when he draws within the 2 s). */
+        if (plan_load() && s_pstep < s_nplan && s_plan[s_pstep].how == HOW_STAND && s_plan[s_pstep].room == s_level) {
+            plan_next("the opponent came", 0, 0);
+            s_pt = t;
+        }
         /* Not while a plan step keeps the hero away on purpose (the jailer's scene, lieu04). */
         if (!(plan_load() && s_pstep < s_nplan && (s_plan[s_pstep].how == HOW_LIFT || s_plan[s_pstep].how == HOW_STAND)))
             close_in(p, en, t);
