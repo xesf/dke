@@ -191,4 +191,23 @@
 14 6 stand:3000
 15 0 wait:3000
 15 2 talk:9       # the flame-thrower
-15 0 wait:4000
+15 0 save:83
+# 14. Traitor: the proof to Phedoria at Dhorkan's door. 15 -> 14 (1) -> lift (8) -> 10 -> 8 -> 2
+15 1 stand:3000
+14 0 wait:2000
+14 8 h494F        # the lift up
+10 0 wait:3000
+10 1 exit         # the Guardians' house (8)
+8 8 exit          # the barracks hall (2)
+2 0 wait:2000
+2 0 use:OB49A     # read Sordos's document (V_LCOD02_SEEN = 1)
+2 0 hold:OB49A
+2 31 talk:26      # show it to Phedoria
+6 0 wait:4000     # Dhorkan escapes; Phedoria goes to warn Lory
+6 0 save:82
+6 7 h7D00         # the left drawer: Dhorkan's stiletto (OB93)
+6 0 hold:OB93
+6 2 z16           # the stiletto in the wall opening: the passage opens
+6 3 z17           # down the steps (46)
+46 0 wait:6000
+46 0 save:81
