@@ -57,6 +57,7 @@
 #include "pause.h"
 #include "actor.h"
 #include "entity.h"
+#include "autoplay.h"
 #include "libsys/common.h"
 #include "libsys/system.h"
 #include "libsys/file_system.h"
@@ -189,6 +190,89 @@ static void pick_best(const mv_t *L, i32 n, i32 out[2]) {
 
 static i32 is_corner(i32 col, i32 row) {
     return (col == 1 || col == 8) && (row == 1 || row == 8);
+}
+
+/* Port only, for the headless bot (DKE_HOTELAUTO, the story bot): the
+ * player's side searches with alpha-beta on its own board copy (5 plies,
+ * corner-first weights and mobility; the last 10 squares solved by disc
+ * count). The DLL has nothing like it; a person plays this side. */
+typedef i32 bboard_t[10][10];
+static const i32 K_BW[10][10] = {
+    {0},
+    {0, 100, -20, 10,  5,  5, 10, -20, 100, 0},
+    {0, -20, -50, -2, -2, -2, -2, -50, -20, 0},
+    {0,  10,  -2,  1,  1,  1,  1,  -2,  10, 0},
+    {0,   5,  -2,  1,  0,  0,  1,  -2,   5, 0},
+    {0,   5,  -2,  1,  0,  0,  1,  -2,   5, 0},
+    {0,  10,  -2,  1,  1,  1,  1,  -2,  10, 0},
+    {0, -20, -50, -2, -2, -2, -2, -50, -20, 0},
+    {0, 100, -20, 10,  5,  5, 10, -20, 100, 0},
+    {0},
+};
+static i32 bot_flips(bboard_t B, i32 me, i32 col, i32 row, i32 apply) {
+    if (B[row][col] != 0) return 0;
+    i32 opp = 3 - me, total = 0;
+    for (i32 d = 0; d < 8; d++) {
+        i32 c = col + K_DX[d], r = row + K_DY[d], n = 0;
+        while (B[r][c] == opp) { c += K_DX[d]; r += K_DY[d]; n++; }
+        if (n == 0 || B[r][c] != me) continue;
+        total += n;
+        if (apply)
+            for (c = col + K_DX[d], r = row + K_DY[d]; B[r][c] == opp; c += K_DX[d], r += K_DY[d]) B[r][c] = me;
+    }
+    if (apply && total) B[row][col] = me;
+    return total;
+}
+static i32 bot_moves(bboard_t B, i32 me, i32 out[64][2]) {
+    i32 n = 0;
+    for (i32 r = 1; r < 9; r++) for (i32 c = 1; c < 9; c++)
+        if (bot_flips(B, me, c, r, 0)) { out[n][0] = c; out[n][1] = r; n++; }
+    return n;
+}
+static i32 bot_eval(bboard_t B, i32 me, i32 exact) {
+    i32 s = 0, opp = 3 - me;
+    for (i32 r = 1; r < 9; r++) for (i32 c = 1; c < 9; c++) {
+        if (B[r][c] == me) s += exact ? 1 : K_BW[r][c];
+        else if (B[r][c] == opp) s -= exact ? 1 : K_BW[r][c];
+    }
+    if (exact) return s * 1000;
+    i32 m[64][2];
+    return s + 5 * (bot_moves(B, me, m) - bot_moves(B, opp, m));
+}
+static i32 bot_search(bboard_t B, i32 me, i32 depth, i32 alpha, i32 beta, i32 passed, i32 exact) {
+    i32 m[64][2];
+    i32 n = bot_moves(B, me, m);
+    if (depth == 0 && !exact) return bot_eval(B, me, 0);
+    if (n == 0) {
+        if (passed) return bot_eval(B, me, 1);          /* both pass: the game is over */
+        return -bot_search(B, 3 - me, depth, -beta, -alpha, 1, exact);
+    }
+    for (i32 i = 0; i < n; i++) {
+        bboard_t C;
+        memcpy(C, B, sizeof(C));
+        bot_flips(C, me, m[i][0], m[i][1], 1);
+        i32 v = -bot_search(C, 3 - me, depth > 0 ? depth - 1 : 0, -beta, -alpha, 0, exact);
+        if (v > alpha) alpha = v;
+        if (alpha >= beta) break;
+    }
+    return alpha;
+}
+/* The player's (1) move: 0 when it has none. */
+static i32 bot_pick(i32 out[2]) {
+    bboard_t B;
+    memcpy(B, P, sizeof(B));
+    i32 m[64][2];
+    i32 n = bot_moves(B, 1, m);
+    if (!n) return 0;
+    i32 exact = empties() <= 10, best = -1000000000;
+    for (i32 i = 0; i < n; i++) {
+        bboard_t C;
+        memcpy(C, B, sizeof(C));
+        bot_flips(C, 1, m[i][0], m[i][1], 1);
+        i32 v = -bot_search(C, 2, 4, -1000000000, 1000000000, 0, exact);
+        if (v > best) { best = v; out[0] = m[i][0]; out[1] = m[i][1]; }
+    }
+    return 1;
 }
 
 /* 0x10004476: after the computer played candidate `idx`, play on greedily
@@ -552,7 +636,8 @@ static void hotel_main(void) {
     memcpy(prev, sys->actions, sizeof(prev));
     i32 quit = 0;
     u32 opened = ls_tick(), last_auto = opened;
-    const c8 *autoplay = getenv("DKE_HOTELAUTO");   /* headless: the player clicks its best cell */
+    /* Headless (DKE_HOTELAUTO, or the story bot): the player clicks its best cell. */
+    i32 autoplay = getenv("DKE_HOTELAUTO") || autoplay_active();
     while (!sys->quit && !quit) {
         ls_update_events(sys);
         sfx_pump();
@@ -562,9 +647,8 @@ static void hotel_main(void) {
         i32 cx = sys->motion_x, cy = sys->motion_y;
         if (autoplay && ls_tick() - last_auto > 250) {
             last_auto = ls_tick();
-            gen_moves(1);
             i32 o[2] = { 1, 1 };
-            if (g_nhm) pick_best(g_hm, g_nhm, o);
+            bot_pick(o);                    /* none: the click passes the turn */
             cx = 0x69 + 0x36 * (o[0] - 1) + 5; cy = 0x36 + 0x2F * (o[1] - 1) + 5;
             click = 1;
         } else if (getenv("DKE_FRAMES") && !autoplay && ls_tick() - opened > 1500) {
@@ -578,6 +662,11 @@ static void hotel_main(void) {
         draw_cursor();
         present();
         ls_delay(10);
+    }
+    {
+        i32 w = 0, b = 0;
+        for (i32 r = 1; r < 9; r++) for (i32 c = 1; c < 9; c++) { if (P[r][c] == 1) w++; if (P[r][c] == 2) b++; }
+        print("hotel: game over, result %d (white %d, black %d)\n", s_result, w, b);
     }
     screen_free();
 }

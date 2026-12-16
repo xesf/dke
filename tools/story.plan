@@ -129,3 +129,10 @@
 18 3 talk:62     # the password: Malrot laughs
 18 4 talk:6      # Armal: "You're welcome here"
 18 4 talk:6      # "I challenge you to a game of Yong"
+18 0 wait:20000   # Armal explains Yong (L18D31A..F)
+18 0 save:99
+# 11. Yong (Othello) against Armal: a weapon in good shape is the stake (DIVERS 5 >= 80)
+18 0 hold:OB26B   # the jailer's weapon, at 100%
+18 4 talk:6       # Armal takes it: zone 2 opens at his table (0xC0C = 2)
+18 2 hC350        # sit facing the table: the game (hotel.c plays the bot's side)
+18 0 wait:8000

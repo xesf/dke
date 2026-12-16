@@ -596,6 +596,13 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         if (!s_pile_wait) s_pile_wait = t;
         if (t - s_pile_wait < 5000) return;
     } else s_pile_wait = 0;
+    /* A persona in the middle of a scene (Danrys switching off his grinding wheel) answers no
+     * talk: wait for the scripts to let go (ST_SCRIPT_BUSY), as a player would. */
+    static u32 s_busy_wait;
+    if (s_pphase <= 1 && st->how == HOW_TALK && *lieu_state_slot(0x30)) {
+        if (!s_busy_wait) s_busy_wait = t;
+        if (t - s_busy_wait < 15000) return;
+    } else s_busy_wait = 0;
     switch (s_pphase) {
     case 0:                                      /* settle, then teleport */
         if (t - s_pt < 300) return;
@@ -675,7 +682,7 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         s_ptry++;
         i32 max = (st->how == HOW_ANY || st->how == HOW_EXIT) ? HEADINGS : 3;
         if (s_ptry >= max) { plan_fail(st->how == HOW_EXIT ? "the room did not change" : "no script variable changed"); return; }
-        s_pphase = 1; s_pt = t;
+        s_pphase = st->how == HOW_TALK ? 0 : 1; s_pt = t;   /* a persona may have walked off: find it again */
         return;
     }
     case 9:

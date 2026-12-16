@@ -225,7 +225,10 @@ it goes back through the hall (2) and the platform (8) to the upper square (10).
 toward the platform starts Kalhi's bluff (she sends the guard to Dhorkan), and the lift (zone 7,
 facing 0x4650) takes them down to room 14: "Come on, we're going to see Danrys!" Danrys (15) sends Arkhan to
 Armal Sadak. On the boat (18) Malrot throws him out; Danrys then gives him the password, and
-Armal welcomes him and challenges him to a game of Yong. Run:
+Armal welcomes him and challenges him to a game of Yong. With the jailer's weapon (OB26B) as
+the stake, Armal sits him at the table; the bot's side of the board searches with alpha-beta and
+wins, and Armal tells what he knows of the Konkalites. The plan saves before the game (slot 99).
+Run:
 
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \
         DKE_NOAUDIO=1 DKE_NOMOVIE=1 DKE_NEWGAME=1 ./dke
