@@ -2860,7 +2860,10 @@ i32 scene_render(system_t *sys) {
             static u32 s_next = 0;
             if (tick >= s_next) { advance = 1; s_next = tick + 1200; }
         }
-        dlg_tick(g_scene_bg_level, root, lang, tick, advance);
+        /* The room's NWDIALnn.TXT: world_state, set before the room's INIT runs, not the level of
+         * the last camera background, which is the previous room's until the new one is drawn
+         * (L12's arrival lines by the lift came out as [L12D01]). */
+        dlg_tick(g_world_state, root, lang, tick, advance);
     }
     /* Play any cutscene the LIEU script queued (intro FMV, etc). Safe here
      * in the render phase; ls_play_movie runs its own blocking decode loop. */
