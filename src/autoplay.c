@@ -28,6 +28,7 @@
  *   <room> 0 wait:<ms>       let the scripts run
  *   <room> <zone> stand:<ms> stand in the zone (no key) for <ms>
  *   <room> 0 fight:<id>      go to persona <id>, draw, strike until it is dead
+ *   <room> 0 strike:<id>     go to persona <id>, draw, strike once (a feint: Bogdaran)
  *   <room> <z> lift:<ms>     teleport into zone z and wait <ms>, even while a scene holds the hero
  *   <room> 0 save:<slot>     save the game to SAVE<slot> (resume: DKE_LOADGAME=<slot>
  *                            DKE_AUTOPLAY_FROM=<plan line after it>)
@@ -473,7 +474,7 @@ static void reopen_all(void) {
 
 
 /* ---- plan mode (DKE_AUTOPLAY_PLAN) ----------------------------------- */
-enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE, HOW_FIGHT, HOW_LIFT, HOW_MODE };
+enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE, HOW_FIGHT, HOW_LIFT, HOW_MODE, HOW_STRIKE };
 typedef struct { i32 room, zone, how, arg, line; c8 item[8]; } plan_step_t;
 static plan_step_t s_plan[512];
 static i32 s_nplan = -1, s_pstep, s_pphase, s_ptry, s_pdone;
@@ -500,6 +501,7 @@ static i32 plan_load(void) {
         if (!strcmp(how, "any")) st.how = HOW_ANY;
         else if (!strcmp(how, "exit")) st.how = HOW_EXIT;
         else if (!strncmp(how, "fight:", 6)) { st.how = HOW_FIGHT; st.arg = atoi(how + 6); }
+        else if (!strncmp(how, "strike:", 7)) { st.how = HOW_STRIKE; st.arg = atoi(how + 7); }
         else if (!strncmp(how, "lift:", 5)) { st.how = HOW_LIFT; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "save:", 5)) { st.how = HOW_SAVE; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "mode:", 5)) { st.how = HOW_MODE; st.arg = atoi(how + 5); }
@@ -596,7 +598,12 @@ static void close_in(entity_t *p, entity_t *who, u32 t) {
 static i32 plan_fight(system_t *sys, entity_t *p, u32 t) {
     if (s_nplan <= 0 || s_pdone || s_pstep >= s_nplan) return 0;
     plan_step_t *st = &s_plan[s_pstep];
-    if (st->how != HOW_FIGHT || s_pphase != 1 || s_level != st->room) return 0;
+    if ((st->how != HOW_FIGHT && st->how != HOW_STRIKE) || s_pphase != 1 || s_level != st->room) return 0;
+    static u32 s_swing;                          /* strike: one press of the attack keys, once drawn */
+    if (st->how == HOW_STRIKE && s_swing && t - s_swing > 1500) {
+        s_swing = 0;
+        plan_next(g_player_strike ? "struck" : "swung", 0, 0); s_pt = t; return 0;
+    }
     if (*lieu_state_slot(0x190 + st->arg * 4) == 2) { plan_next("killed", 0, 0); s_pt = t; return 0; }   /* ST_VIE == VIE_DEAD (3.. are other states) */
     if (t - s_pt > 180000) { plan_fail("still alive after 3 min"); return 0; }
     entity_t *who = actor_find(st->arg);
@@ -604,7 +611,10 @@ static i32 plan_fight(system_t *sys, entity_t *p, u32 t) {
     close_in(p, who, t);
     EROOT(p)->rot[2] = bam_to(p, EROOT(who)->pos[0], EROOT(who)->pos[2]);
     if (!E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; }      /* draw */
-    else strike_keys(sys, t);
+    else if (st->how == HOW_STRIKE) {
+        if (!s_swing) s_swing = t;
+        if (t - s_swing < 300) { sys->actions[0x11] = 1; sys->actions[38] = 1; }
+    } else strike_keys(sys, t);
     return 1;
 }
 
@@ -712,7 +722,7 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         }
         EROOT(p)->rot[2] = head;
         snap(s_pbase);
-        if (st->how == HOW_FIGHT) { s_pt = t; return; }      /* plan_fight takes it from here */
+        if (st->how == HOW_FIGHT || st->how == HOW_STRIKE) { s_pt = t; return; }   /* plan_fight takes it from here */
         if (st->how == HOW_HOLD) { inv_use_by_name(st->item, 0);   /* in hand, no "use" event */ }
         else if (st->how == HOW_USE) {
             c8 a, b, letter = 0; i32 id = 0;

@@ -371,3 +371,36 @@
 15 2 talk:9
 15 0 wait:4000
 15 0 save:64
+# Bogdaran (5): 15 -> 14 -> lift (10) -> 8 -> 2 -> 3 -> 45 -> 5. Show him the object, feint a blow.
+15 1 stand:3000
+14 0 wait:2000
+14 8 h494F
+10 0 wait:3000
+10 1 exit
+8 8 exit
+2 4 exit
+3 3 hA
+45 11 exit
+5 0 wait:3000
+5 0 hold:OB41A
+5 2 talk:8
+5 0 wait:4000
+5 0 save:63
+5 0 strike:8      # "fake a hit": one blow, not a fight
+5 0 wait:5000
+5 0 hold:OB41A
+5 2 talk:8        # give him the object: he asks for Delia
+5 0 wait:4000
+5 2 talk:8
+5 0 wait:4000
+5 2 talk:8
+5 0 wait:4000
+5 2 talk:8
+5 0 wait:4000
+5 4 exit          # out and back: "study it first" (L05_BOGDARAN_QUEST 2 -> 3)
+45 0 wait:2000
+45 11 exit
+5 0 wait:3000
+5 2 talk:8        # "bring me Delia"
+5 0 wait:4000
+5 0 save:62
