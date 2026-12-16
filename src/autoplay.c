@@ -841,10 +841,13 @@ void autoplay_tick(system_t *sys) {
     }
     entity_t *en = enemy();
     if (en) {                                    /* fight: draw, hold attack */
-        /* A stand step brings the opponent on: once one draws, it is over. The plan does not tick
-         * during a fight, and the hero, kept from closing in while it lasts, would face a jailer
-         * waiting on guard for good (lieu04, when he draws within the 2 s). */
-        if (plan_load() && s_pstep < s_nplan && s_plan[s_pstep].how == HOW_STAND && s_plan[s_pstep].room == s_level) {
+        /* A stand step that brings on the opponent the next step fights is over once that
+         * opponent draws. The plan does not tick during a fight, and the hero, kept from closing
+         * in while it lasts, would face a jailer waiting on guard for good (lieu04, when he draws
+         * within the 2 s). Other stands outlast a fight on purpose (Dulnys, then Thanandar comes
+         * in: lieu24). */
+        if (plan_load() && s_pstep + 1 < s_nplan && s_plan[s_pstep].how == HOW_STAND && s_plan[s_pstep].room == s_level &&
+            s_plan[s_pstep + 1].how == HOW_FIGHT && s_plan[s_pstep + 1].arg == E32(en, 0xB0)) {
             plan_next("the opponent came", 0, 0);
             s_pt = t;
         }
