@@ -149,12 +149,29 @@ static i32 changed_since(const i32 *base, i32 *first) {
  * whom only the levers stop). */
 static i32 s_ignore_persona = -1;
 
+/* The opponent the current fight step names (-1 none), set every tick before enemy(). */
+static i32 s_want_persona = -1;
+
+/* The drawn opponent to fight: the one the plan's fight step names if it is drawn, else the
+ * nearest. Two Konkalites in the sewers (30): the first slot can hold the one across the water,
+ * out of reach, while the other one stands by the hero. */
 static entity_t *enemy(void) {
-    entity_t *c[2] = { g_companion_entity, g_secondary_companion_entity };
-    for (i32 i = 0; i < 2; i++)
-        if (c[i] && EDESC(c[i]) && E32(c[i], 0xB0) != s_ignore_persona && E32(c[i], 0xD60) && *(i32 *)(EDESC(c[i]) + 0x84) > 0 && E32(c[i], 0x70) > 0)
-            return c[i];
-    return NULL;
+    entity_t *c[2] = { g_companion_entity, g_secondary_companion_entity }, *best = NULL;
+    f64 bd = 0;
+    entity_t *p = g_player_entity;
+    for (i32 i = 0; i < 2; i++) {
+        if (!(c[i] && EDESC(c[i]) && E32(c[i], 0xB0) != s_ignore_persona && E32(c[i], 0xD60) &&
+              *(i32 *)(EDESC(c[i]) + 0x84) > 0 && E32(c[i], 0x70) > 0))
+            continue;
+        if (E32(c[i], 0xB0) == s_want_persona) return c[i];
+        f64 dx = 0, dz = 0;
+        if (p && EROOT(p) && EROOT(c[i])) {
+            dx = (f64)EROOT(c[i])->pos[0] - EROOT(p)->pos[0];
+            dz = (f64)EROOT(c[i])->pos[2] - EROOT(p)->pos[2];
+        }
+        if (!best || dx * dx + dz * dz < bd) { best = c[i]; bd = dx * dx + dz * dz; }
+    }
+    return best;
 }
 
 static void teleport(entity_t *p, i32 x, i32 z, i32 head) {
@@ -839,7 +856,18 @@ void autoplay_tick(system_t *sys) {
         plan_next("left alone", 0, 0);
         s_pt = t;
     }
+    s_want_persona = (plan_load() && s_pstep < s_nplan && s_plan[s_pstep].how == HOW_FIGHT && s_plan[s_pstep].room == s_level)
+                     ? s_plan[s_pstep].arg : -1;
     entity_t *en = enemy();
+    if (en && getenv("DKE_AUTOPLAY_DBG")) {
+        static u32 s_dbg;
+        if (t - s_dbg > 2000) {
+            s_dbg = t;
+            print("auto: fighting persona %d hp %d at (%d,%d), hero (%d,%d) hp %d, step %d\n", E32(en, 0xB0),
+                  *(i32 *)(EDESC(en) + 0x84), EROOT(en)->pos[0] / 600, EROOT(en)->pos[2] / 600,
+                  EROOT(p)->pos[0] / 600, EROOT(p)->pos[2] / 600, *(i32 *)(EDESC(p) + 0x84), s_pstep);
+        }
+    }
     if (en) {                                    /* fight: draw, hold attack */
         /* A stand step that brings on the opponent the next step fights is over once that
          * opponent draws. The plan does not tick during a fight, and the hero, kept from closing
