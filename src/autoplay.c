@@ -174,7 +174,7 @@ static entity_t *enemy(void) {
     return best;
 }
 
-static void teleport(entity_t *p, i32 x, i32 z, i32 head) {
+static void teleport_one(entity_t *p, i32 x, i32 z, i32 head) {
     nav_snap_to_walkable(&x, &z);
     EROOT(p)->pos[0] = x;
     EROOT(p)->pos[2] = z;
@@ -184,6 +184,23 @@ static void teleport(entity_t *p, i32 x, i32 z, i32 head) {
     E32(p, 0xE88) = x; E32(p, 0xE8C) = EROOT(p)->pos[1]; E32(p, 0xE90) = z;
     E32(p, 0xCEC) = 0;
     E32(p, 0xCF4) = 0;
+}
+
+/* escort:<persona> (plan): a persona that follows the hero comes along when the bot teleports
+ * him, and drops the walk it had going. A follower left 600 behind walks after the hero around
+ * the obstacles (waypoints, +0xCBC = 3); a permanent join that lands then (JOINDREPERM) takes
+ * the walk update's facing branch, and sub_428714 never clears a state-3 walk there: the
+ * follower's next clip waits for the walk for good. That is the tavern's creature scene (16):
+ * Delia's SP10DIA51 on pile 1 never started. A player does not leave Delia 600 behind. */
+static i32 s_escort = -1;
+
+static void teleport(entity_t *p, i32 x, i32 z, i32 head) {
+    teleport_one(p, x, z, head);
+    if (p != g_player_entity || s_escort < 0) return;
+    entity_t *f = actor_find(s_escort);
+    if (!f || !EROOT(f) || !EDESC(f) || EDESC(f)[0x96] || E32(f, 0xD60)) return;
+    E32(f, 0xCBC) = 0; E32(f, 0xD14) = 0; E32(f, 0xC44) = 0; E32(f, 0xCDC) = 1;
+    teleport_one(f, x + 30000, z, head);
 }
 
 static i32 room_ok(i32 r) { return r > 0 && r < ROOMS; }
@@ -498,7 +515,7 @@ static void reopen_all(void) {
 
 
 /* ---- plan mode (DKE_AUTOPLAY_PLAN) ----------------------------------- */
-enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE, HOW_FIGHT, HOW_LIFT, HOW_MODE, HOW_STRIKE, HOW_INV, HOW_IGNORE, HOW_PRESS };
+enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE, HOW_FIGHT, HOW_LIFT, HOW_MODE, HOW_STRIKE, HOW_INV, HOW_IGNORE, HOW_PRESS, HOW_ESCORT };
 typedef struct { i32 room, zone, how, arg, line; c8 item[8]; } plan_step_t;
 static plan_step_t s_plan[1024];
 static u32 s_push0;                              /* g_lieu_action_pushes at the press */
@@ -531,6 +548,7 @@ static i32 plan_load(void) {
         else if (!strncmp(how, "save:", 5)) { st.how = HOW_SAVE; st.arg = atoi(how + 5); }
         else if (!strcmp(how, "inv")) st.how = HOW_INV;
         else if (!strncmp(how, "ignore:", 7)) { st.how = HOW_IGNORE; st.arg = atoi(how + 7); }
+        else if (!strncmp(how, "escort:", 7)) { st.how = HOW_ESCORT; st.arg = atoi(how + 7); }
         else if (!strncmp(how, "mode:", 5)) { st.how = HOW_MODE; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "hold:", 5)) { st.how = HOW_HOLD; snprintf(st.item, sizeof st.item, "%s", how + 5); }
         else if (how[0] == 'z') { st.how = HOW_ZONE; st.arg = atoi(how + 1); }
@@ -700,6 +718,7 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         if (st->how != HOW_LIFT && (s_pstep == 0 || s_plan[s_pstep - 1].room != st->room) &&
             (t - s_t_enter < 2000 || !s_t_free || t - s_t_free < 2500)) return;
         if (st->how == HOW_WAIT) { s_pphase = 9; s_pt = t; return; }
+        if (st->how == HOW_ESCORT) { s_escort = st->arg; plan_next("escorted", 0, 0); s_pt = t; return; }
         if (st->how == HOW_INV) {                /* I, released next tick; the screen closes itself */
             static i32 s_pressed;
             if (s_pressed) { s_pressed = 0; plan_next("inventory opened", 0, 0); s_pt = t; return; }
@@ -907,6 +926,11 @@ void autoplay_tick(system_t *sys) {
                   dlg_is_active(), cjr_active(), g_player_movement_locked, lieu_player_blocked());
             print("auto:   hero at (%d, %d) walking=%d\n", EROOT(p)->pos[0] / 600, EROOT(p)->pos[2] / 600, E32(p, 0xCBC));
             lieu_action_dump_heads();
+            entity_t *cs[2] = { g_companion_entity, g_secondary_companion_entity };
+            for (i32 k = 0; k < 2; k++)
+                if (cs[k] && EROOT(cs[k]))
+                    print("auto:   persona %d at (%d, %d): walk %d join %d stance %d\n", E32(cs[k], 0xB0),
+                          EROOT(cs[k])->pos[0] / 600, EROOT(cs[k])->pos[2] / 600, E32(cs[k], 0xCBC), E32(cs[k], 0xCB4), E32(cs[k], 0xD60));
         }
         s_t_phase = t;
         if (plan_load() && s_pstep < s_nplan && s_plan[s_pstep].how == HOW_LIFT) plan_tick(sys, p, t);

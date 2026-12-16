@@ -428,10 +428,12 @@
 16 3 talk:10
 16 0 wait:3000
 16 0 save:60
+16 0 escort:10    # Delia comes along when the bot teleports: the creature scene (see autoplay.c)
 16 0 hold:OB26B
 16 28 stand:2000  # back into the hall: the creature (90) comes for Delia (lieu16 0x9BCE)
 16 0 wait:4000
 16 0 fight:90
+16 0 escort:-1    # she walks after the hero again (her zone, beside him, would hide the exits)
 16 0 wait:4000
 16 0 save:59
 # Delia to Bogdaran: 16 -> 19 -> 14 -> lift (10) -> 8 -> 2 -> 3 -> 45 -> 5
