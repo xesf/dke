@@ -170,3 +170,25 @@
 31 0 fight:80
 31 0 wait:3000
 31 0 save:85
+# back to Danrys: 31 -> 30 (12) -> 48 (5) -> 19 (4) -> 14 (11) -> 15 (6)
+31 12 stand:3000
+30 0 wait:2000
+30 5 stand:3000
+48 0 wait:2000
+48 4 stand:3000
+19 0 wait:2000
+19 11 stand:3000
+14 0 wait:2000
+14 6 stand:3000
+15 0 wait:3000
+15 0 hold:OB50A   # the weapon diagram
+15 2 talk:9
+15 0 hold:OB09A   # the handle: the flame-thrower
+15 2 talk:9
+15 0 save:84
+15 1 stand:3000   # Danrys needs 300 s (evenement 31): wait outside
+14 0 wait:310000
+14 6 stand:3000
+15 0 wait:3000
+15 2 talk:9       # the flame-thrower
+15 0 wait:4000
