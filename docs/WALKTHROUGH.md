@@ -228,6 +228,12 @@ Armal Sadak. On the boat (18) Malrot throws him out; Danrys then gives him the p
 Armal welcomes him and challenges him to a game of Yong. With the jailer's weapon (OB26B) as
 the stake, Armal sits him at the table; the bot's side of the board searches with alpha-beta and
 wins, and Armal tells what he knows of the Konkalites. The plan saves before the game (slot 99).
+Chapter 5: from Armal's passage (48) the bot jumps into the water (zone 30) into the sewers (30),
+kills the two Konkalites there and climbs to the Konkalite hall (31). It walks into Sordos's
+apartments (34), kills Sordos and Thanandar, searches both bodies and the shelves, and opens the
+chest with Sordos's key (OB15): the proof of Dhorkan's alliance (OB49A). Back in the hall it takes
+the handle from the barrel (OB09A) and kills the two door guards. Saves: after the Yong game
+(slot 89), in the hall (88, 85) and in Sordos's apartments (87, 86).
 Run:
 
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \

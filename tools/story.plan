@@ -136,3 +136,37 @@
 18 4 talk:6       # Armal takes it: zone 2 opens at his table (0xC0C = 2)
 18 2 hC350        # sit facing the table: the game (hotel.c plays the bot's side)
 18 0 wait:8000
+18 0 save:89
+# 12. The sewers: 18 -> 48, jump into the water at the end of the passage (zone 30) -> 30
+18 1 stand:3000
+48 0 wait:3000
+48 30 exit       # Space at the edge with no barrier
+30 0 wait:6000
+30 0 fight:75     # the two Konkalites in the water
+30 0 fight:94
+30 0 wait:3000
+30 4 exit         # the staircase out of the water -> 31
+31 0 wait:6000
+31 0 save:88
+31 7 exit         # toward Sordos's apartments (34)
+34 0 wait:6000
+34 0 fight:23     # Sordos
+34 0 fight:24     # Thanandar
+34 0 wait:4000
+34 0 save:87
+34 3 talk:23      # search Sordos: his weapon, the chest key, the weapon design
+34 2 talk:24      # search Thanandar: the red key, the potion
+34 8 h6F22        # the shelves: OB44A
+34 8 h6F22        # and OB64A
+34 10 hF6E0       # OB43A
+34 0 hold:OB15    # Sordos's key
+34 5 z5           # the chest: the proof of Dhorkan's alliance (OB49)
+34 0 save:86
+# 13. Traitor: the handle in the Konkalite hall, then Danrys makes the flame-thrower
+34 4 exit         # back to the hall (31)
+31 0 wait:2000
+31 14 h56CE       # the barrel: the handle (OB09)
+31 0 fight:78     # the door guards come for him
+31 0 fight:80
+31 0 wait:3000
+31 0 save:85

@@ -338,6 +338,15 @@ static i32 zone_at(i32 x, i32 z) {
     }
     return -1;
 }
+/* A fixed zone that acts when the hero walks in (a room exit), not one that follows a persona. */
+static i32 walk_in_zone_at(i32 x, i32 z) {
+    for (i32 i = 1; i < ZONES; i++) {
+        i32 cx, cz, sx, sz, act;
+        if (lieu_zone_get(i, &cx, &cz, &sx, &sz, &act) != 1 || !act) continue;
+        if (abs(x - cx) <= sx / 2 && abs(z - cz) <= sz / 2) return i;
+    }
+    return 0;
+}
 static i32 s_cur_zone = -1;
 
 /* ---- walking: BFS over the nav grid, steering with the arrow keys ---- */
@@ -553,21 +562,34 @@ static void strike_keys(system_t *sys, u32 t) {
 }
 
 /* fight:<id>, run before the bot's sheathe: stay beside the persona, weapon drawn, striking. */
+/* Step next to an opponent that is out of reach (the fight bot does not walk). Not into a zone
+ * that acts on entry (a room exit), or the hero leaves mid-fight: try the four sides of the
+ * opponent, starting from the hero's. */
+static void close_in(entity_t *p, entity_t *who) {
+    if (lieu_player_blocked()) return;
+    f64 dx = (f64)(EROOT(p)->pos[0] - EROOT(who)->pos[0]), dz = (f64)(EROOT(p)->pos[2] - EROOT(who)->pos[2]);
+    f64 d = sqrt(dx * dx + dz * dz);
+    if (d <= 45000.0) return;
+    if (d < 1.0) { dx = 0; dz = 1; d = 1; }
+    i32 x = 0, z = 0;
+    for (i32 k = 0; k < 4; k++) {
+        f64 ux = k == 0 ? dx / d : k == 1 ? -dz / d : k == 2 ? dz / d : -dx / d;
+        f64 uz = k == 0 ? dz / d : k == 1 ? dx / d : k == 2 ? -dx / d : -dz / d;
+        x = EROOT(who)->pos[0] + (i32)(ux * 36000.0); z = EROOT(who)->pos[2] + (i32)(uz * 36000.0);
+        if (!walk_in_zone_at(x, z)) break;
+    }
+    teleport(p, x, z, EROOT(p)->rot[2]);
+}
+
 static i32 plan_fight(system_t *sys, entity_t *p, u32 t) {
     if (s_nplan <= 0 || s_pdone || s_pstep >= s_nplan) return 0;
     plan_step_t *st = &s_plan[s_pstep];
     if (st->how != HOW_FIGHT || s_pphase != 1 || s_level != st->room) return 0;
-    if (*lieu_state_slot(0x190 + st->arg * 4) >= 2) { plan_next("killed", 0, 0); s_pt = t; return 0; }   /* ST_VIE */
+    if (*lieu_state_slot(0x190 + st->arg * 4) == 2) { plan_next("killed", 0, 0); s_pt = t; return 0; }   /* ST_VIE == VIE_DEAD (3.. are other states) */
     if (t - s_pt > 60000) { plan_fail("still alive after 60 s"); return 0; }
     entity_t *who = actor_find(st->arg);
     if (!who || !EROOT(who)) { plan_fail("persona not placed"); return 0; }
-    f64 dx = (f64)(EROOT(p)->pos[0] - EROOT(who)->pos[0]), dz = (f64)(EROOT(p)->pos[2] - EROOT(who)->pos[2]);
-    f64 d = sqrt(dx * dx + dz * dz);
-    if (d > 45000.0 && !lieu_player_blocked()) {
-        if (d < 1.0) { dx = 0; dz = 1; d = 1; }
-        i32 x = EROOT(who)->pos[0] + (i32)(dx / d * 36000.0), z = EROOT(who)->pos[2] + (i32)(dz / d * 36000.0);
-        teleport(p, x, z, EROOT(p)->rot[2]);
-    }
+    close_in(p, who);
     EROOT(p)->rot[2] = bam_to(p, EROOT(who)->pos[0], EROOT(who)->pos[2]);
     if (!E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; }      /* draw */
     else strike_keys(sys, t);
@@ -576,7 +598,15 @@ static i32 plan_fight(system_t *sys, entity_t *p, u32 t) {
 
 static void plan_tick(system_t *sys, entity_t *p, u32 t) {
     if (s_pdone) return;
-    if (s_pstep >= s_nplan) { print("auto: PLAN complete in level %d\n", s_level); s_pdone = 1; return; }
+    if (s_pstep >= s_nplan) {
+        print("auto: PLAN complete in level %d\n", s_level);
+        s_pdone = 1;
+        c8 names[64][8], line[64 * 8 + 1] = "";
+        i32 n = inv_list(names, 64);
+        for (i32 i = 0; i < n; i++) { strcat(line, " "); strcat(line, names[i]); }
+        print("auto: inventory%s\n", line);
+        return;
+    }
     plan_step_t *st = &s_plan[s_pstep];
     if (s_pphase > 0 && s_level != st->room) { plan_next("left the room", 0, 0); s_pt = t; return; }
     if (s_level != st->room) {
@@ -740,6 +770,9 @@ void autoplay_tick(system_t *sys) {
 
     entity_t *en = enemy();
     if (en) {                                    /* fight: draw, hold attack */
+        /* Not while a plan step keeps the hero away on purpose (the jailer's scene, lieu04). */
+        if (!(plan_load() && s_pstep < s_nplan && (s_plan[s_pstep].how == HOW_LIFT || s_plan[s_pstep].how == HOW_STAND)))
+            close_in(p, en);
         if (!E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; }
         else {
             EROOT(p)->rot[2] = bam_to(p, EROOT(en)->pos[0], EROOT(en)->pos[2]);
