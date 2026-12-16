@@ -130,8 +130,11 @@ static void node_matrix(obc_node_t *root, obc_node_t *n, fmat_t *acc) {
         acc->t[0] += p.t[0]; acc->t[1] += p.t[1]; acc->t[2] += p.t[2];
     }
 }
-/* Refresh every clef world centre of `n` (sub_493850). */
-static void clefs_world(entity_t *e, obc_node_t *n) {
+/* Refresh every clef world centre of `n` (sub_493850). Also used by the
+ * player's strike test in combat_ai.c (combat_clefs_world). */
+void combat_clefs_world(entity_t *e, obc_node_t *n);
+static void clefs_world(entity_t *e, obc_node_t *n) { combat_clefs_world(e, n); }
+void combat_clefs_world(entity_t *e, obc_node_t *n) {
     if (!n || n->has_clefs <= 0 || !n->clefs) return;
     fmat_t m;
     node_matrix(EROOT(e), n, &m);

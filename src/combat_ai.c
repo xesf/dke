@@ -203,8 +203,12 @@ static i32 small_zone(entity_t *e) {
 /* sub_429695(a, d): a's striking bone (and up to 3 body-bone ancestors for
  * limb strikes 0x1F/0x0E/0x10/0x07/0x05; 0x1F adds its child, 0x22 its parent)
  * against d's 15 body bones, clefs sphere vs sphere (AABB pre-test).
- * NEEDS clefs[i].reserved[0..2] = world-space centre (orig +0x10), filled by
- * the per-frame hierarchy transform -- check the port fills it. */
+ * The world-space centres (clefs[i].reserved, orig +0x10) are refreshed once
+ * per frame by the original's renderer (sub_493850); the port computes them
+ * here, on demand, as strike_hits does. Without it the hero's sword spheres
+ * kept the position of the last weapon clash and a strike only landed with
+ * the two bodies overlapping. */
+void combat_clefs_world(entity_t *e, obc_node_t *n);   /* combat_damage.c */
 static i32 weapon_hits(entity_t *a, entity_t *d) {
     if (!a || !d || !ANIM(a) || !(CAN_FLAGS(ANIM(a)) & 0x40)) return 0;
     i32 slot = CAN_BONE(ANIM(a));
@@ -225,9 +229,11 @@ static i32 weapon_hits(entity_t *a, entity_t *d) {
     for (u32 li = 0; li < cnt; li++) {
         obc_node_t *A = list[li];
         if (!A) break;                                  /* 0x4298F8: stops the scan */
+        combat_clefs_world(a, A);                       /* the world centres, as strike_hits does */
         for (i32 k = 0; k < 15; k++) {
             obc_node_t *B = EBONE(d, k_body_bones[k]);
             if (!B) continue;
+            combat_clefs_world(d, B);
             for (u32 i = 0; i < (u32)A->has_clefs; i++) {
                 const obc_clefs_t *ca = &A->clefs[i];
                 f64 ra = (f64)(u32)ca->radius;
