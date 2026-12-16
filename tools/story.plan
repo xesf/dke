@@ -250,3 +250,20 @@
 22 20 any         # Zed's body: a first look
 22 20 any         # his saber, thunderbolt and ammunition (OB58, OB35, OB73A)
 22 0 wait:3000
+# 18. The lights go out: out of the crypt, Lory and Phedoria (21); follow Lory to her office
+22 10 stand:3000
+21 0 wait:6000    # Lory: "Follow me, we don't have much time!"
+21 0 save:76
+21 10 exit        # temple square (20)
+20 0 wait:30000   # Lory and Phedoria walk ahead to the temple (L20_ESCORT_STAGE 2..5)
+20 19 stand:3000   # the door Phedoria opened (zone 19): the temple (27)
+27 0 wait:3000
+27 3 hC000        # Lory's office (29)
+29 0 wait:4000    # Phedoria: "Go talk to Lory. I'll guard the entrance."
+29 0 save:75
+29 0 hold:OB24B   # the gourd: no weapon in hand for the Great Sunseer
+29 2 talk:15      # Lory looks at the gourd (V_LAST_WEAPON): now it counts as an empty hand
+29 2 talk:15      # Lory: the bow of the crystal key (OB02)
+29 2 talk:15      # who else has a piece: Zed, and maybe Dhorkan
+29 0 save:74
+29 0 wait:5000
