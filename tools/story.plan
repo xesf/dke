@@ -404,3 +404,54 @@
 5 2 talk:8        # "bring me Delia"
 5 0 wait:4000
 5 0 save:62
+# 24. Delia at the Silver Reed (16): 5 -> 45 -> 3 -> 2 -> 8 -> 10 -> lift (14) -> 19 -> 16
+5 4 exit
+45 2 h8000
+3 0 wait:2000
+3 6 stand:3000
+2 0 wait:2000
+2 5 exit
+8 10 exit
+10 0 wait:2000
+10 7 h4650
+14 0 wait:2000
+14 5 stand:3000
+19 0 wait:3000
+19 10 stand:3000
+16 0 wait:4000
+16 0 save:61
+16 0 hold:OB24B   # no weapon in hand
+16 19 stand:2000  # backstage: camera 4 places Delia (lieu16 0x9703)
+16 3 talk:10      # Delia
+16 0 wait:4000
+16 3 talk:10
+16 0 wait:3000
+16 0 save:60
+16 0 hold:OB26B
+16 28 stand:2000  # back into the hall: the creature (90) comes for Delia (lieu16 0x9BCE)
+16 0 wait:4000
+16 0 fight:90
+16 0 wait:4000
+16 0 save:59
+# Delia to Bogdaran: 16 -> 19 -> 14 -> lift (10) -> 8 -> 2 -> 3 -> 45 -> 5
+16 18 stand:3000
+19 0 wait:4000
+19 11 stand:3000
+14 0 wait:4000
+14 8 h494F
+10 0 wait:4000
+10 1 exit
+8 0 wait:3000
+8 8 exit
+2 0 wait:3000
+2 4 exit
+3 0 wait:3000
+3 3 hA
+45 0 wait:3000
+45 11 exit
+5 0 wait:6000
+5 0 save:58
+5 2 talk:8        # Bogdaran oils the object from Before
+5 0 wait:5000
+5 2 talk:8
+5 0 wait:5000

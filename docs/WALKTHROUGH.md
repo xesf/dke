@@ -242,6 +242,18 @@ gives the thunderbolt, OB32A) and goes back up to the temple square. The Thanand
 the temple (27) but in the Sun God's temple (21), whose entry sets V_GUARD_FIGHT_DONE = 1 once the
 father is dead. Thanandar knocks Arkhan down and leaves; in the crypt (22) Zed corrupts the Heart of
 Light (SC06) and the bot takes his saber, thunderbolt and ammunition. Saves 84 to 77 on the way.
+Chapter 7: Lory (29) gives the bow (OB02) after the gourd is shown twice; in the Builders' tower
+Bandor gives crystal part 2 (OB12) for the diagram; Dhorkan dies by Armal's (49) with part 1 (OB18)
+and the plate from Before, which opens the bunker (13): the object from Before (OB41A), the
+thunderbolt and its ammunition. In the barracks prison (4) the bot kills the guard, opens the
+Konkalite's cell with his keys, kills the Konkalite and, in Dark mode (`mode:0`), hits the bed twice:
+part 4 (OB19A).
+Chapter 9: Danrys sends Arkhan to Bogdaran (5). The bot shows him the object, feints one blow
+(`strike:8`; a second blow is a real fight), gives him the object, leaves the room so he can study it
+and comes back: he asks for Delia. In the Silver Reed (16) Delia appears once the camera shows the
+backstage (stand in zone 19, camera 4). She agrees to come; back in the hall Maor, now a creature
+(persona 90), attacks and dies. With Delia following, the bot climbs to the Upper City; Bogdaran
+oils the object (OB40). Saves 69 to 59 on the way.
 Run:
 
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \
