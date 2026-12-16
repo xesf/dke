@@ -234,6 +234,14 @@ apartments (34), kills Sordos and Thanandar, searches both bodies and the shelve
 chest with Sordos's key (OB15): the proof of Dhorkan's alliance (OB49A). Back in the hall it takes
 the handle from the barrel (OB09A) and kills the two door guards. Saves: after the Yong game
 (slot 89), in the hall (88, 85) and in Sordos's apartments (87, 86).
+Chapter 6: Danrys takes the diagram and the handle and, 300 s later, hands over the flame-thrower
+(OB06). In the barracks hall the bot reads Sordos's document and shows it to Phedoria; Dhorkan
+flees. The stiletto from his drawer opens the wall passage to the laboratory (46), where Rylsadhar
+dies. The passage leads to the Lower City; by Armal's the bot kills the Malrot holding Kalhi (she
+gives the thunderbolt, OB32A) and goes back up to the temple square. The Thanandar scene is not in
+the temple (27) but in the Sun God's temple (21), whose entry sets V_GUARD_FIGHT_DONE = 1 once the
+father is dead. Thanandar knocks Arkhan down and leaves; in the crypt (22) Zed corrupts the Heart of
+Light (SC06) and the bot takes his saber, thunderbolt and ammunition. Saves 84 to 77 on the way.
 Run:
 
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \
