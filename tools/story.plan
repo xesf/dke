@@ -455,3 +455,37 @@
 5 0 wait:5000
 5 2 talk:8
 5 0 wait:5000
+5 0 save:57
+# 25. Explosion: the father's apartments (25). 5 -> 45 -> 3 -> 2 -> 8 -> 10 -> 23 -> 25
+5 0 hold:OB26B
+5 0 inv           # the four crystal pieces become the key (OB75)
+5 4 exit
+45 2 h8000
+3 0 wait:2000
+3 6 stand:3000
+2 0 wait:2000
+2 5 exit
+8 10 exit
+10 0 wait:2000
+10 3 exit
+23 0 wait:2000
+23 0 save:55
+23 0 wait:4000    # two guards, gone over to the Darkness
+23 0 fight:53
+23 0 fight:54
+23 0 wait:3000
+23 2 hC350
+25 0 wait:4000
+25 0 save:56
+25 0 hold:OB75A   # Rylsadhar's crystal key
+25 14 hC350       # the bedroom wall lock
+26 0 wait:4000    # the secret laboratory
+26 0 save:54
+26 4 h8000        # parchment: the Runka tomb (OB46)
+26 8 h625         # parchment: the translation (OB52)
+26 0 mode:0       # Dark
+26 7 hD903        # hit the table
+26 7 hD903        # the hidden key (OB96)
+26 0 mode:1
+26 0 wait:2000
+26 0 save:53

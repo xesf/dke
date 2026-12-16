@@ -34,6 +34,7 @@
  *                            DKE_AUTOPLAY_FROM=<plan line after it>)
  *   <room> 0 hold:OBnnX      put the item in hand (inventory Space, no use event)
  *   <room> <zone> talk:<id>  stand by persona <id> inside its zone <zone>, face it, press action
+ *   <room> 0 inv             open the inventory screen (I) once: it combines the crystal key
  *   <room> 0 mode:<0|1>      Tab until the walk set is Dark (0) or Light (1), as ST_SPECIAL_MODE
  * '#' starts a comment. A step that changes nothing after a few tries stops
  * the plan ("auto: PLAN step n FAILED").
@@ -474,7 +475,7 @@ static void reopen_all(void) {
 
 
 /* ---- plan mode (DKE_AUTOPLAY_PLAN) ----------------------------------- */
-enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE, HOW_FIGHT, HOW_LIFT, HOW_MODE, HOW_STRIKE };
+enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE, HOW_FIGHT, HOW_LIFT, HOW_MODE, HOW_STRIKE, HOW_INV };
 typedef struct { i32 room, zone, how, arg, line; c8 item[8]; } plan_step_t;
 static plan_step_t s_plan[512];
 static i32 s_nplan = -1, s_pstep, s_pphase, s_ptry, s_pdone;
@@ -504,6 +505,7 @@ static i32 plan_load(void) {
         else if (!strncmp(how, "strike:", 7)) { st.how = HOW_STRIKE; st.arg = atoi(how + 7); }
         else if (!strncmp(how, "lift:", 5)) { st.how = HOW_LIFT; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "save:", 5)) { st.how = HOW_SAVE; st.arg = atoi(how + 5); }
+        else if (!strcmp(how, "inv")) st.how = HOW_INV;
         else if (!strncmp(how, "mode:", 5)) { st.how = HOW_MODE; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "hold:", 5)) { st.how = HOW_HOLD; snprintf(st.item, sizeof st.item, "%s", how + 5); }
         else if (how[0] == 'z') { st.how = HOW_ZONE; st.arg = atoi(how + 1); }
@@ -663,6 +665,13 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         if (st->how != HOW_LIFT && (s_pstep == 0 || s_plan[s_pstep - 1].room != st->room) &&
             (t - s_t_enter < 2000 || !s_t_free || t - s_t_free < 2500)) return;
         if (st->how == HOW_WAIT) { s_pphase = 9; s_pt = t; return; }
+        if (st->how == HOW_INV) {                /* I, released next tick; the screen closes itself */
+            static i32 s_pressed;
+            if (s_pressed) { s_pressed = 0; plan_next("inventory opened", 0, 0); s_pt = t; return; }
+            if (lieu_player_blocked() || g_player_movement_locked) return;
+            sys->actions[105] = 1; s_pressed = 1;
+            return;
+        }
         if (st->how == HOW_MODE) {               /* Tab (sheathed only), one press per 400 ms */
             if (g_special_mode_active == st->arg) { plan_next("mode set", 0, 0); s_pt = t; return; }
             if (t - s_pt > 30000) { plan_fail("Tab did not switch the walk set"); return; }
@@ -764,6 +773,7 @@ void autoplay_tick(system_t *sys) {
     sys->actions[0x11] = 0;
     sys->actions[0x43] = 0;
     sys->actions[9] = 0;                         /* Tab (mode: steps) */
+    sys->actions[105] = 0;                       /* I (inv steps) */
     sys->actions[37] = sys->actions[38] = sys->actions[39] = sys->actions[40] = 0;
 
     if (state->current_level_id != s_level) {
