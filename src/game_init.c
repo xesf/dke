@@ -198,7 +198,7 @@ static void *g_bulle_sprites[4] = {0};     /* speech bubble sprites */
 static void *g_textures_gif     = NULL;     /* TEXTURES.GIF base atlas */
 
 /* Combat / creature definition table (sub_471C18) — 100 entries × 20 bytes.
- * Loaded from DATAS>OBJETS>OBJETS.TXT.
+ * Loaded from OBJETS>OBJETS.CTX (OBJETS.TXT when present).
  *
  * Original data addresses:
  *   combat_ability_table @ 004DB860 — byte flags
@@ -825,14 +825,31 @@ static void build_palette_colour(u8 *palette) {
 /* -------------------------------------------------------------------------
  * 004723C0 — sub_4723C0 (pre-check / cache loader).
  *
- * Checks for a pre-compiled .CTX binary cache of the creature table.
- * Port: always returns 0 (force text parse).  The .CTX cache is a
- * size-optimization from the original; we always parse from text.
+ * The compiled table <path> with "CTX" for its extension (OBJETS>OBJETS.CTX;
+ * the game ships it, not the .TXT): u32 1, u32 the .TXT's file date (not
+ * checked on a hard-disk install, the port's case), u32 700, u32 2000, then
+ * resource_table (0x2BC, copied to word_4DC020) and the 100 x 20-byte
+ * object table dword_4DB850 (combat_ability_table = its +0x10). 1 = loaded.
  * ---------------------------------------------------------------------- */
 static i32 creature_cache_check(const c8 *virtual_path) {
-    (void)virtual_path;
-    print("sub_4723C0: cache check skipped (always parse text)\n");
-    return 0;
+    c8 vp[128], host[512];
+    size_t n = strlen(virtual_path);
+    if (n < 3 || n >= sizeof(vp)) return 0;
+    memcpy(vp, virtual_path, n + 1);
+    memcpy(vp + n - 3, "CTX", 3);
+    if (!ls_resolve_path(state->game_path, vp, host, (i32)sizeof(host))) return 0;
+    FILE *f = fopen(host, "rb");
+    if (!f) return 0;
+    u32 hdr[4] = {0};
+    i32 ok = fread(hdr, 4, 4, f) == 4 && hdr[0] == 1 && hdr[2] == 700 && hdr[3] == 2000 &&
+             sizeof(g_creature_table) == 2000 &&
+             fread(g_resource_table, 1, 0x2BC, f) == 0x2BC &&
+             fread(g_creature_table, 1, 2000, f) == 2000;
+    fclose(f);
+    if (!ok) { print("sub_4723C0: %s is not a valid object table\n", vp); return 0; }
+    memcpy(g_resource_table_copy, g_resource_table, 0x2BC);   /* word_4DC020 */
+    print("sub_4723C0: object table from %s\n", vp);
+    return 1;
 }
 
 /* -------------------------------------------------------------------------
@@ -850,7 +867,7 @@ static void creature_cache_write(const c8 *virtual_path) {
 /* -------------------------------------------------------------------------
  * 00471C18 — load_objets_txt
  *
- * Parses DATAS>OBJETS>OBJETS.TXT — creature/object definition table.
+ * Parses OBJETS>OBJETS.TXT — creature/object definition table.
  * 431 instructions in original; loads entire file, loops 100 entries,
  * searches for keyed weapon-ability flags and creature stats.
  *
@@ -1606,7 +1623,7 @@ b8 game_init(state_t *state) {
     /* Phase 40 — sub_471C18 — load objets.txt                             */
     /* ------------------------------------------------------------------ */
     print("game_init: sub_471C18 loading objets.txt\n");
-    load_objets_txt("DATAS>OBJETS>OBJETS.TXT"); /* sub_471C18 @ 00471C18 */
+    load_objets_txt("OBJETS>OBJETS.TXT");       /* sub_471C18 @ 00471C18 (aObjetsObjetsTx) */
 
     /* ------------------------------------------------------------------ */
     /* Phase 41 — special_mode_active → dword_505DD8                      */
