@@ -50,6 +50,7 @@
 #include "screen_fx.h"
 #include "scene.h"
 #include "world.h"
+#include "effect.h"
 #include "actor.h"
 #include "entity.h"
 #include "obc.h"
@@ -445,7 +446,11 @@ static b8 game_save(i32 slot) {
     }
     put32(f, state ? (i32)state->current_game_time : 0);
     put32(f, 0);
-    wz(f, NULL, 16 * 0xF0);
+    {                                              /* dword_543C60 effect records */
+        static u8 fx[EFFECT_SLOTS * EFFECT_STRIDE];
+        effect_save_records(fx);
+        wz(f, fx, (i32)sizeof(fx));
+    }
     put32(f, g_skip_next_animation);               /* dword_506BE0 */
     put32(f, 0);
     put32(f, g_combat_flags);                      /* debug_flags */
@@ -471,6 +476,7 @@ typedef struct {
     i32 room_state;
     u8  tab509[0x620];
     u8  log[0x8000]; i32 log_n;         /* dialogue log (byte_5492B0) */
+    u8  fx[EFFECT_SLOTS * EFFECT_STRIDE]; /* effect records (dword_543C60) */
     i32 score;
     u8  hero[HERO_COUNT * HERO_DESC_SIZE];
     u8  persona[PERSONA_COUNT][PERSONA_DESC_SIZE];
@@ -560,7 +566,8 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
     { const u8 *lc = rd(&r, 1); s->light = lc ? *lc : 0; }   /* byte_4B71F0 (0x43C71E) */
     s->log_n = rd32(&r);
     rdcpy(&r, s->log, 0x8000);
-    rd(&r, 4 + 4 + 16 * 0xF0);
+    rd(&r, 4 + 4);
+    rdcpy(&r, s->fx, sizeof(s->fx));               /* dword_543C60 effect records */
     s->skip_next = rd32(&r);
     rd32(&r);                                      /* dword_4B2B98 */
     s->combat_flags = rd32(&r);
@@ -638,6 +645,7 @@ static b8 game_load(i32 slot) {
         lieu_timers_load((const i32 (*)[3])s->timer, s->ntimers, now);
         lieu_piles_load(s->piles, s->pile_st);
     }
+    effect_load_records(s->fx);                              /* the labyrinth's blades */
     g_skip_next_animation = s->skip_next;                    /* dword_506BE0 kept too */
 
     /* 0x43CC05..0x43CDB6: the player back with POSPERSO (sub_4640BC): its

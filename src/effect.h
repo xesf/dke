@@ -46,6 +46,8 @@ i32  effect_used_count(void);
  * (1 RAT, 2 SERPENT, 3 POISSON, 4 PIAF, 5 CHSOURIS, 6 TITI, 7 LAME) at script
  * units (x, y, z); a = heading (BAM), b = speed. Returns the slot, or -1. */
 i32  effect_place_creature(i32 type, i32 x, i32 y, i32 z, i32 a, i32 b);
+void effect_save_records(u8 *out);          /* 16 x 0xF0, the savegame's */
+void effect_load_records(const u8 *in);
 
 /* sub_40636D @ 0x40636D: refresh every used slot's clock (+0x9C). */
 void effect_sync_time(i32 t);

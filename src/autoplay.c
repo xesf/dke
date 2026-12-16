@@ -58,6 +58,7 @@
 #include "inventory.h"
 #include "menu/screens.h"
 #include "nav_grid.h"
+#include "scene.h"
 #include "libsys/common.h"
 
 extern i32 g_control_scheme;                 /* combat_player.c */
@@ -144,10 +145,14 @@ static i32 changed_since(const i32 *base, i32 *first) {
     return n;
 }
 
+/* ignore:<persona> (plan): an opponent the bot leaves alone in this room (Thanandar in the Tomb,
+ * whom only the levers stop). */
+static i32 s_ignore_persona = -1;
+
 static entity_t *enemy(void) {
     entity_t *c[2] = { g_companion_entity, g_secondary_companion_entity };
     for (i32 i = 0; i < 2; i++)
-        if (c[i] && EDESC(c[i]) && E32(c[i], 0xD60) && *(i32 *)(EDESC(c[i]) + 0x84) > 0 && E32(c[i], 0x70) > 0)
+        if (c[i] && EDESC(c[i]) && E32(c[i], 0xB0) != s_ignore_persona && E32(c[i], 0xD60) && *(i32 *)(EDESC(c[i]) + 0x84) > 0 && E32(c[i], 0x70) > 0)
             return c[i];
     return NULL;
 }
@@ -476,9 +481,10 @@ static void reopen_all(void) {
 
 
 /* ---- plan mode (DKE_AUTOPLAY_PLAN) ----------------------------------- */
-enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE, HOW_FIGHT, HOW_LIFT, HOW_MODE, HOW_STRIKE, HOW_INV };
+enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE, HOW_FIGHT, HOW_LIFT, HOW_MODE, HOW_STRIKE, HOW_INV, HOW_IGNORE, HOW_PRESS };
 typedef struct { i32 room, zone, how, arg, line; c8 item[8]; } plan_step_t;
-static plan_step_t s_plan[512];
+static plan_step_t s_plan[1024];
+static u32 s_push0;                              /* g_lieu_action_pushes at the press */
 static i32 s_nplan = -1, s_pstep, s_pphase, s_ptry, s_pdone;
 static u32 s_pt;
 static i32 s_pbase[ST_SLOTS];
@@ -507,10 +513,12 @@ static i32 plan_load(void) {
         else if (!strncmp(how, "lift:", 5)) { st.how = HOW_LIFT; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "save:", 5)) { st.how = HOW_SAVE; st.arg = atoi(how + 5); }
         else if (!strcmp(how, "inv")) st.how = HOW_INV;
+        else if (!strncmp(how, "ignore:", 7)) { st.how = HOW_IGNORE; st.arg = atoi(how + 7); }
         else if (!strncmp(how, "mode:", 5)) { st.how = HOW_MODE; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "hold:", 5)) { st.how = HOW_HOLD; snprintf(st.item, sizeof st.item, "%s", how + 5); }
         else if (how[0] == 'z') { st.how = HOW_ZONE; st.arg = atoi(how + 1); }
         else if (how[0] == 'h') { st.how = HOW_HEAD; st.arg = (i32)strtol(how + 1, NULL, 16); }
+        else if (how[0] == 'p') { st.how = HOW_PRESS; st.arg = (i32)strtol(how + 1, NULL, 16); }
         else if (!strncmp(how, "use:", 4)) { st.how = HOW_USE; snprintf(st.item, sizeof st.item, "%s", how + 4); }
         else if (!strncmp(how, "wait:", 5)) { st.how = HOW_WAIT; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "stand:", 6)) { st.how = HOW_STAND; st.arg = atoi(how + 6); }
@@ -729,7 +737,7 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         if (st->how == HOW_ZONE) {
             i32 zx, zz;
             if (lieu_zone_get(st->arg, &zx, &zz, &sx, &sz, &act)) head = bam_to(p, zx, zz);
-        } else if (st->how == HOW_HEAD) head = st->arg;
+        } else if (st->how == HOW_HEAD || st->how == HOW_PRESS) head = st->arg;
         else if (st->how == HOW_TALK) {
             entity_t *who = actor_find(st->arg);
             if (who && EROOT(who)) head = bam_to(p, EROOT(who)->pos[0], EROOT(who)->pos[2]);
@@ -745,6 +753,7 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
                 g_used_variant = letter ? letter - 'A' : 0;
             }
         } else sys->actions[32] = 1;
+        s_push0 = g_lieu_action_pushes;
         s_pphase = 2; s_pt = t;
         return;
     }
@@ -752,6 +761,9 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         if (t - s_pt < (st->how == HOW_EXIT ? 800u : 1500u)) return;
         i32 first = -1, n = plan_changed(&first);
         if (n && st->how != HOW_EXIT) { plan_next("done", n, first); return; }
+        /* p<hex>: a press whose script keeps its state in DLL globals (the Tomb's levers): one
+         * that queued actions is done. */
+        if (st->how == HOW_PRESS && g_lieu_action_pushes != s_push0) { plan_next("pressed", 0, 0); return; }
         if (st->how == HOW_HOLD && *lieu_state_slot(0x19C) == atoi(st->item + 2))   /* ST_PLAYER_WEAPON */ { plan_next("in hand", 0, 0); return; }
         s_ptry++;
         i32 max = (st->how == HOW_ANY || st->how == HOW_EXIT) ? HEADINGS : 3;
@@ -796,8 +808,9 @@ void autoplay_tick(system_t *sys) {
             s_exit_known[s_last_room][s_cur_zone] = 1;
             s_exit[s_last_room][s_cur_zone] = (i8)to;
         }
-        print("auto: entered level %d from %d (progress so far %d, hero %d)\n", to, s_level, s_progress_total, *lieu_state_slot(ST_HERO));
+        print("auto: entered level %d from %d (progress so far %d, hero %d, dark %d, hp %d)\n", to, s_level, s_progress_total, *lieu_state_slot(ST_HERO), scene_score_get(), g_player_entity && EDESC(g_player_entity) ? *(i32 *)(EDESC(g_player_entity) + 0x84) : -1);
         s_level = to;
+        s_ignore_persona = -1;
         seed_exits(to);
         s_tries_here = 0;
         if (room_ok(to)) s_visits[to]++;
@@ -820,6 +833,12 @@ void autoplay_tick(system_t *sys) {
     if (!getenv("DKE_AUTOPLAY_MORTAL") && *(i32 *)(EDESC(p) + 0x84) < 400)
         *(i32 *)(EDESC(p) + 0x84) = 1000;
 
+    /* ignore: takes effect before the fight below, which would otherwise never let go. */
+    if (plan_load() && s_pstep < s_nplan && s_plan[s_pstep].how == HOW_IGNORE && s_plan[s_pstep].room == s_level) {
+        s_ignore_persona = s_plan[s_pstep].arg;
+        plan_next("left alone", 0, 0);
+        s_pt = t;
+    }
     entity_t *en = enemy();
     if (en) {                                    /* fight: draw, hold attack */
         /* Not while a plan step keeps the hero away on purpose (the jailer's scene, lieu04). */

@@ -124,6 +124,7 @@ typedef struct {
  * zeroed and its type set to `type`; the caller fills the rest.
  */
 lieu_action_t *lieu_action_push(i32 type);
+extern u32 g_lieu_action_pushes;   /* actions queued so far (port, the story bot) */
 
 /* Mark the head node complete and pop the active pile (sub_4442EE @ 0x4442EE). */
 void lieu_action_done(lieu_action_t *node);

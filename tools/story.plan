@@ -519,3 +519,26 @@
 51 5 h0           # jump onto the pulley: down the well
 40 0 wait:8000    # "Huh... What a fall..." The Tomb
 40 0 save:49
+# chapter 11: the Tomb
+40 16 exit        # the passage behind
+41 0 wait:3000
+41 5 exit         # across the labyrinth floor to the big door
+42 0 wait:6000    # SC31, "the door..."
+42 0 save:48
+42 2 h0           # dial 1
+42 3 h0           # dial 2
+42 7 h8000        # dial 4
+42 5 h8000        # dial 6
+42 8 h8D60        # the lever: the gate opens
+42 25 exit
+44 0 wait:4000    # "Where am I?!" The blades
+44 0 save:47
+44 4 exit         # through the blades
+43 0 ignore:40     # Thanandar: no fight, only the levers stop him
+43 5 pE5C3        # left lever: middle
+43 5 pE5C3        # left lever: down
+43 6 pF464        # right lever: middle
+43 6 pF464        # right lever: up: the door opens
+52 0 wait:6000    # chapter 12: the Runka heals Arkhan
+52 0 save:46
+52 7 pC000        # credits, page 1

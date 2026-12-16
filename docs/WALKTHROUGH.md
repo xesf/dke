@@ -264,7 +264,16 @@ hero jump down the well in Dark mode into the Tomb (40).
 Night falls in chapter 7, when the hero leaves the temple square (20) for the upper square after
 Lory (SC10, DIVERS 14): from then on the rooms with a night set (N%02d.DAT) load it and the
 interiors load their day files. The savegame keeps the letter (byte_4B71F0), so a run resumed from
-a save made before that fix plays by day; the night saves are 74 (just before nightfall) and 69 to 49.
+a save made before that fix plays by day; the night saves are 74 (just before nightfall) and 69 to 46.
+Chapter 11: from the landing (40) through the labyrinth floor (41) to the big door (42). Of its six
+dials, 1, 2, 4 and 6 are turned (zones 2, 3, 7, 5) and the lever validates (L42_GATE_OPEN). The
+blades' room (44) kills a standing hero within 100 of a blade (Space ducks); the bot's steps
+teleport to their zone, so it never meets one. In the last room (43) Thanandar charges; the plan
+leaves him alone (`ignore:40`) and pulls the left lever twice (down) and the right lever twice
+(up). The levers keep their state in DLL globals, not in the script variables, so those steps are
+`p<heading>` (press once: done when the press queued script actions). SC25: Thanandar explodes.
+Chapter 12: in room 52 the Runka has healed Arkhan (persona 0, no Darkness); each spot in the room
+shows a credits page. Saves 48 (big door), 47 (blades), 46 (epilogue).
 Run:
 
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \

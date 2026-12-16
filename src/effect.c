@@ -326,6 +326,45 @@ i32 effect_place_creature(i32 type, i32 x, i32 y, i32 z, i32 a, i32 b) {
     return -1;
 }
 
+/* The savegame's 16 records (sub_43AB20 0x43B7A3): the slots as they are, the
+ * start time +0x9C written as an age. */
+void effect_save_records(u8 *out) {
+    i32 now = now_ms();
+    memcpy(out, g_slot, sizeof(g_slot));
+    for (i32 i = 0; i < EFFECT_SLOTS; i++) {
+        i32 v = now - F(&g_slot[i], 0x9C);
+        memcpy(out + i * EFFECT_STRIDE + 0x9C, &v, 4);
+    }
+}
+
+/* scene_load_savegame_level 0x43C79F: every used record is placed again
+ * (process_creature_effects with its type, position, +0xCC and +0xD0), then
+ * gets back its four vectors at +0xAC..+0xD8 and its time; the tree follows
+ * the position. The original reads them before the level loads; the port's
+ * level load clears the slots (phase 8), so files.c calls this after it.
+ * The port turns the age back into a start time and also keeps the saved
+ * path index +0x48 (the LAME's), which a re-placement would hand out anew. */
+void effect_load_records(const u8 *in) {
+    i32 now = now_ms();
+    for (i32 k = 0; k < EFFECT_SLOTS; k++) {
+        effect_slot_t r;
+        memcpy(&r, in + k * EFFECT_STRIDE, sizeof(r));
+        if (!F(&r, 0x70)) continue;
+        i32 i = effect_place_creature(F(&r, 0xE4), F(&r, 0xAC) / ZONE_UNIT, F(&r, 0xB0) / ZONE_UNIT,
+                                      F(&r, 0xB4) / ZONE_UNIT, F(&r, 0xCC), F(&r, 0xD0));
+        if (i < 0) continue;
+        effect_slot_t *s = &g_slot[i];
+        memcpy(&s->d[0xAC >> 2], &r.d[0xAC >> 2], 0xD8 + 4 - 0xAC);
+        F(s, 0x9C) = now - F(&r, 0x9C);
+        F(s, 0x48) = F(&r, 0x48);
+        if (s_tree[i]) {
+            s_tree[i]->pos[0] = F(s, 0xAC);
+            s_tree[i]->pos[1] = F(s, 0xB0);
+            s_tree[i]->pos[2] = F(s, 0xB4);
+        }
+    }
+}
+
 void effect_reset(void) {
     memset(g_slot, 0, sizeof(g_slot));
     memset(s_tree, 0, sizeof(s_tree));

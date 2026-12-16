@@ -125,7 +125,10 @@ void lieu_action_dump_heads(void) {
     }
 }
 
+u32 g_lieu_action_pushes;   /* port: actions queued so far (the story bot's press steps) */
+
 lieu_action_t *lieu_action_push(i32 type) {
+    g_lieu_action_pushes++;
     i32 p = g_sel_pile;
     if (p < 0 || p >= LA_PILE_COUNT) p = 0;
 
