@@ -27,6 +27,12 @@ world_data_t g_world;
  * New game sets 'L'; LIEU Divers op 14 sets 'N' when night falls. */
 c8 g_light_char = 'L';
 
+/* The letter of the current room's files. At night a room without its own night
+ * set (N%02d.DAT: the interiors) loads the day one: sub_46D305 sets dword_4DD9B0
+ * then, and the .DAT, .INF, .ASC and 2D animations (0x41316A) use 'L'. The
+ * pictures follow it, as those rooms ship day pictures only. */
+c8 g_room_light = 'L';
+
 static sol_limit_t *alloc_sol(void) {
     sol_limit_t *s = (sol_limit_t *)calloc(1, sizeof(sol_limit_t));
     return s;
@@ -61,9 +67,18 @@ void world_load_level_data(i32 level_id, const c8 *game_path,
     print("world: level %d — paths built, dll=%s\n",
           level_id, g_world.level_dll_name);
 
+    g_room_light = g_light_char;                   /* 0x46D355: 'N' and no N%02d.DAT -> day files */
+    if (g_light_char == 'N') {
+        c8 dat_vpath[128], dat_host[512];
+        snprintf(dat_vpath, sizeof(dat_vpath), "%sN%02d.DAT", g_world.level_data_path, level_id);
+        FILE *df = ls_resolve_path(game_path, dat_vpath, dat_host, (i32)sizeof(dat_host)) ? ls_open(dat_host, "rb") : NULL;
+        if (df) ls_close(df);                      /* sub_4815C0: does the file exist */
+        else g_room_light = 'L';
+    }
+
     c8 inf_vpath[128], inf_host[512];
     snprintf(inf_vpath, sizeof(inf_vpath), "%s%c%02d.INF",
-             g_world.level_data_path, g_light_char, level_id);
+             g_world.level_data_path, g_room_light, level_id);
 
     if (!ls_resolve_path(game_path, inf_vpath, inf_host, (i32)sizeof(inf_host))) {
         print("world: cannot resolve INF path '%s'\n", inf_vpath);

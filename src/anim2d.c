@@ -164,18 +164,17 @@ void anim2d_load_camera(i32 level, i32 camera) {               /* sub_4130FB */
     g_cam_level = level;
     g_cam_camera = camera;
     for (i32 i = 0; i < ANIM2D_SLOTS; i++) slot_clear(&g_slots[i]);
-    /* Prefix 'N' (night) is used only when N%02d.DAT exists; level files
-     * ship 'L' only, so the day set is loaded. */
+    /* 0x41316A: 'L' when the room has no night set (dword_4DD9B0), else the light letter. */
     /* In a room state of 1 or more the names carry it: C<cam>A<n><state>. */
     i32 st = lieu_room_state();
     for (i32 i = 0; i < ANIM2D_SLOTS; i++) {
         c8 vpath[64];
         if (st >= 1)
             snprintf(vpath, sizeof(vpath), "DATAS>L%02d>ANIM2D>%c%02dC%1dA%1d%1d.ANI",
-                     level, g_light_char, level, camera, i + 1, st);
+                     level, g_room_light, level, camera, i + 1, st);
         else
             snprintf(vpath, sizeof(vpath), "DATAS>L%02d>ANIM2D>%c%02dC%1dA%1d.ANI",
-                     level, g_light_char, level, camera, i + 1);
+                     level, g_room_light, level, camera, i + 1);
         if (!slot_load(&g_slots[i], vpath)) break;
         g_slots[i].enabled = 1;                                 /* +0x93C */
         g_slots[i].loop = 1;                                    /* +0x940 */

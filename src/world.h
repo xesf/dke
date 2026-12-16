@@ -55,6 +55,7 @@ typedef struct {
 
 extern world_data_t g_world;
 extern c8 g_light_char;      /* byte_4B71F0: 'L' day / 'N' night file letter */
+extern c8 g_room_light;      /* the current room's file letter: g_light_char, or 'L' (dword_4DD9B0) */
 
 void world_load_level_data(i32 level_id, const c8 *game_path,
                            i32 is_demo, i32 is_hdd, i32 debug);

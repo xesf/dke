@@ -254,6 +254,17 @@ and comes back: he asks for Delia. In the Silver Reed (16) Delia appears once th
 backstage (stand in zone 19, camera 4). She agrees to come; back in the hall Maor, now a creature
 (persona 90), attacks and dies. With Delia following, the bot climbs to the Upper City; Bogdaran
 oils the object (OB40). Saves 69 to 59 on the way.
+Chapter 10: the inventory screen (`inv` step) combines the four pieces into the key (OB75). Two
+guards gone over to the Darkness attack in the corridor (23); the key opens the bedroom wall in the
+father's apartments (25). In the laboratory (26) the bot takes both parchments and, in Dark mode,
+hits the table for the large steel key (OB96). In the upper square (10) that key opens the well
+grille; the oiled object goes in and the hero must be more than 500 away when it goes off: the
+square caves in (51). The pulley blade lies in the fountain (23); fitted on the axle, it lets the
+hero jump down the well in Dark mode into the Tomb (40).
+Night falls in chapter 7, when the hero leaves the temple square (20) for the upper square after
+Lory (SC10, DIVERS 14): from then on the rooms with a night set (N%02d.DAT) load it and the
+interiors load their day files. The savegame keeps the letter (byte_4B71F0), so a run resumed from
+a save made before that fix plays by day; the night saves are 74 (just before nightfall) and 69 to 49.
 Run:
 
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \

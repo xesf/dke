@@ -555,7 +555,7 @@ static void scene_load_dat_config(i32 level_id) {
     const c8 *base = (state && state->game_path) ? state->game_path : ".";
     c8 vpath[64];
     snprintf(vpath, sizeof(vpath), "DATAS>L%02d>%c%02d.DAT",
-             level_id, g_light_char, level_id);
+             level_id, g_room_light, level_id);
     c8 host[512];
     if (!ls_resolve_path(base, vpath, host, (i32)sizeof(host))) {
         print("scene: DAT resolve failed for '%s'\n", vpath);
@@ -675,7 +675,7 @@ static void scene_free_bmap(bmap_t **pb) {
 static void scene_layer_vpath(c8 *out, size_t n, const c8 *dir, c8 kind,
                               i32 level_id, i32 camera, i32 st, const c8 *ext) {
     snprintf(out, n, "DATAS>L%02d>%s>%c%c%02dC%dL%d.%s",
-             level_id, dir, kind, g_light_char, level_id, camera, st, ext);
+             level_id, dir, kind, g_room_light, level_id, camera, st, ext);
 }
 static bmap_t *scene_load_layer(c8 kind, i32 level_id, i32 camera) {
     c8 vpath[80];
@@ -1221,7 +1221,7 @@ static void scene_load_camera_anchor(i32 level_id, i32 cam_idx) {
     g_scene_cam_sy = 350;
 
     c8 virt[64];
-    snprintf(virt, sizeof(virt), "DATAS>L%02d>%c%02d.INF", level_id, g_light_char, level_id);
+    snprintf(virt, sizeof(virt), "DATAS>L%02d>%c%02d.INF", level_id, g_room_light, level_id);
     c8 host[512];
     const c8 *base = (state && state->game_path) ? state->game_path : ".";
     if (!ls_resolve_path(base, virt, host, (i32)sizeof(host))) return;
@@ -1337,7 +1337,7 @@ static void scene_load_camera_anchor(i32 level_id, i32 cam_idx) {
 static void scene_load_camera_regions(i32 level_id) {
     g_cam_region_count = 0;
     c8 virt[64], host[512];
-    snprintf(virt, sizeof(virt), "DATAS>L%02d>%c%02d.INF", level_id, g_light_char, level_id);
+    snprintf(virt, sizeof(virt), "DATAS>L%02d>%c%02d.INF", level_id, g_room_light, level_id);
     const c8 *base = (state && state->game_path) ? state->game_path : ".";
     if (!ls_resolve_path(base, virt, host, (i32)sizeof(host))) return;
     FILE *f = ls_open(host, "rb");
@@ -1422,7 +1422,7 @@ static i32 scene_camera_for_position(i32 wx, i32 wz, i32 current) {
 static i32 scene_load_inf_pitch(i32 level_id, i32 cam_idx) {
     /* Build INF path: DATAS>L{level_id:02d}>L{level_id:02d}.INF */
     c8 virt[64];
-    snprintf(virt, sizeof(virt), "DATAS>L%02d>%c%02d.INF", level_id, g_light_char, level_id);
+    snprintf(virt, sizeof(virt), "DATAS>L%02d>%c%02d.INF", level_id, g_room_light, level_id);
     c8 host[512];
     const c8 *base = (state && state->game_path) ? state->game_path : ".";
     if (!ls_resolve_path(base, virt, host, (i32)sizeof(host))) return 300;
@@ -1826,7 +1826,7 @@ i32 scene_load_level(i32 level_id) {
     {
         c8 inf_vpath[64];
         snprintf(inf_vpath, sizeof(inf_vpath), "DATAS>L%02d>%c%02d.INF",
-                 level_id, g_light_char, level_id);
+                 level_id, g_room_light, level_id);
         c8 inf_host[512];
         if (ls_resolve_path(base, inf_vpath, inf_host, (i32)sizeof(inf_host))) {
             print("scene: INF path = '%s'\n", inf_host);
@@ -1953,7 +1953,7 @@ i32 scene_load_level(i32 level_id) {
         const c8 *gp = (state && state->game_path) ? state->game_path : ".";
         c8 vpath[64], host[512];
         i32 reverb = 0;
-        snprintf(vpath, sizeof(vpath), "DATAS>L%02d>%c%02d.DAT", level_id, g_light_char, level_id);
+        snprintf(vpath, sizeof(vpath), "DATAS>L%02d>%c%02d.DAT", level_id, g_room_light, level_id);
         if (ls_resolve_path(gp, vpath, host, (i32)sizeof(host))) {
             FILE *df = ls_open(host, "rb");
             if (df) {

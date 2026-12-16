@@ -36,6 +36,7 @@
  *   <room> <zone> talk:<id>  stand by persona <id> inside its zone <zone>, face it, press action
  *   <room> 0 inv             open the inventory screen (I) once: it combines the crystal key
  *   <room> 0 mode:<0|1>      Tab until the walk set is Dark (0) or Light (1), as ST_SPECIAL_MODE
+ * DKE_AUTOPLAY_QUIT=1 quits 3 s after the plan completes or fails.
  * '#' starts a comment. A step that changes nothing after a few tries stops
  * the plan ("auto: PLAN step n FAILED").
  */
@@ -586,15 +587,19 @@ static void close_in(entity_t *p, entity_t *who, u32 t) {
     if (d < 1.0) { dx = 0; dz = 1; d = 1; }
     if (stuck) { s_side++; s_since = t; }
     else s_side = 0;
-    i32 x = 0, z = 0;
+    /* A side counts only if the spot is walkable there: the snap to the nav grid can move it
+     * out of reach again, and the hero would then be teleported back and forth every frame. */
     for (i32 k = 0; k < 4; k++) {
         i32 sd = (k + s_side) & 3;
         f64 ux = sd == 0 ? dx / d : sd == 1 ? -dz / d : sd == 2 ? dz / d : -dx / d;
         f64 uz = sd == 0 ? dz / d : sd == 1 ? dx / d : sd == 2 ? -dx / d : -dz / d;
-        x = EROOT(who)->pos[0] + (i32)(ux * 30000.0); z = EROOT(who)->pos[2] + (i32)(uz * 30000.0);
-        if (!walk_in_zone_at(x, z)) break;
+        i32 x = EROOT(who)->pos[0] + (i32)(ux * 30000.0), z = EROOT(who)->pos[2] + (i32)(uz * 30000.0);
+        nav_snap_to_walkable(&x, &z);
+        f64 ex = (f64)(x - EROOT(who)->pos[0]), ez = (f64)(z - EROOT(who)->pos[2]);
+        if (walk_in_zone_at(x, z) || ex * ex + ez * ez > 45000.0 * 45000.0) continue;
+        teleport(p, x, z, EROOT(p)->rot[2]);
+        return;
     }
-    teleport(p, x, z, EROOT(p)->rot[2]);
 }
 
 static i32 plan_fight(system_t *sys, entity_t *p, u32 t) {
@@ -765,6 +770,12 @@ void autoplay_tick(system_t *sys) {
     entity_t *p = g_player_entity;
     if (!p || !EROOT(p) || !EDESC(p) || !state) return;
     u32 t = now();
+    /* DKE_AUTOPLAY_QUIT=1: leave 3 s after the plan completes or fails (long unattended runs). */
+    if (s_pdone && getenv("DKE_AUTOPLAY_QUIT")) {
+        static u32 s_done_at;
+        if (!s_done_at) s_done_at = t;
+        if (t - s_done_at > 3000) { print("auto: quit\n"); fflush(stdout); exit(0); }
+    }
     /* The bot's keys are for the default controls (sub_451BF9): Ctrl+Up strikes. The other scheme
      * (sub_4342C7) swings only at an opponent in reach. */
     g_control_scheme = 0;

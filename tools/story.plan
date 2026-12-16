@@ -313,6 +313,7 @@
 49 14 hEF2F
 13 0 wait:3000    # "Incredible... It's a bunker from Before..."
 13 0 save:69
+13 0 mode:1       # Light
 13 0 hold:OB24B   # no weapon in hand
 13 7 hA028        # the electronic component (OB41)
 13 5 z5           # the thunderbolt from Before and its ammunition (OB23, OB72)
@@ -504,3 +505,17 @@
 10 11 stand:9000  # far from the well (zones 14-17, > 500): the square caves in, the well (51)
 51 0 wait:3000
 51 0 save:51
+# The pump blade in the fountain (23), on the pulley axle (51)
+51 3 exit
+23 0 wait:3000
+23 13 h1B58       # the pulley blade (OB51)
+23 1 exit
+51 0 wait:3000
+51 0 hold:OB51A
+51 23 h4E20       # on the axle (lieu51 trig12)
+51 0 wait:3000
+51 0 save:50
+51 0 mode:0       # Dark
+51 5 h0           # jump onto the pulley: down the well
+40 0 wait:8000    # "Huh... What a fall..." The Tomb
+40 0 save:49

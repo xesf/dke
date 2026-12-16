@@ -49,6 +49,7 @@
 #include "sfx.h"
 #include "screen_fx.h"
 #include "scene.h"
+#include "world.h"
 #include "actor.h"
 #include "entity.h"
 #include "obc.h"
@@ -434,7 +435,8 @@ static b8 game_save(i32 slot) {
     wz(f, NULL, (0x40 + 0x6E) * 4);
     put32(f, 1);                                   /* byte_4B7280 */
     put32(f, 0);                                   /* dword_507254 */
-    wz(f, NULL, 0xC + 1);
+    wz(f, NULL, 0xC);                              /* 4B53F0 */
+    fputc((u8)g_light_char, f);                    /* byte_4B71F0: 'L' day, 'N' night (0x43B739) */
     {                                              /* dword_4B787C + byte_5492B0 */
         static u8 log[0x8000];
         i32 n = menu_dial_log_save(log);
@@ -476,6 +478,7 @@ typedef struct {
     i32 timer[20][3], ntimers;          /* object_timers {elapsed, duration, id} */
     u8  piles[3 * 0x2EE0]; i32 pile_st[7];
     u8  zones[0x5C4];                   /* dword_506C80 */
+    u8  light;                          /* byte_4B71F0 */
 } save_t;
 
 typedef struct { const u8 *p; size_t n, at; b8 bad; } rd_t;
@@ -553,7 +556,8 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
     s->room_state = rd32(&r);                      /* dword_4B52E0 */
     rdcpy(&r, s->tab509, 0x620);
     rd(&r, 0xC8 + 3 * 0x28 + 0x100 + 0x30 + (0x40 + 0x6E) * 4);
-    rd(&r, 4 + 4 + 0xC + 1);
+    rd(&r, 4 + 4 + 0xC);
+    { const u8 *lc = rd(&r, 1); s->light = lc ? *lc : 0; }   /* byte_4B71F0 (0x43C71E) */
     s->log_n = rd32(&r);
     rdcpy(&r, s->log, 0x8000);
     rd(&r, 4 + 4 + 16 * 0xF0);
@@ -601,6 +605,8 @@ static b8 game_load(i32 slot) {
     menu_dial_log_load(s->log, s->log_n);                    /* byte_5492B0 */
     scene_score_set(s->score);                               /* score_counter */
     g_special_mode_active = s->special_mode;
+    /* Saves written before the byte was kept hold 0: leave the letter as the reset set it. */
+    if (s->light == 'L' || s->light == 'N') g_light_char = (c8)s->light;
     g_cinematic_mode      = s->cinematic;
     g_combat_flags        = s->combat_flags;
     g_skip_next_animation = s->skip_next;
