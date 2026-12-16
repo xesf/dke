@@ -266,4 +266,25 @@
 29 2 talk:15      # Lory: the bow of the crystal key (OB02)
 29 2 talk:15      # who else has a piece: Zed, and maybe Dhorkan
 29 0 save:74
-29 0 wait:5000
+# 19. The Builders' tower: 29 -> 27 (7) -> 20 (6) -> 10 (10) -> 11 (4); the guard in blue, the lift
+29 7 exit
+27 6 h4000
+20 10 exit
+10 4 exit
+11 0 wait:3000
+11 0 hold:OB26B
+11 0 fight:32     # the guard (or stohll after something salty)
+11 0 wait:3000
+11 2 h6978        # the lift: up to the workshop (12)
+12 0 wait:4000    # "Stand back! You have no right to be here!"
+12 0 save:73
+12 10 h37C6       # the workbench: the Master Builder's diagram (OB70)
+12 0 hold:OB70
+12 11 z29         # threaten to burn it at the fire: Bandor gives himself away
+12 0 wait:4000
+12 2 talk:7       # give Bandor back his diagram (still in hand)
+12 0 hold:OB02    # the bow of the key
+12 2 talk:7       # Bandor: "Prove to me that you are the son of Rylsadhar"
+12 2 talk:7       # the bow is the proof: crystal part 2
+12 0 wait:6000
+12 0 save:72
