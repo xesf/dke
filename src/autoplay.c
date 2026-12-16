@@ -33,6 +33,7 @@
  *                            DKE_AUTOPLAY_FROM=<plan line after it>)
  *   <room> 0 hold:OBnnX      put the item in hand (inventory Space, no use event)
  *   <room> <zone> talk:<id>  stand by persona <id> inside its zone <zone>, face it, press action
+ *   <room> 0 mode:<0|1>      Tab until the walk set is Dark (0) or Light (1), as ST_SPECIAL_MODE
  * '#' starts a comment. A step that changes nothing after a few tries stops
  * the plan ("auto: PLAN step n FAILED").
  */
@@ -472,7 +473,7 @@ static void reopen_all(void) {
 
 
 /* ---- plan mode (DKE_AUTOPLAY_PLAN) ----------------------------------- */
-enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE, HOW_FIGHT, HOW_LIFT };
+enum { HOW_ANY, HOW_ZONE, HOW_HEAD, HOW_USE, HOW_EXIT, HOW_WAIT, HOW_STAND, HOW_TALK, HOW_HOLD, HOW_SAVE, HOW_FIGHT, HOW_LIFT, HOW_MODE };
 typedef struct { i32 room, zone, how, arg, line; c8 item[8]; } plan_step_t;
 static plan_step_t s_plan[512];
 static i32 s_nplan = -1, s_pstep, s_pphase, s_ptry, s_pdone;
@@ -501,6 +502,7 @@ static i32 plan_load(void) {
         else if (!strncmp(how, "fight:", 6)) { st.how = HOW_FIGHT; st.arg = atoi(how + 6); }
         else if (!strncmp(how, "lift:", 5)) { st.how = HOW_LIFT; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "save:", 5)) { st.how = HOW_SAVE; st.arg = atoi(how + 5); }
+        else if (!strncmp(how, "mode:", 5)) { st.how = HOW_MODE; st.arg = atoi(how + 5); }
         else if (!strncmp(how, "hold:", 5)) { st.how = HOW_HOLD; snprintf(st.item, sizeof st.item, "%s", how + 5); }
         else if (how[0] == 'z') { st.how = HOW_ZONE; st.arg = atoi(how + 1); }
         else if (how[0] == 'h') { st.how = HOW_HEAD; st.arg = (i32)strtol(how + 1, NULL, 16); }
@@ -651,6 +653,13 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
         if (st->how != HOW_LIFT && (s_pstep == 0 || s_plan[s_pstep - 1].room != st->room) &&
             (t - s_t_enter < 2000 || !s_t_free || t - s_t_free < 2500)) return;
         if (st->how == HOW_WAIT) { s_pphase = 9; s_pt = t; return; }
+        if (st->how == HOW_MODE) {               /* Tab (sheathed only), one press per 400 ms */
+            if (g_special_mode_active == st->arg) { plan_next("mode set", 0, 0); s_pt = t; return; }
+            if (t - s_pt > 10000) { plan_fail("Tab did not switch the walk set"); return; }
+            if (E32(p, 0xD60)) { if ((t / 100) & 1) sys->actions[0x43] = 1; return; }   /* sheathe */
+            if ((t / 200) & 1) sys->actions[9] = 1;
+            return;
+        }
         if (st->how == HOW_SAVE) {
             plan_next(files_save_slot(st->arg) ? "saved" : "save FAILED", 0, 0);
             s_pt = t;

@@ -306,4 +306,51 @@
 49 0 fight:11     # Dhorkan
 49 0 wait:4000
 49 4 talk:11      # his body: crystal part 3 and the map from Before
-49 0 wait:3000
+49 0 wait:2000
+49 0 save:70
+# 21. The bunker: the plate from Before in the box by the door
+49 0 hold:OB10
+49 14 hEF2F
+13 0 wait:3000    # "Incredible... It's a bunker from Before..."
+13 0 save:69
+13 0 hold:OB24B   # no weapon in hand
+13 7 hA028        # the electronic component (OB41)
+13 5 z5           # the thunderbolt from Before and its ammunition (OB23, OB72)
+13 0 save:68
+# 22. The prison (4) for crystal part 4: 13 (10) -> 49 (9) -> 48 (4) -> 19 (11) -> 14 -> lift -> 10 -> 8 -> 2 -> 3 -> 4
+13 10 h8000
+49 0 wait:2000
+49 9 stand:3000
+48 0 wait:2000
+48 4 stand:3000
+19 0 wait:2000
+19 11 stand:3000
+14 0 wait:2000
+14 8 h494F
+10 0 wait:3000
+10 1 exit
+8 8 exit
+2 4 exit
+3 2 h7530
+4 0 wait:3000
+4 0 save:67
+4 0 hold:OB26B
+4 8 lift:1500     # the guard's scene, as with the jailer (see the LIEU04 race below)
+4 2 lift:500
+4 7 stand:2000
+4 0 fight:93      # the guard
+4 0 wait:3000
+4 11 talk:93      # search him: the cell keys
+4 0 wait:2000
+4 0 save:66
+4 0 hold:OB89A    # the keys
+4 3 h1F40         # the right-hand cell: the Konkalite
+4 0 wait:2000
+4 0 hold:OB26B
+4 0 fight:76
+4 0 wait:3000
+4 0 mode:0        # Dark
+4 7 h88B8         # hit the bed
+4 7 h88B8         # again: crystal part 4 falls out (OB19)
+4 0 wait:3000
+4 0 save:65
