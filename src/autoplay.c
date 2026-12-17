@@ -682,7 +682,9 @@ static void plan_tick(system_t *sys, entity_t *p, u32 t) {
     plan_step_t *st = &s_plan[s_pstep];
     if (s_pphase > 0 && s_level != st->room) { plan_next("left the room", 0, 0); s_pt = t; return; }
     if (s_level != st->room) {
-        if (t - s_pt > 20000) plan_fail("in the wrong room");
+        /* 20 s of the hero free: fights and scenes on the way (27's guards, then SC03 to 24)
+         * do not count. */
+        if (t - s_pt > 20000 && s_t_free && t - s_t_free > 20000) plan_fail("in the wrong room");
         return;
     }
     i32 cx = 0, cz = 0, sx, sz, act;
