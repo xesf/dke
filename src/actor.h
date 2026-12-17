@@ -154,6 +154,8 @@ i32 actor_corridor_blocked(const i32 *from, const i32 *to);
 void actor_frame(u32 now_ms);
 
 void actor_desc_reset(void);
+/* A new game: the first hero's record back into the player (see actor.c). */
+void actor_hero_desc_restore(i32 hero);
 /* sub_43A63D: reset actor globals for a new game. */
 void actor_new_game(void);
 

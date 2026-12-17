@@ -503,6 +503,7 @@ static void menu_release_cursors(menu_t *menu) {
 i32 menu_new_game(void) {
     if (state && state->current_level_id > 0) scene_unload_level();
     actor_desc_reset();                                   /* 0x46C10C..0x46C219 */
+    actor_hero_desc_restore(state->first_perso);          /* 0x46C49B: the player again */
     memset(game_init_ability_bytes(), 0, 0xD2);           /* byte_4DCCC0 */
     menu_dial_log_load(NULL, 0);                          /* dword_4B787C = 0 */
     actor_new_game();

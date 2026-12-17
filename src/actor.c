@@ -1327,6 +1327,20 @@ void actor_scale_body(entity_t *e, f64 s) {
 }
 
 
+/* game_init_46BEEB @ 0x46C49B creates the player again after the records
+ * are rebuilt (player_entity = sub_46493B(dword_4B70E8)), which reads the
+ * hero's record back from PERSOS. The port keeps the player entity, so a
+ * new game reloads the record of the first hero into it instead. */
+void actor_hero_desc_restore(i32 hero) {
+    entity_t *e = g_player_entity;
+    if (!e) return;
+    c8 name[16];
+    snprintf(name, sizeof(name), "p%02d", hero);
+    g_hero_id = hero;
+    EPTR(e, 0xAC) = g_hero_desc[0];
+    actor_desc_load(name, hero, 0, e);
+}
+
 /* sub_462BCC: reload the hero's move set for the held weapon's class. */
 i32 actor_desc_reload(entity_t *e, i32 weapon) {
     c8 name[16];
