@@ -527,10 +527,10 @@
 41 5 exit         # across the labyrinth floor to the big door
 42 0 wait:6000    # SC31, "the door..."
 42 0 save:48
-42 2 h0           # dial 1
-42 3 h0           # dial 2
-42 7 h8000        # dial 4
-42 5 h8000        # dial 6
+42 2 p0           # dial 1
+42 3 p0           # dial 2
+42 7 p8000        # dial 4
+42 5 p8000        # dial 6
 42 8 h8D60        # the lever: the gate opens
 42 25 exit
 44 0 wait:4000    # "Where am I?!" The blades
