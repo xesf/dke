@@ -2,6 +2,15 @@
 ## A Dark Earth engine changes
 - List of all changes during public version releases
 
+## 0.4.1 - 2026-12-17
+
+### Gameplay
+- 34f13cb fix: after New Game from the menu the hero walks again (his move set was cleared and never reloaded since 0.3.0)
+
+### Tools
+- 893b9a7 debug panel: "Story checklist" shows the current chapter's steps over the game and ticks them from the game state
+- e734574 docs/CHECKLIST.md: playtest checklist from a new game to the credits
+
 ## 0.4.0 - 2026-12-17
 
 ### Gameplay
