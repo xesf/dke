@@ -2,6 +2,25 @@
 ## A Dark Earth engine changes
 - List of all changes during public version releases
 
+## 0.4.0 - 2026-12-17
+
+### Gameplay
+- 7d7f811 fix: the hero's strikes place the sword's hit spheres at every test, so they land at the same reach as the opponents' (before, only nearly overlapping strikes hit)
+- 879f473 fix: night is kept in saves, and interiors load their day files at night
+- 4b76881 fix: saves keep the labyrinth's blades (effect records)
+- 7dab677 fix: dialogue lines come from the room just entered
+- 1282e80 feat: the object table loads from OBJETS.CTX
+
+### Platforms
+- 5cd0849 CI builds the Android APK and the Vita VPK
+
+### Tools
+- 576a6ff the autoplay bot plays the whole game in one run, from a new game to the credits (tools/story.plan: 511 steps, 41 rooms), from chapter 3 (70ad6d3) to the Tomb (4b76881)
+- the plan's new steps: `ignore:` (leave a persona alone), `p<hex>` (press once), `escort:` (a companion comes along on teleports)
+- ce34172, b05c0ee, 9f44299 the bot fights the opponent the plan names, else the nearest; a stand step ends when that opponent draws
+- 6076285, 5f9445f, 9cf8d36, 9e0ae07 fixes from the full runs: the tavern's creature scene, presses already done, the big door's dials, the wait for the next room
+- docs/WALKTHROUGH.md: notes for every chapter of the route
+
 ## 0.3.0 - 2026-12-15
 
 ### Gameplay
