@@ -279,6 +279,10 @@ Run:
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \
         DKE_NOAUDIO=1 DKE_NOMOVIE=1 DKE_NEWGAME=1 ./dke
 
+The plan plays the whole game in one run, from a new game to the credits in room 52: 511 steps,
+152 room changes, 41 rooms. Add `DKE_AUTOPLAY_QUIT=1` to quit 3 s after the plan completes or
+fails, and `DKE_FRAMES=5000000` so the frame limit does not end the run first.
+
 A run from a new game takes about 20 minutes to reach chapter 3. A `save:<slot>` step writes a
 savegame; `DKE_LOADGAME=<slot>` (with `DKE_NEWGAME=1`) starts from it, and `DKE_AUTOPLAY_FROM=<line>`
 starts the plan at that line. The plan saves in room 45 (slot 91) and in the prison (slot 92).
