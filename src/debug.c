@@ -23,7 +23,7 @@ static void flags_init(void) {
     if (s_init) return;
     s_init = 1;
     static const c8 *const env[DBG_COUNT] = {
-        "DKE_ZONEDBG", NULL, NULL, NULL, "DKE_NOSHADOW", "DKE_NOTEX",
+        "DKE_ZONEDBG", NULL, NULL, NULL, "DKE_CHECKLIST", "DKE_NOSHADOW", "DKE_NOTEX",
         "DKE_NOZ", "DKE_NOOBJ", "DKE_NOAUTOCAM", "DKE_UNLOCK" };
     for (i32 i = 0; i < DBG_COUNT; i++) s_flag[i] = env[i] && getenv(env[i]) ? 1 : 0;
 }
@@ -48,6 +48,7 @@ static const c8 *const LABEL[DBG_COUNT] = {
     "Script zones",
     "Collision circles",
     "Script state",
+    "Story checklist",
     "Hide shadows",
     "Hide textures",
     "No depth occlusion",

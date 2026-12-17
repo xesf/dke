@@ -16,6 +16,7 @@ typedef enum {
     DBG_ZONES,      /* script zones with their numbers                              */
     DBG_COLL,       /* the actors' collision circles                                */
     DBG_SCRIPT,     /* script state: room, hero, keys, the action piles             */
+    DBG_CHECKLIST,  /* DKE_CHECKLIST: the story checklist (checklist.c)             */
     DBG_NOSHADOW,   /* DKE_NOSHADOW */
     DBG_NOTEX,      /* DKE_NOTEX    */
     DBG_NOZ,        /* DKE_NOZ      */

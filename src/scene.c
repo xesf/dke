@@ -38,6 +38,7 @@
 #include "gamma.h"
 #include "shadow.h"
 #include "debug.h"
+#include "checklist.h"
 #include "envfx.h"
 #include "cjr.h"
 #include "libsys/audio/wav.h"
@@ -2232,6 +2233,9 @@ static void scene_debug_overlays(void) {
             for (i32 x = 4; x < 470 && x < fw; x++) fb[y * fw + x] = 0xFF000000u | ((fb[y * fw + x] >> 2) & 0x3F3F3F);
         for (i32 i = 0; i < n; i++) draw_text_at(font_handle, 8, 6 + i * 16, lines[i], 0xFFE0FFE0u);
     }
+    checklist_tick();
+    if (dbg_on(DBG_CHECKLIST) && state && state->graphic.front_buffer)
+        checklist_draw(state->graphic.front_buffer, state->graphic.width, state->graphic.height);
 }
 
 static void scene_draw_zone_overlay(void) {

@@ -63,6 +63,7 @@
 #include "libsys/system.h"
 #include "libsys/graphics/graphic.h"
 #include "libsys/audio/wav.h"
+#include "checklist.h"
 
 extern i32 g_combat_flags;
 extern void scene_hud_refresh(void);          /* debug_flags (combat_ai.c) */
@@ -706,6 +707,7 @@ static b8 game_load(i32 slot) {
 
     /* Inventory tables, then the equipped item back in hand (sub_426D2C). */
     inv_load_state(&s->iv);
+    checklist_reset();
     inv_rehold();
     scene_hud_refresh();
 
@@ -1001,7 +1003,7 @@ void files_selftest(void) {
     lieu_timer_add(8, 120000, state ? state->current_game_time : 0);   /* a game-wide countdown */
     inv_save_t a; inv_save_state(&a);
     b8 sv = game_save(9);
-    inv_new_game(); scene_score_set(0);
+    inv_new_game(); scene_score_set(0); checklist_reset();
     b8 ld = game_load(9);
     inv_save_t b; inv_save_state(&b);
     print("savetest: save=%d load=%d count %d->%d table %s score %d timers %d global %d\n", sv, ld, a.count, b.count,

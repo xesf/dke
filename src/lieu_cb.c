@@ -59,6 +59,7 @@
 #include "menu/screens.h"
 #include "actor.h"
 #include "state.h"
+#include "checklist.h"
 
 /* -------------------------------------------------------------------------
  * Per-level state buffer + owned vtable pointer.
@@ -2558,6 +2559,7 @@ void lieu_new_game(void) {
     persona_loot_load();                                /* game_init_46BEEB -> sub_425D50 */
     lieu_timer_remove(-1);                              /* sub_43A63D: object_count = 0 */
     inv_new_game();
+    checklist_reset();
     scene_score_set(0);                                 /* score_counter = 0 */
     /* L01 trig00's entry phase: 1 = the opening of a new game (L01 INIT
      * clears it, so later visits take the persisted path). */

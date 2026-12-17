@@ -10,6 +10,24 @@ what only a person can check there.
 
 For the full story and the alternative routes, see [WALKTHROUGH.md](WALKTHROUGH.md).
 
+## The checklist in the game
+
+The same route is built into the game. Open the debug panel (backquote on the desktop, L3 on a
+pad) and switch on **Story checklist**. The current chapter's steps then show in the top-right
+corner while you play:
+
+- `+` is a step that is done, `>` is the next step, `-` is a step still to come.
+- The heading shows the chapter and how many of the 78 steps are done.
+
+Each step ticks from the game state: an object in the inventory, a character dead, Arkhan's form,
+night, or the room you are in. Conversations and the Yong game have no state to test, so they
+tick when the next step does. A step that ticks marks every step before it, so after loading a
+save the list ticks everything up to where the save is.
+
+Desktop runs can start with the overlay on: `DKE_CHECKLIST=1`. `DKE_CHECKLIST_TRACE=1` logs each
+tick and every object, death, form, night and room change; the steps' tests were checked against
+a full run of the story bot with it.
+
 ## Every chapter
 
 - [ ] Movies play and end cleanly, back into the game or into the next room.
