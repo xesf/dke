@@ -2,6 +2,11 @@
 ## A Dark Earth engine changes
 - List of all changes during public version releases
 
+## 0.4.2 - 2026-12-17
+
+### Tools
+- 35cb1a8 fix: the story checklist no longer ticks chapter 2 when the battle-ax is taken from Dulnys; objects that other characters also carry count only in their place in the story
+
 ## 0.4.1 - 2026-12-17
 
 ### Gameplay
