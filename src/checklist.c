@@ -3,6 +3,8 @@
  *
  * Each step names the game state that shows it done:
  *   ITEM  the object is in the inventory (OBnn, any state letter)
+ *   ITEMQ the same, once the last step before it with a test is done: the
+ *         object is also on a body the player can search earlier (INVENT.CTX)
  *   DEAD  the persona is dead (ST_VIE = VIE_DEAD), and the second one if given
  *   HERO  the hero persona (ST_HERO) has reached that form
  *   NIGHT the rooms load their night files
@@ -27,7 +29,7 @@
 #include "inventory.h"
 #include "checklist.h"
 
-enum { NONE, ITEM, DEAD, HERO, NIGHT, ROOM };
+enum { NONE, ITEM, ITEMQ, DEAD, HERO, NIGHT, ROOM };
 
 typedef struct {
     u8 chapter;
@@ -38,6 +40,7 @@ typedef struct {
 } step_t;
 
 #define S_ITEM(c, o, t)     { c, ITEM, 0, 0, o, t }
+#define S_ITEMQ(c, o, t)    { c, ITEMQ, 0, 0, o, t }
 #define S_DEAD(c, p, t)     { c, DEAD, p, 0, NULL, t }
 #define S_DEAD2(c, p, q, t) { c, DEAD, p, q, NULL, t }
 #define S_HERO(c, h, t)     { c, HERO, h, 0, NULL, t }
@@ -67,7 +70,7 @@ static const step_t STEPS[] = {
     S_ROOM(2, 28, "The archive: talk to Sesekhan"),
     S_ITEM(2, "OB03", "Read it, use the mechanism: the plate"),
     S_ITEM(2, "OB24", "Fill the flask at the stohll barrel"),
-    S_ITEM(2, "OB26", "Weapons room: the battle-ax"),
+    S_ROOM(2, 7, "Weapons room: the battle-ax"),   /* Dulnys carries an OB26 too */
     S_NONE(2, "Gourd in hand: Phedoria, twice"),
 
     S_ROOM(3, 5, "Balcony, then Bogdaran: talk to him"),
@@ -92,7 +95,7 @@ static const step_t STEPS[] = {
     S_ITEM(5, "OB09", "The handle in the barrel"),
     S_DEAD2(5, 78, 80, "Kill the two door guards"),
 
-    S_ITEM(6, "OB06", "Danrys: the flame-thrower"),
+    S_ITEMQ(6, "OB06", "Danrys: the flame-thrower"),
     S_ROOM(6, 6, "The proof to Phedoria: Dhorkan flees"),
     S_ITEM(6, "OB93", "The stiletto in his drawer"),
     S_ROOM(6, 46, "The wall passage: your father"),
@@ -100,7 +103,7 @@ static const step_t STEPS[] = {
     S_ITEM(6, "OB32", "Kalhi: the thunderbolt"),
     S_ROOM(6, 21, "Sun God's temple: Thanandar"),
     S_ROOM(6, 22, "The crypt: Zed and the Heart"),
-    S_ITEM(6, "OB58", "Zed's saber and thunderbolt"),
+    S_ITEMQ(6, "OB58", "Zed's saber and thunderbolt"),
 
     S_ITEM(7, "OB02", "Lory: the bow of the crystal key"),
     S_NIGHT(7, "Night falls (temple square)"),
@@ -108,7 +111,7 @@ static const step_t STEPS[] = {
     S_ITEM(7, "OB70", "The diagram on the workbench"),
     S_ITEM(7, "OB12", "Bandor: crystal part 2"),
     S_DEAD(7, 11, "By Armal's: kill Dhorkan"),
-    S_ITEM(7, "OB18", "His body: part 1 and the map"),
+    S_ITEMQ(7, "OB18", "His body: part 1 and the map"),
     S_ROOM(7, 13, "The plate opens the bunker"),
     S_ITEM(7, "OB41", "The object from Before"),
     S_ITEM(7, "OB23", "The thunderbolt from Before"),
@@ -166,6 +169,7 @@ static i32 has_obj(const c8 *obj) {
 static i32 holds(const step_t *s, i32 prev_done) {
     switch (s->kind) {
     case ITEM:  return has_obj(s->obj);
+    case ITEMQ: return prev_done && has_obj(s->obj);
     case DEAD:  return vie(s->a) == 2 && (!s->b || vie(s->b) == 2);
     case HERO:  return *lieu_state_slot(0x194) >= s->a && *lieu_state_slot(0x194) < 4;
     case NIGHT: return g_light_char == 'N';
