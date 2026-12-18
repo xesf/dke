@@ -83,6 +83,7 @@
 #include "player.h"
 #include "pause.h"
 #include "view.h"
+#include "extension.h"
 
 /* -------------------------------------------------------------------------
  * File-local globals — mirrors of asm data symbols.
@@ -704,6 +705,9 @@ static i32 scene_load_camera_backdrop(i32 level_id, i32 camera) {
         print("scene: F load failed for camera %d\n", camera);
         return 0;
     }
+    /* The wide view's side bands (extension.h): made for the room's first
+     * pictures (state 0) only. */
+    ext_select(level_id, g_room_light, lieu_room_state() > 0 ? -1 : camera);
 
     /* L layer — grayscale light map at half res. Optional. */
     bmap_t *lb = scene_load_layer('L', level_id, camera);
@@ -1481,6 +1485,57 @@ static i32 scene_load_inf_pitch(i32 level_id, i32 cam_idx) {
     return idx;
 }
 
+/* Port tool (docs/widescreen.md): DKE_EXTSHOTS=<dir> writes every camera of
+ * the room as it loads, for tools/reproject.py:
+ *   <dir>/L<lvl><light>C<cam>.F.pgm   backdrop palette indices, 640 x 480
+ *   <dir>/L<lvl><light>C<cam>.Z.pgm   depth (0xFE near .. 0 far)
+ *   <dir>/L<lvl><light>C<cam>.L.pgm   light map, 320 x 240
+ *   <dir>/L<lvl><light>C<cam>.pal     768 bytes RGB
+ *   <dir>/L<lvl><light>C<cam>.cam     R[9] T[3] (camera space) eye[3] gscale zfar
+ * The current camera is loaded back afterwards. */
+static void dump_pgm(const c8 *path, const bmap_t *b) {
+    if (!b || !b->pixels) return;
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    i32 st = b->stride > 0 ? b->stride : (i32)b->width;
+    fprintf(f, "P5\n%d %d\n255\n", (i32)b->width, b->height);
+    for (i32 y = 0; y < b->height; y++) fwrite(b->pixels + (size_t)y * st, 1, b->width, f);
+    fclose(f);
+}
+static void scene_dump_cameras(i32 level_id, const c8 *dir) {
+    static i32 s_done[100];
+    if (level_id < 0 || level_id >= 100 || s_done[level_id]) return;
+    s_done[level_id] = 1;
+    for (i32 cam = 0; cam < SCENE_MAX_CAMERAS; cam++) {
+        bmap_t *F = scene_load_layer('F', level_id, cam);
+        if (!F) break;
+        bmap_t *Z = scene_load_layer('Z', level_id, cam);
+        bmap_t *L = scene_load_layer('L', level_id, cam);
+        g_proj_valid = 0;
+        scene_load_camera_anchor(level_id, cam);
+        c8 base[512], path[600];
+        snprintf(base, sizeof(base), "%s/L%02d%cC%d", dir, level_id, g_room_light, cam);
+        snprintf(path, sizeof(path), "%s.F.pgm", base); dump_pgm(path, F);
+        snprintf(path, sizeof(path), "%s.Z.pgm", base); dump_pgm(path, Z);
+        snprintf(path, sizeof(path), "%s.L.pgm", base); dump_pgm(path, L);
+        snprintf(path, sizeof(path), "%s.pal", base);
+        FILE *f = F->palette ? fopen(path, "wb") : NULL;
+        if (f) { fwrite(F->palette, 1, 768, f); fclose(f); }
+        snprintf(path, sizeof(path), "%s.cam", base);
+        f = g_proj_valid ? fopen(path, "w") : NULL;
+        if (f) {
+            for (i32 i = 0; i < 9; i++) fprintf(f, "%d ", g_proj_R[i]);
+            fprintf(f, "\n%d %d %d\n%d %d %d\n%d %d\n", g_proj_T[0], g_proj_T[1], g_proj_T[2],
+                    g_proj_eye[0], g_proj_eye[1], g_proj_eye[2], g_proj_gscale, scene_get_camera_zfar(cam));
+            fclose(f);
+        }
+        printf("extshots: %s\n", base);
+        scene_free_bmap(&F); scene_free_bmap(&Z); scene_free_bmap(&L);
+    }
+    g_proj_valid = 0;
+    scene_load_camera_anchor(level_id, g_scene_camera);
+}
+
 /* -------------------------------------------------------------------------
  * scene_load_level — 0046DFEC
  * ------------------------------------------------------------------------- */
@@ -1986,6 +2041,7 @@ i32 scene_load_level(i32 level_id) {
         }
     }
 
+    if (getenv("DKE_EXTSHOTS")) scene_dump_cameras(level_id, getenv("DKE_EXTSHOTS"));
     print("scene: scene_load_level(%d) — complete\n", level_id);
     return 0;
 }
@@ -2958,7 +3014,8 @@ i32 scene_render(system_t *sys) {
 
     /* Step 1 — plain F blit as backdrop. A wide frame's side bands have no
      * picture yet (view.h): black, cleared each frame. */
-    if (fb_w > VIEW_BASE_W) {
+    if (fb_w > VIEW_BASE_W &&
+        !ext_draw(fb, fb_w, fb_h, g_scene_bg_bmap ? g_scene_bg_bmap->palette : NULL)) {
         i32 bo = view_ox();
         for (i32 y = 0; y < fb_h; y++) {
             memset(fb + (size_t)y * fb_w, 0, (size_t)bo * sizeof(u32));

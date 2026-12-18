@@ -16,6 +16,7 @@
 #include "model_ome.h"
 #include "model.h"
 #include "view.h"
+#include "extension.h"
 
 
 /* -------------------------------------------------------------------------
@@ -187,7 +188,8 @@ static void plot_pixel(u32 *fb, i32 fb_w, i32 fb_h,
     if ((u32)x >= (u32)fb_w || (u32)y >= (u32)fb_h || clipped(x, y)) return;
     i32 px;
     if (g_actor_z >= 0) {
-        if (in_picture(z_bmap, x, &px) && (u32)g_actor_z < sample_depth(z_bmap, px, y)) return;
+        if (z_bmap && (u32)g_actor_z < (in_picture(z_bmap, x, &px) ? sample_depth(z_bmap, px, y)
+                                                                   : (u32)ext_depth(x, y))) return;
         fb[y * fb_w + x] = colour;
         if (in_picture(g_zstamp, x, &px) && y < g_zstamp->height)
             g_zstamp->pixels[y * g_zstamp->width + px] = (u8)g_zstamp_val;

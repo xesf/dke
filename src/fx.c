@@ -31,6 +31,7 @@
 #include "fx.h"
 #include "sfx.h"
 #include "view.h"
+#include "extension.h"
 
 #define FX_PUFFS      12
 #define FX_BLOOD_N    32
@@ -165,8 +166,10 @@ static inline u32 rgb(const u8 *pal, i32 idx) {
 static inline i32 zat(const bmap_t *z, i32 x, i32 y) {
     if (!z || !z->pixels) return 0;
     i32 st = z->stride > 0 ? z->stride : (i32)z->width;
+    i32 fx = x;
     x -= view_ox();                        /* the room's 640-wide picture (view.h) */
-    if (x < 0 || x >= (i32)z->width || y >= z->height) return 0;
+    if (x < 0 || x >= (i32)z->width) return ext_depth(fx, y);   /* a band (extension.h) */
+    if (y >= z->height) return 0;
     return z->pixels[y * st + x];
 }
 
