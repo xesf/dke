@@ -8,8 +8,9 @@ This is work in progress:
 
 1. The engine (done): the wide frame and the toggle work. The side bands are
    black unless the extension pack has picture for the shot.
-2. One room (done for one shot): the bands of the bedroom's camera 0 are
-   rebuilt from the room's other cameras. See "Extension art" below.
+2. One room (done): the bands of the bedroom's seven shots are rebuilt from
+   the room's other cameras, and what no camera sees is inpainted. See
+   "Extension art" below.
 3. Next: decide whether to do the whole game, and how.
 
 ## Use it
@@ -71,59 +72,101 @@ them there. The pack holds only new pixels. It is made from your copy of the
 game, and it is not in the repository. `src/extension.c` reads it, and
 `tools/extension_pack.py` documents the format.
 
-### Rebuild a shot from the room's other cameras
+### Make a room's art
 
-A room has several cameras, and one camera often sees what another one's
-bands need. `tools/reproject.py` turns every other camera's backdrop into
-3D points, using its Z picture for depth, and projects them into the
-target camera:
+Two passes for each shot, then the pack:
 
-- Z holds about 30 depth levels per shot. The tool reads a level as the
-  middle of its step in the engine's depth table (`g_zt`, scene.c).
-- The floor is 0 in Z, because it hides nothing. The tool intersects the
-  pixel's ray with the floor plane instead. `--floor` gives the plane's
-  world y; 6000 fits the bedroom best. Below it the floors of two cameras
-  disagree.
-- Each camera is first scored against the target where both see the room
-  (the mean colour error, |dR| + |dG| + |dB|). A camera that overlaps too
-  little to be scored, or scores worse than 40, is left out. The others
-  fill the bands best first, pinholes are closed, and what no camera sees
-  is grown from around it.
+1. **Reproject** (`tools/reproject.py`, numpy): rebuild what the room's
+   other cameras see.
+2. **Inpaint** (`tools/inpaint.py`, torch and diffusers): fill what none
+   of them sees.
 
 ```sh
 cd bin/game
 DKE_EXTSHOTS=/tmp/ext DKE_NEWGAME=1 DKE_FRAMES=30 ./dke   # every camera of the first room
 cd ../..
-python3 tools/reproject.py /tmp/ext L01LC0 --floor=6000    # needs numpy
-python3 tools/extension_pack.py build bin/game/extension.pak /tmp/ext "L01LC0=reprojected, --floor=6000"
+PY=../sanitarium/.venv-outpaint/bin/python                 # any Python with numpy, torch, diffusers
+for c in 0 1 2 3 4 5 6; do
+  $PY tools/reproject.py /tmp/ext L01LC$c --floor=6000
+  $PY tools/inpaint.py /tmp/ext L01LC$c --strength=0.6
+done
+python3 tools/extension_pack.py build bin/game/extension.pak /tmp/ext \
+  "L01LC0=reproject --floor=6000, inpaint --strength=0.6" ...      # one NAME=RECORD per shot
 ```
 
-`--check` prints each camera's score, and `--holes` leaves what no camera
-sees in magenta.
+The models are the ones Sanitarium uses (LaMa `fashn-ai/LaMa`, SDXL
+`diffusers/stable-diffusion-xl-1.0-inpainting-0.1`), so its
+`.venv-outpaint` and model cache serve both projects. A shot takes about
+3 s with LaMa alone and 30 s with SDXL on an Apple M-series Mac.
 
-### What the bedroom shows
+### Reprojection
 
-At 16:9, the share of each shot's bands the other cameras rebuild:
+Every other camera's backdrop becomes 3D points, with its Z picture for
+depth, projected into the target camera:
+
+- **Depth.** Z holds about 30 levels per shot. A level is read as the
+  middle of its step in the engine's depth table (`g_zt`, scene.c). The
+  depth is then smoothed within each surface (`--smooth`, 6 px; Z values
+  at most 8 apart count as one surface). Without it a smooth wall
+  reprojects as terraces that shear at every step.
+- **Floor.** The floor is 0 in Z, because it hides nothing. The tool
+  intersects the pixel's ray with the floor plane instead. `--floor`
+  gives the plane's world y; 6000 fits the bedroom best (the floors of
+  cameras 0 and 1 agree best there).
+- **Stretch.** A source pixel is dropped when its neighbours on the same
+  surface land more than 6 px apart in the target (`--stretch`). That is
+  a surface the source sees at a grazing angle: it would streak.
+- **Choice.** Each camera is scored against the target where both see the
+  room (the mean colour error, |dR| + |dG| + |dB|). A camera that overlaps
+  too little to be scored, or scores worse than 40, is left out. The
+  others fill the bands best first. Pinholes are closed, and scattered
+  bits (less than half of the 9 x 9 around them rebuilt) are dropped: they
+  guide nothing.
+
+`--check` prints each camera's score. `--holes` shows what is left in
+magenta.
+
+### Inpainting
+
+`tools/inpaint.py` keeps the original 640 columns and the reprojected
+pixels as they are, as guides:
+
+1. LaMa fills every hole at 1x. It carries the lines and edges on.
+2. With `--strength`, SDXL redraws the large holes (70% of the 21 x 21
+   around a pixel is hole) at 2x from LaMa's fill, for texture: LaMa alone
+   leaves smooth patches. Small gaps between reprojected parts keep LaMa's
+   fill, which follows the parts around them.
+3. Each side's new pixels take the mean and spread of each channel of the
+   known pixels on that side. SDXL draws in its own, greyer colours.
+4. Noise at the level of the surrounding detail, and a 2 px blend at each
+   hole's edge.
+
+The holes' depth is grown from around them, so a character there is
+hidden by what is in front of the nearby rebuilt scenery.
+
+### The bedroom
+
+At 16:9, the share of each shot's bands that reprojection rebuilds; the
+rest is inpainted:
 
 | Camera | Rebuilt | Notes |
 |---|---|---|
-| 0 | 99% | Camera 1 sees the same wall with a wider lens: a clean result, in the pack. |
-| 1 | 71% | The right band is streaked: points that cameras 4 and 5 see at a grazing angle are stretched. |
-| 2 | 29% | No camera sees its left side. |
-| 3 | 39% | |
-| 4 | 70% | |
-| 5 | 45% | |
-| 6 | 79% | A close shot of the bed: clean, with thin holes at the edges. |
+| 0 | 99% | Camera 1 sees the same wall with a wider lens. |
+| 1 | 41% | |
+| 2 | 18% | No camera sees its left side: the band is SDXL's. |
+| 3 | 22% | |
+| 4 | 54% | |
+| 5 | 38% | |
+| 6 | 70% | A close shot of the bed. |
 
-So reprojection alone does a shot well only when another camera sees the
-same place from near by. The whole game would also need:
+All seven read as one room in play. The weakest band is camera 2's right
+one, a pale smudged wall. Camera 1's right band and camera 4's left band
+are a little busy.
 
-- A test for stretched points: reject a point when its source pixel covers
-  more than about 2 pixels of the target.
-- Outpainting for what no camera sees, as in Sanitarium's
-  `tools/outpaint.py`, with the reprojected parts as fixed guides.
-- Bands for the backdrop animations (torches, fires): the bands are still
-  pictures.
+For the whole game, a room needs its floor height (`--floor`; a search
+for the value where two cameras' floors agree best would find it), and a
+look at each shot. A shot SDXL gets wrong can take its own seed or
+prompt, as in Sanitarium's `PROMPTS`.
 
 ## Check it
 
@@ -149,7 +192,9 @@ when a run drifts.
 
 ## Not done yet
 
-- Extension art beyond the bedroom's camera 0 (see "What the bedroom shows").
+- Extension art beyond the bedroom (see "Make a room's art").
+- The bands are still pictures: a torch or fire rebuilt in a band does not
+  move as the backdrop animations do.
 - Depth in the bands is read by the actor and particle tests, but no
   character has been seen walking behind rebuilt scenery yet.
 - Shadows and the room-state pictures (CHANGEPIECE) in the bands: shadows
