@@ -123,6 +123,21 @@ depth, projected into the target camera:
   bits (less than half of the 9 x 9 around them rebuilt) are dropped: they
   guide nothing.
 
+- **Alignment at the joins.** Even so, a camera's points can land several
+  px off (the bedroom's camera 1 put camera 0's left moulding 10 px too
+  high). Each camera's layer also lands inside the original, which is the
+  truth: row by row, the offset (up to 16 px each way) that best matches
+  the original over its columns 12 to 60 from the join moves the band.
+  The move is kept only if it also improves the 12 columns right at the
+  join, which the fit does not see. It is refused where the rows' offsets
+  differ by more than 8 px (a guess, not a measure) or there is too little
+  detail to tell (`--noalign` turns it off).
+- **Detail.** A camera that sees the band's part of the room at a lower
+  resolution leaves the band soft and blocky. The band is softened a
+  little (the blocks go) and takes the original's own fine grain,
+  mirrored across the join, until its level of detail matches the
+  original's next to the join (`--nodetail` turns it off).
+
 `--check` prints each camera's score. `--holes` shows what is left in
 magenta.
 
@@ -138,8 +153,10 @@ pixels as they are, as guides:
    fill, which follows the parts around them.
 3. Each side's new pixels take the mean and spread of each channel of the
    known pixels on that side. SDXL draws in its own, greyer colours.
-4. Noise at the level of the surrounding detail, and a 2 px blend at each
-   hole's edge.
+4. The new pixels take the original's grain, as the reprojected ones do:
+   SDXL at 2x, scaled down, is soft.
+5. Row by row, the colour difference at the join is spread into the band
+   over about 12 px, so no line shows where the band meets the original.
 
 The holes' depth is grown from around them, so a character there is
 hidden by what is in front of the nearby rebuilt scenery.
@@ -159,9 +176,12 @@ rest is inpainted:
 | 5 | 38% | |
 | 6 | 70% | A close shot of the bed. |
 
-All seven read as one room in play. The weakest band is camera 2's right
-one, a pale smudged wall. Camera 1's right band and camera 4's left band
-are a little busy.
+All seven read as one room in play. Looked at closely (1:1 and 2x, in
+the shot's palette), the reprojected parts hold up: aligned at the join
+and with the original's grain. The weak parts are where SDXL made most of
+a band: camera 2's left band has a pale post that does not belong to the
+room, and its right band is a smudged wall next to the original's sharp
+plaster. Those need a prompt or seed of their own, or a hand.
 
 For the whole game, a room needs its floor height (`--floor`; a search
 for the value where two cameras' floors agree best would find it), and a

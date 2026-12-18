@@ -272,6 +272,9 @@ def main(argv):
             have = src != 254
             zv = zvalue(target, dep, flo)
             close_pinholes(col, zv, have)
+            if 'noalign' not in opts:
+                for left in (True, False):
+                    col, have, zv = seam_align(col, have, zv, target, ox, left, s.name)
             layers.append((err, s.name, col, have, zv))
     layers.sort(key=lambda l: l[0])
 
@@ -287,6 +290,8 @@ def main(argv):
     sparse[:, ox:ox + W0] = False
     srcmap[sparse] = 254                                  # scattered bits guide nothing: holes
     holes = srcmap == 254
+    if 'nodetail' not in opts:
+        restore_detail(out, srcmap != 254, target, ox, name)
     if 'holes' not in opts:
         fill_holes(out, zout, ~holes)                     # what no camera sees, from around it
     else:
@@ -303,6 +308,237 @@ def main(argv):
         name, side.size, (side != 254).sum(), 100.0 * (side != 254).mean(),
         ', '.join('%s %d' % (layers[k][1], (side == k).sum()) for k in range(len(layers)))))
     return 0
+
+
+# Seam alignment: depth with ~30 levels puts a camera's points a few px
+# off, most visibly where the band meets the original. Each camera's layer
+# also lands inside the original, which is the truth: the offset that best
+# matches the original next to the join, row by row, moves the band.
+FIT = (12, 60)         # columns inside the original the offset is measured on
+CHECK = 12             # columns right at the join it is scored on (not fitted)
+SEARCH = 16            # px searched each way
+MAX_SPREAD = 8         # px the rows' offsets may differ by before the alignment is refused
+BLOCK = 16             # half height of the rows a measure is made over
+STEP = 8
+
+
+def gray(a):
+    return a[..., 0] * 0.299 + a[..., 1] * 0.587 + a[..., 2] * 0.114
+
+
+def shifted(a, dy, dx, fill=0):
+    """a moved so that out[y, x] = a[y + dy, x + dx]."""
+    out = np.full_like(a, fill)
+    h, w = a.shape[:2]
+    ys, yd = slice(max(0, dy), h + min(0, dy)), slice(max(0, -dy), h + min(0, -dy))
+    xs, xd = slice(max(0, dx), w + min(0, dx)), slice(max(0, -dx), w + min(0, -dx))
+    out[yd, xd] = a[ys, xs]
+    return out
+
+
+def seam_offsets(lg, have, tg, cols):
+    """Per row, the (dy, dx) that moves the layer onto the target over the
+    columns `cols`, or None where the rows have too little detail or too
+    little of the layer to tell."""
+    c0, c1 = cols
+    best = None
+    rows = np.arange(BLOCK, H - BLOCK, STEP)
+    n = len(rows)
+    cost = np.full((n, 2 * SEARCH + 1, 2 * SEARCH + 1), np.inf)
+    t = tg[:, c0:c1]
+    for dy in range(-SEARCH, SEARCH + 1):
+        for dx in range(-SEARCH, SEARCH + 1):
+            l = shifted(lg, dy, dx)[:, c0:c1]
+            h = shifted(have, dy, dx, False)[:, c0:c1]
+            d = np.where(h, np.abs(l - t), 0.0).sum(1)
+            c = h.sum(1).astype(np.float64)
+            cd, cc = np.concatenate([[0], d.cumsum()]), np.concatenate([[0], c.cumsum()])
+            sd = cd[rows + BLOCK] - cd[rows - BLOCK]
+            sc = cc[rows + BLOCK] - cc[rows - BLOCK]
+            ok = sc > 0.6 * (2 * BLOCK) * (c1 - c0)
+            cost[:, dy + SEARCH, dx + SEARCH] = np.where(ok, sd / np.maximum(sc, 1), np.inf)
+    off = np.full((n, 2), np.nan)
+    for i in range(n):
+        c = cost[i]
+        if not np.isfinite(c).any():
+            continue
+        k = np.unravel_index(np.argmin(c), c.shape)
+        flat = np.nanmedian(np.where(np.isfinite(c), c, np.nan))
+        if flat - c[k] < 3.0:              # no detail: every offset fits as well
+            continue
+        if abs(k[0] - SEARCH) == SEARCH or abs(k[1] - SEARCH) == SEARCH:
+            continue                       # at the search's edge: the true offset may be beyond
+
+        off[i] = (k[0] - SEARCH, k[1] - SEARCH)
+    return rows, off
+
+
+def smooth_offsets(rows, off):
+    """Offsets for every row: the measured ones, median-filtered (an odd
+    block is a mismatch), between them interpolated, beyond them held."""
+    full = np.zeros((H, 2))
+    for j in range(2):
+        v = off[:, j].copy()
+        good = np.isfinite(v)
+        if not good.any():
+            continue
+        med = v.copy()
+        for i in np.where(good)[0]:
+            w = v[max(0, i - 3):i + 4]
+            med[i] = np.nanmedian(w)
+        full[:, j] = np.interp(np.arange(H), rows[good], med[good])
+        k = np.exp(-0.5 * (np.arange(-24, 25) / 8.0) ** 2)
+        full[:, j] = np.convolve(np.pad(full[:, j], 24, mode='edge'), k / k.sum(), 'valid')
+    return np.round(full).astype(int)
+
+
+def seam_align(col, have, zv, target, ox, left, name):
+    tg = np.zeros((H, col.shape[1]))
+    tg[:, ox:ox + W0] = gray(target.rgb.astype(np.float64))
+    lg = gray(col.astype(np.float64))
+    if left:
+        fit, chk, band = (ox + FIT[0], ox + FIT[1]), (ox, ox + CHECK), slice(0, ox)
+    else:
+        e = ox + W0
+        fit, chk, band = (e - FIT[1], e - FIT[0]), (e - CHECK, e), slice(e, col.shape[1])
+    rows, off = seam_offsets(lg, have, tg, fit)
+    if not np.isfinite(off).any():
+        return col, have, zv
+    good = np.isfinite(off[:, 0])
+    if good.sum() < 4:
+        print('    %s %s join: too little detail to align' % (name, 'left' if left else 'right'))
+        return col, have, zv
+    spread = np.ptp(off[good], 0)
+    if spread.max() > MAX_SPREAD:          # the rows disagree: a guess, not a measure
+        print('    %s %s join: offsets disagree (dy %d, dx %d apart): kept' % (
+            name, 'left' if left else 'right', spread[0], spread[1]))
+        return col, have, zv
+    sh = smooth_offsets(rows, off)
+
+    def warp(a, fill):
+        out = a.copy()
+        ys = np.arange(H)[:, None]
+        xs = np.arange(a.shape[1])[None, :]
+        yr, xr = ys + sh[:, 0:1], xs + sh[:, 1:2]
+        inside = (yr >= 0) & (yr < H) & (xr >= 0) & (xr < a.shape[1])
+        moved = a[np.clip(yr, 0, H - 1), np.clip(xr, 0, a.shape[1] - 1)]
+        moved = np.where(inside[..., None] if a.ndim == 3 else inside, moved, fill)   # from outside: a hole
+        out[:, band] = moved[:, band]
+        return out, moved
+
+    # Score at the join: the columns the fit did not see.
+    c0, c1 = chk
+    def score(lgx, hx):
+        h = hx[:, c0:c1]
+        return float(np.abs(lgx[:, c0:c1] - tg[:, c0:c1])[h].mean()) if h.any() else float('nan')
+    before = score(lg, have)
+    _, lg2 = warp(lg, 0)
+    _, h2 = warp(have, False)
+    after = score(lg2, h2)
+    if not after < before:                 # the move does not help at the join: keep the layer
+        print('    %s %s join: %.1f, moved %.1f: kept' % (name, 'left' if left else 'right', before, after))
+        return col, have, zv
+    print('    %s %s join: %.1f -> %.1f (dy %d..%d, dx %d..%d)' % (
+        name, 'left' if left else 'right', before, after,
+        sh[:, 0].min(), sh[:, 0].max(), sh[:, 1].min(), sh[:, 1].max()))
+    col, _ = warp(col, 0)
+    have, _ = warp(have, False)
+    zv, _ = warp(zv, 0)
+    return col, have, zv
+
+
+def box(a, r):
+    """Mean over the (2r+1)^2 window around each pixel (edges clamped)."""
+    pad = ((r + 1, r), (r + 1, r)) + ((0, 0),) * (a.ndim - 2)
+    c = np.pad(a.astype(np.float64), pad, mode='edge').cumsum(0).cumsum(1)
+    n = 2 * r + 1
+    return (c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n]) / (n * n)
+
+
+DETAIL_REF = 48        # columns of the original next to each join the detail is measured on
+
+
+DETAIL_SCALES = ((0, 1),)   # (inner, outer) box radii: the 1 px grain. The 3-6 px scale (1, 3) mirrors edges in as stripes
+
+
+def mirror_cols(w, ox, left):
+    """For each frame column, the column of the original as far inside the
+    join as the column is outside it (reflected again past the far side)."""
+    cols = np.arange(w)
+    src = ((ox - 1 - cols) if left else (2 * (ox + W0) - 1 - cols)) - ox
+    src = np.mod(src, 2 * W0)
+    return np.where(src >= W0, 2 * W0 - 1 - src, src)
+
+
+def restore_detail(out, rebuilt, target, ox, name, seed=1, what='band'):
+    """Give a band the texture of the original next to its join.
+
+    A camera with a wider lens or further away sees the band's part of the
+    room at a lower resolution: reprojected, each of its pixels covers a
+    block of 1-2 px, and an inpainted fill (SDXL at 2x, scaled down) is
+    soft. Sharpening would only outline the blocks. Instead the band is
+    softened a little (the blocks go) and takes the original's own
+    grain (DETAIL_SCALES): the original's fine detail, mirrored across the
+    join and held to small values so no edge comes with it, scaled until
+    the band's level matches the original's."""
+    f = out.astype(np.float64)
+    t = target.rgb.astype(np.float64)
+    w = out.shape[1]
+    tb = {0: t}
+    for _, r in DETAIL_SCALES:
+        tb[r] = box(t, r)
+    for left in (True, False):
+        band = np.zeros(rebuilt.shape, bool)
+        band[:, :ox] = left
+        band[:, ox + W0:] = not left
+        band &= rebuilt
+        if band.sum() < 100:
+            continue
+        near = slice(0, DETAIL_REF) if left else slice(W0 - DETAIL_REF, W0)
+        src = mirror_cols(w, ox, left)
+        nb = np.maximum(box(band.astype(float), 6), 1e-3)
+        new = 0.5 * f + 0.5 * box(f, 1)                   # the blocks go
+        report = []
+        for r0, r1 in DETAIL_SCALES:
+            thf = tb[r0] - tb[r1]
+            tmag = np.abs(thf).mean(-1)
+            want = box(tmag[:, near].mean(1, keepdims=True), 16)[:, 0][:, None]
+            g = np.clip(thf[:, src], -3.0 * want[..., None], 3.0 * want[..., None])
+            nb0 = new if r0 == 0 else box(new, r0)
+            hmag = np.abs(nb0 - box(new, r1)).mean(-1)
+            have = box(np.where(band, hmag, 0.0), 6) / nb
+            gm = box(np.where(band, np.abs(g).mean(-1), 0.0), 6) / nb
+            k = np.clip((want - have) / np.maximum(gm, 0.3), 0.0, 1.5)
+            new = new + k[..., None] * g
+            after = np.abs((new if r0 == 0 else box(new, r0)) - box(new, r1)).mean(-1)[band].mean()
+            before = np.abs((f if r0 == 0 else box(f, r0)) - box(f, r1)).mean(-1)[band].mean()
+            report.append('%.1f -> %.1f (original %.1f)' % (before, after, tmag[:, near].mean()))
+        new = np.clip(new, 0, 255)
+        out[band] = (new[band] + 0.5).astype(np.uint8)
+        print('    %s %s %s detail: %s' % (name, 'left' if left else 'right', what, ', '.join(report)))
+
+
+def seam_blend(out, ox, reach=12, rows=4):
+    """Row by row, the band's last columns take the colour of the
+    original's first ones, the difference fading into the band over
+    `reach` px: no line at the join."""
+    f = out.astype(np.float64)
+    w = out.shape[1]
+    for left in (True, False):
+        if left:
+            d = f[:, ox:ox + 3].mean(1) - f[:, ox - 3:ox].mean(1)
+            dist = (ox - 1 - np.arange(ox)).astype(float)
+            cols = slice(0, ox)
+        else:
+            e = ox + W0
+            d = f[:, e - 3:e].mean(1) - f[:, e:e + 3].mean(1)
+            dist = np.arange(w - e).astype(float)
+            cols = slice(e, w)
+        d = np.stack(
+            [np.convolve(np.pad(d[:, c], rows, mode='edge'), np.ones(2 * rows + 1) / (2 * rows + 1), 'valid') for c in range(3)], -1)
+        wgt = np.exp(-dist / reach)
+        f[:, cols] += d[:, None, :] * wgt[None, :, None]
+    out[:] = np.clip(f + 0.5, 0, 255).astype(np.uint8)
 
 
 SPARSE_R = 4           # a rebuilt pixel keeps when at least SPARSE_MIN of the

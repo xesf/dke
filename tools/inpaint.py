@@ -15,9 +15,9 @@ reprojected pixels are kept as they are: they guide the fill.
 2. With --strength above 0, the SDXL inpainting model redraws the holes at
    2x from LaMa's fill (img2img strength S), for texture: LaMa alone gives
    smooth patches. The mask covers only the holes.
-3. The new pixels take the grain of what is around them (noise matched to
-   the local high-frequency level), and the edge of each hole is blended
-   over 2 px.
+3. Each side's new pixels take the colours of the known pixels on that
+   side, then the fine detail of the original next to the join: sharpened
+   or softened, and grain (tools/reproject.py's restore_detail).
 
 The depth of the holes is left as tools/reproject.py grew it from around
 them. See docs/widescreen.md.
@@ -129,20 +129,6 @@ def match_colour(fill, img, holes, ox, reach=48):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-def match_grain(fill, img, mask, rng):
-    """Noise on the new pixels at the level of the high frequencies around
-    them, so a fill is not smoother than the picture."""
-    f = fill.astype(np.float64)
-    known = ~mask
-    hf = np.abs(img.astype(np.float64) - box(img.astype(np.float64), 1)).mean(-1)
-    level = box(np.where(known, hf, 0.0)[..., None], 12)[..., 0] / np.maximum(box(known[..., None].astype(float), 12)[..., 0], 1e-3)
-    own = np.abs(f - box(f, 1)).mean(-1)
-    add = np.clip(level - own, 0, None) * 1.2
-    noise = rng.standard_normal(mask.shape)[..., None] * add[..., None]
-    f = np.where(mask[..., None], f + noise, f)
-    return np.clip(f + 0.5, 0, 255).astype(np.uint8)
-
-
 def main(argv):
     args = [a for a in argv if not a.startswith("--")]
     opts = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in argv if a.startswith("--"))
@@ -172,13 +158,14 @@ def main(argv):
         if big.any():
             fill = sdxl_redraw(fill, big, strength, int(opts.get("seed", 1)), opts.get("prompt", PROMPT))
         fill = match_colour(fill, img, holes, ox)
-    fill = match_grain(fill, img, holes, np.random.default_rng(int(opts.get("seed", 1))))
-    # A 2 px blend at each hole's edge, on the hole's side only.
-    near = dilate(~holes, 2) & holes
-    soft = box(fill.astype(np.float64), 1)
-    out = np.where(holes[..., None], fill, img).astype(np.float64)
-    out[near] = 0.5 * out[near] + 0.5 * soft[near]
-    out = np.clip(out + 0.5, 0, 255).astype(np.uint8)
+    # The new pixels take the fine detail of the original next to each join
+    # (tools/reproject.py's restore_detail): SDXL at 2x, scaled down, is soft.
+    import types
+    import reproject
+    orig = types.SimpleNamespace(rgb=img[:, ox:ox + W0])
+    reproject.restore_detail(fill, holes, orig, ox, name, int(opts.get("seed", 1)), what='fill')
+    out = np.where(holes[..., None], fill, img)
+    reproject.seam_blend(out, ox)                  # no line where the band meets the original
     out[:, ox:ox + W0] = img[:, ox:ox + W0]
     write_ppm(base + ".ppm", out)
     print("%s: %d px filled by LaMa, %d of them redrawn by SDXL (strength %.2f)" % (name, holes.sum(), redrawn, strength))
