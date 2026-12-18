@@ -70,6 +70,9 @@ extern u16 g_bmap_count;
 
 void ls_init_graphic_system(graphic_t *graphic, system_t *system);
 void ls_graphic_flip(graphic_t *graphic);
+/* ls_blit a frame `graphic->width` wide: one narrower than the output goes
+ * in its middle with black bars (the wide view, view.h). */
+void ls_present(system_t *system, graphic_t *graphic, u32 *frame);
 void ls_graphic_clear(graphic_t *graphic);
 void ls_release_graphic_system(graphic_t *graphic);
 

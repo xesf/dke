@@ -12,6 +12,7 @@
  * bright at the top left of a glyph, darker toward its bottom right.
  */
 #include "subtitle.h"
+#include "view.h"
 #include "game_init.h"
 #include <string.h>
 
@@ -93,7 +94,7 @@ i32 subtitle_draw(u32 *fb, i32 fb_w, i32 fb_h, const c8 *text, i32 kind,
     if (glyph_w(g, 'A') <= 0) return 0;              /* FONTE11 not loaded */
     c8 lines[SUBTITLE_MAX_LINES][SUBTITLE_LINE_LEN];
     i32 n = subtitle_wrap(text, 520, lines);
-    i32 x0 = 72, x1 = 635, y1 = 460;
+    i32 x0 = 72 + view_ox(), x1 = 635 + view_ox(), y1 = 460;   /* over the room's picture (view.h) */
     i32 y0 = FONT_H * (-1 - n) + 460;                /* dword_5317BC */
     u32 black = pal ? (0xFF000000u | ((u32)pal[2] << 16) | ((u32)pal[1] << 8) | pal[0]) : 0xFF000000u;
     for (i32 y = y0 < 0 ? 0 : y0; y <= y1 && y < fb_h; y++)

@@ -41,6 +41,7 @@
 #include "lieu_cb.h"
 #include "scene.h"
 #include "pause.h"
+#include "view.h"
 
 i32 g_ui_state = 1;               /* dword_4DD9B4: 1 in game, 2 redraw, 10 back from a screen */
 i32 g_used_object = 0;            /* dword_507258 */
@@ -718,6 +719,7 @@ void inventory_screen_open(void) {             /* sub_42701B */
         unsetenv("DKE_GIVE");
 #endif
     }
+    view_fixed_frame();                        /* a 640 x 480 screen (view.h) */
     /* dword_4B33F0 = 1; sub_416C10(2); */
     game_time_freeze(0x19);                    /* set_display_mode(0x19) */
     inv_sort();
@@ -1433,7 +1435,7 @@ static void inv_draw_model(const inv_model_t *m, const inv_window_t *w, i32 k, i
     model_set_clip(WIN_X[k], WIN_Y[k], WIN_X[k] + 159, WIN_Y[k] + 159);
     model_render_batch(items, n, gscale, NULL, NULL, pal, g_grd, 0, 0, 0);
     model_set_clip(0, 0, -1, -1);
-    model_set_center(320, 240);
+    model_set_center(-1, 240);                    /* back to the frame's centre */
     for (i32 c = 0; c < 3; c++) { r->pos[c] = save_pos[c]; r->rot[c] = save_rot[c]; }
 }
 

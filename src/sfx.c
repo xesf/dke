@@ -43,6 +43,7 @@
 #include <unistd.h>
 
 #include "libsys/common.h"
+#include "view.h"
 #include "libsys/audio/audio.h"
 #include "libsys/audio/wav.h"
 #include "state.h"
@@ -270,6 +271,7 @@ static void place(i32 x, i32 y, i32 z, i32 *vol, i32 *pan) {
     if (v < -10000) v = -10000;
     i32 sx = 320;
     i32 front = sfx_hook_project(x, y, z, &sx);
+    sx -= view_ox();                       /* pan over the room's picture (view.h) */
     if (!front) sx = 640 - sx;
     *pan = sx * 2000 / 640 - 1000;
     /* Port: an off-screen point (or one culled at the near plane) projects

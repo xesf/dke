@@ -30,6 +30,7 @@
 #include "game_init.h"
 #include "fx.h"
 #include "sfx.h"
+#include "view.h"
 
 #define FX_PUFFS      12
 #define FX_BLOOD_N    32
@@ -164,7 +165,8 @@ static inline u32 rgb(const u8 *pal, i32 idx) {
 static inline i32 zat(const bmap_t *z, i32 x, i32 y) {
     if (!z || !z->pixels) return 0;
     i32 st = z->stride > 0 ? z->stride : (i32)z->width;
-    if (x >= (i32)z->width || y >= z->height) return 0;
+    x -= view_ox();                        /* the room's 640-wide picture (view.h) */
+    if (x < 0 || x >= (i32)z->width || y >= z->height) return 0;
     return z->pixels[y * st + x];
 }
 
@@ -176,7 +178,7 @@ static void plot3(u32 *fb, i32 fw, i32 fh, const bmap_t *zimg, u32 c, i32 x, i32
     const i32 (*pt)[2] = (x & 1) ? odd : even;
     for (i32 k = 0; k < 3; k++) {
         i32 px = x + pt[k][0], py = y + pt[k][1];
-        if (px < 0 || px > 639 || py < 0 || py > 479 || px >= fw || py >= fh) continue;
+        if (px < 0 || py < 0 || px >= fw || py >= fh) continue;
         if (zat(zimg, px, py) < zv) fb[py * fw + px] = c;
     }
 }
@@ -188,18 +190,18 @@ static void blit_sprite(u32 *fb, i32 fw, i32 fh, const bmap_t *zimg, const u8 *p
     i32 half = a2 >> 1;
     i32 n = a2 | 1;
     if (n >= 320) return;
-    if (cx - half > 639 || cx + half < 0 || cy - half > 479 || cy + half < 0) return;
+    if (cx - half >= fw || cx + half < 0 || cy - half >= fh || cy + half < 0) return;
     i32 tab[320];
     i32 acc = 0;
     for (i32 i = 0; i < n; i++) { tab[i] = acc >> 16; acc += 1015808 / n; }
     i32 st = spr->stride > 0 ? spr->stride : 16;
     for (i32 r = 0; r < n; r++) {
         i32 y = cy - half + r;
-        if (y < 0 || y > 479 || y >= fh) continue;
+        if (y < 0 || y >= fh) continue;
         const u8 *row = spr->pixels + st * tab[r];
         for (i32 c = 0; c < n; c++) {
             i32 x = cx - half + c;
-            if (x < 0 || x > 639 || x >= fw) continue;
+            if (x < 0 || x >= fw) continue;
             u8 v = row[tab[c]];
             if (v && zat(zimg, x, y) < zv) fb[y * fw + x] = rgb(pal, v);
         }

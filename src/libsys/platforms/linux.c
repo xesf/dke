@@ -11,6 +11,8 @@
 #include "../common.h"
 #include "../audio/audio.h"
 
+extern i32 view_bar(void);   /* view.c: the left bar when the frame is narrower than the output */
+
 static Display    *display = NULL;
 static Window      xwindow = 0;
 static GC          gc;
@@ -71,7 +73,7 @@ void ls_update_events(system_t *system) {
                 system->quit = true;
                 break;
             case MotionNotify:
-                system->motion_x = ev.xmotion.x;
+                system->motion_x = ev.xmotion.x - view_bar();
                 system->motion_y = ev.xmotion.y;
                 break;
             default:

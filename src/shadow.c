@@ -25,7 +25,11 @@
 
 #include "shadow.h"
 #include "obc.h"
+#include "view.h"
 
+/* Shadows work in the room's 640 x 480 picture: the masks, the backdrop and
+ * Z lookups use its x, and only the writes into a wider frame add view_ox()
+ * (view.h). The side bands have no backdrop to darken. */
 #define SH_W 640
 #define SH_H 480
 
@@ -306,7 +310,7 @@ static void composite(u32 *fb, i32 fb_w, i32 fb_h, const bmap_t *bg, const u8 *p
             if (s_z && x < (i32)s_z->width && y < s_z->height &&
                 s_zval < s_z->pixels[y * (i32)s_z->width + x]) continue;
             s_done[i] = 1;
-            shade_px(&fb[y * fb_w + x], x, y, bg, pal, grd, col);
+            shade_px(&fb[y * fb_w + x + view_ox()], x, y, bg, pal, grd, col);
         }
     }
 }
@@ -442,7 +446,7 @@ void wade_foam(entity_t *e, i32 clipz, const shadow_cam_t *cam, u32 *fb, i32 fb_
             static const i32 dx[4] = { 0, 1, 1, 0 }, dy[4] = { 0, 0, 1, 1 };
             for (i32 q = 0; q < 4; q++) {
                 i32 px = s.sx + dx[q], py = s.sy + dy[q];
-                shade_px(&fb[py * fb_w + px], px, py, bg, pal, grd, w_rnd(spread) + bright + 32);
+                shade_px(&fb[py * fb_w + px + view_ox()], px, py, bg, pal, grd, w_rnd(spread) + bright + 32);
             }
         }
     }
@@ -518,7 +522,7 @@ void wade_ripple(entity_t *e, i32 now, i32 clipz, const shadow_cam_t *cam, u32 *
             if (px >= fb_w) break;
             u8 v = trow[colt[cs + x]];
             if (v == 32 || s_done[py * SH_W + px]) continue;
-            shade_px(&fb[py * fb_w + px], px, py, bg, pal, grd, v);
+            shade_px(&fb[py * fb_w + px + view_ox()], px, py, bg, pal, grd, v);
         }
     }
 }

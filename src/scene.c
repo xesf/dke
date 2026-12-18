@@ -82,6 +82,7 @@
 #include "lieu_cb.h"
 #include "player.h"
 #include "pause.h"
+#include "view.h"
 
 /* -------------------------------------------------------------------------
  * File-local globals — mirrors of asm data symbols.
@@ -234,7 +235,8 @@ static i32 g_scene_cam_sy = 240;  /* projected character screen Y */
 
 /* Cached INF camera projection (filled by scene_load_camera_anchor) so any
  * world coord can be projected to screen — used for exact persona placement.
- * Projection: v = (R * w) >> 14 + Tv;  sx = 320 + v.x*scale; sy = 240 - v.y*scale. */
+ * Projection: v = (R * w) >> 14 + Tv;  sx = 320 + v.x*scale; sy = 240 - v.y*scale,
+ * then + view_ox() in a wide frame (view.h). */
 static i32   g_proj_valid     = 0;
 static i32   g_proj_cam       = -1;     /* camera the matrix was loaded for */
 static i32   g_proj_eye[3];             /* camera position = -param[9..11] */
@@ -374,7 +376,7 @@ static i32 scene_project_world(i32 wx, i32 wy, i32 wz, i32 *osx, i32 *osy) {
     i32 d = (i32)((-cz) >> 9);
     if (d < 1) d = 1;
     double s = ((double)g_proj_gscale / 16384.0) / (double)d;
-    i32 sx = 320 + (i32)(cx * s + (cx < 0 ? -0.5 : 0.5));
+    i32 sx = 320 + view_ox() + (i32)(cx * s + (cx < 0 ? -0.5 : 0.5));
     i32 sy = 240 - (i32)(cy * s + (cy < 0 ? -0.5 : 0.5));
     if (osx) *osx = sx;
     if (osy) *osy = sy;
@@ -2290,11 +2292,11 @@ i32 scene_fx_project(i32 wx, i32 wy, i32 wz, i32 *sx, i32 *sy, i32 *cz) {
     i64 zz = (((i64)wx * R[2] + (i64)wy * R[5] + (i64)wz * R[8]) >> 14) + g_proj_T[2];
     if (zz >= 0 || zz < -0x7FFFFFFF) return 0;
     f64 k = ((f64)g_proj_gscale / 32.0) / (f64)(-zz);
-    i32 x = (i32)((f64)cx * k + 320.0), y = (i32)(240.0 - (f64)cy * k);
+    i32 x = (i32)((f64)cx * k + 320.0) + view_ox(), y = (i32)(240.0 - (f64)cy * k);
     if (sx) *sx = x;
     if (sy) *sy = y;
     if (cz) *cz = (i32)zz;
-    return x >= 0 && x < 640 && y >= 0 && y < 480;
+    return x >= 0 && x < (state ? state->graphic.width : 640) && y >= 0 && y < 480;
 }
 /* calculate_model_scale @ 0x4207FA for effects. */
 i32 scene_fx_zval(i32 wx, i32 wy, i32 wz) { return g_proj_valid ? scene_actor_zval(wx, wy, wz) : 0; }
@@ -2314,6 +2316,7 @@ static i32                g_light_actor = -1;   /* an actor's +0x64, -1 = sample
 static i32 scene_light_under(const obc_node_t *root, i32 ground_y) {
     i32 sx = 0, sy = 0;
     scene_project_world(root->pos[0], ground_y, root->pos[2], &sx, &sy);
+    sx -= view_ox();                       /* the light map is the room's picture */
     if (sx < 0) sx = 0;
     if (sx > 639) sx = 639;
     if (sy < 0) sy = 0;
@@ -2525,7 +2528,7 @@ static void movie_over_card(void) {
     if (have && state->audio_enabled) sfx_ui_play(&w, 0, 0);
     u32 t0 = ls_tick();
     while ((u32)(ls_tick() - t0) < 3000) {                  /* ls_delay(3000) */
-        ls_blit(&state->system, fb);
+        ls_present(&state->system, &state->graphic, fb);
         ls_flip(&state->system);
         ls_update_events(&state->system);
         if (state->system.quit) break;
@@ -2542,7 +2545,7 @@ static i32 credits_key(void) {
     return a[27] || a[32] || a[13];
 }
 static void credits_pump(u32 *fb) {
-    ls_blit(&state->system, fb);
+    ls_present(&state->system, &state->graphic, fb);
     ls_flip(&state->system);
     ls_update_events(&state->system);
     ls_delay(16);
@@ -2700,6 +2703,13 @@ i32 scene_render(system_t *sys) {
         if (f2 && !s_f2_prev && free_) menu_files_save_run();
         if (f3 && !s_f3_prev && free_) menu_files_run();
         s_f2_prev = f2; s_f3_prev = f3;
+    }
+    /* F6 (port): the wide view or the original 4:3 one (view.h). */
+    {
+        static i32 s_f6_prev = 0;
+        i32 f6 = sys ? sys->actions[117] : 0;
+        if (f6 && !s_f6_prev) view_toggle();
+        s_f6_prev = f6;
     }
     /* 'P' (process_input_command 0x407159, VK 80): the pause screen. The
      * original tests the key held, so the screen is entered on the press. */
@@ -2917,6 +2927,7 @@ i32 scene_render(system_t *sys) {
     }
 
     /* --- Blit current camera backdrop ------------------------------- */
+    view_scene_frame();                    /* back to the room's frame after a full screen (view.h) */
     u32 *fb   = state->graphic.front_buffer;
     i32  fb_w = state->graphic.width;
     i32  fb_h = state->graphic.height;
@@ -2945,7 +2956,15 @@ i32 scene_render(system_t *sys) {
         }
     }
 
-    /* Step 1 — plain F blit as backdrop. */
+    /* Step 1 — plain F blit as backdrop. A wide frame's side bands have no
+     * picture yet (view.h): black, cleared each frame. */
+    if (fb_w > VIEW_BASE_W) {
+        i32 bo = view_ox();
+        for (i32 y = 0; y < fb_h; y++) {
+            memset(fb + (size_t)y * fb_w, 0, (size_t)bo * sizeof(u32));
+            memset(fb + (size_t)y * fb_w + bo + VIEW_BASE_W, 0, (size_t)(fb_w - bo - VIEW_BASE_W) * sizeof(u32));
+        }
+    }
     if (g_scene_bg_bmap && g_scene_bg_bmap->pixels && g_scene_bg_bmap->palette) {
         i32 bw = (i32)g_scene_bg_bmap->width;
         i32 bh = g_scene_bg_bmap->height;

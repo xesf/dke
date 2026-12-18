@@ -75,18 +75,20 @@ b8 envfx_active(void) {
 /* 0x42FADF render_fullscreen_effect: every group of 4 columns is shifted
  * vertically by a sum of two travelling sine waves (+-16 rows); rows pushed
  * off the image are black. */
-static void warp_frame(u32 *px, i32 now) {
-    enum { W = 640, H = 480 };
-    static u32 tmp[W * H];
-    i32 off[160];
-    for (i32 i = 0; i < 160; i++) {
+static void warp_frame(u32 *px, i32 W, i32 now) {
+    enum { H = 480 };
+    static u32 tmp[854 * H];               /* the widest output (view.h) */
+    i32 off[854 / 4];
+    i32 G = W / 4;
+    if (G > 854 / 4) return;
+    for (i32 i = 0; i < G; i++) {
         i32 a = (i32)((u32)(16 * now + (i << 9) - 16376) >> 4) & 0xFFF;
         i32 b = (i32)((u32)(16 * now - (i << 8) - 16376) >> 4) & 0xFFF;
         off[i] = (cosine_table[(a + 1024) & 0xFFF] + cosine_table[(b + 1024) & 0xFFF]) / 2048;
     }
-    memcpy(tmp, px, sizeof(tmp));
+    memcpy(tmp, px, (size_t)W * H * sizeof(u32));
     for (i32 j = 0; j < H; j++)
-        for (i32 i = 0; i < 160; i++) {
+        for (i32 i = 0; i < G; i++) {
             i32 sj = j - off[i];
             for (i32 k = 0; k < 4; k++)
                 px[j * W + i * 4 + k] = (sj >= 0 && sj < H) ? tmp[sj * W + i * 4 + k] : 0xFF000000u;
@@ -98,7 +100,7 @@ static i32 clamp63(i32 v) { return v < 0 ? 0 : v > 63 ? 63 : v; }
 
 void envfx_apply_pixels(u32 *px, i32 n) {
     if (!px || gamma_bypassed() || !envfx_active()) return;
-    if (s_cfg.underwater && n == 640 * 480) warp_frame(px, s_now);
+    if (s_cfg.underwater && n % 480 == 0) warp_frame(px, n / 480, s_now);   /* any output width */
     b8 tint = s_tint[0] || s_tint[1] || s_tint[2];
     b8 flash = s_flash_on && s_level != 0;
     if (!tint && !flash) return;

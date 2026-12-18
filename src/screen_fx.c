@@ -64,7 +64,7 @@ static u8 fx_mid4(i32 a, i32 b, i32 c, i32 d) { /* sub_42E060 */
 
 void fx_present(void) {
     if (!state) return;
-    ls_blit(&state->system, state->graphic.front_buffer);
+    ls_present(&state->system, &state->graphic, state->graphic.front_buffer);
     ls_flip(&state->system);
     ls_update_events(&state->system);
 }

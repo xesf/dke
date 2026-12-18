@@ -14,6 +14,7 @@
 #include "screen_fx.h"
 #include "inventory.h"
 #include "levels/levels.h"
+#include "view.h"
 
 static i32 s_flag[DBG_COUNT];
 static i32 s_init;
@@ -79,6 +80,7 @@ static void darken(u32 *fb, i32 fw, i32 fh, i32 x0, i32 y0, i32 w, i32 h) {
 
 void debug_panel_run(void) {
     if (!state || !state->graphic.front_buffer) return;
+    view_fixed_frame();                        /* a 640 x 480 screen (view.h) */
     flags_init();
     system_t *sys = &state->system;
     u32 *fb = state->graphic.front_buffer;

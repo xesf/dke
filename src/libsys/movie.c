@@ -571,7 +571,7 @@ static void play_movie_impl(const c8 *path) {
 
         /* Blit + flip */
         if (sys) {
-            ls_blit(sys, graphic ? graphic->front_buffer : NULL);
+            ls_present(sys, graphic, graphic ? graphic->front_buffer : NULL);
             ls_flip(sys);
             ls_update_events(sys);
             if (sys->quit) break;
@@ -611,7 +611,7 @@ static void play_movie_impl(const c8 *path) {
                     d[i] = 0xFF000000u | ((((p >> 16) & 0xFF) * k >> 8) << 16)
                          | ((((p >> 8) & 0xFF) * k >> 8) << 8) | (((p & 0xFF) * k) >> 8);
                 }
-                ls_blit(sys, d);
+                ls_present(sys, graphic, d);
                 ls_flip(sys);
                 ls_update_events(sys);
                 if (k == 0 || sys->quit) break;

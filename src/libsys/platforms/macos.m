@@ -12,6 +12,8 @@
 #include "../system.h"
 #include "../common.h"
 #include "../audio/audio.h"
+
+extern i32 view_bar(void);   /* view.c: the left bar when the frame is narrower than the output */
 // #include "platform.h"
 
 /* =========================================================================
@@ -273,6 +275,8 @@ static void handle_events(system_t *system, i32 type, i32 key) {
         // F2 / F3 → actions[121] / [122]: in-game save / load screens
         case 0x78: system->actions[121] = type; break;
         case 0x63: system->actions[122] = type; break;
+        // F6 → actions[117] (VK_F6): the wide / 4:3 view (view.h)
+        case 0x61: system->actions[117] = type; break;
         // Space (keyCode 49) → actions[32] (VK_SPACE: action / talk key)
         case 0x31:
             system->actions[32] = type;
@@ -301,7 +305,7 @@ static void handle_mouse_events(system_t *system, i32 type, i32 x, i32 y) {
         case 0:
             break;
         case 1:
-            system->motion_x = x;
+            system->motion_x = x - view_bar();
             system->motion_y = y;
             break;
         default:
@@ -392,7 +396,7 @@ static void handle_mouse_events(system_t *system, i32 type, i32 x, i32 y) {
     /* Update motion_x/y at click time so hitbox test uses current position.
      * Cocoa y-origin is bottom-left; flip to match top-left framebuffer origin. */
     NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
-    system->motion_x = (i32)point.x;
+    system->motion_x = (i32)point.x - view_bar();
     system->motion_y = system->height - (i32)point.y;
     /* Edge = 2 (pressed this frame); ls_update_events downgrades to 1 next tick. */
     system->mouse_left = 2;

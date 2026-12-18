@@ -64,6 +64,7 @@
 #include "libsys/graphics/graphic.h"
 #include "libsys/audio/wav.h"
 #include "checklist.h"
+#include "view.h"
 
 extern i32 g_combat_flags;
 extern void scene_hud_refresh(void);          /* debug_flags (combat_ai.c) */
@@ -842,15 +843,20 @@ static void screen_free(void) {
 static u32 *s_game_frame;
 void files_keep_game_frame(void) {
     if (!state || !state->graphic.front_buffer) return;
-    size_t n = (size_t)state->graphic.width * state->graphic.height;
+    /* The middle 640 columns of a wide frame (view.h): the save screen and
+     * its thumbnail are 640 wide. */
+    i32 w = state->graphic.width, h = state->graphic.height, ox = view_ox();
     free(s_game_frame);
-    s_game_frame = (u32 *)malloc(n * 4);
-    if (s_game_frame) memcpy(s_game_frame, state->graphic.front_buffer, n * 4);
+    s_game_frame = (u32 *)malloc((size_t)VIEW_BASE_W * h * 4);
+    if (s_game_frame)
+        for (i32 y = 0; y < h; y++)
+            memcpy(s_game_frame + (size_t)y * VIEW_BASE_W, state->graphic.front_buffer + (size_t)y * w + ox, VIEW_BASE_W * 4);
 }
 
 /* sub_43E038. save_mode = !(mode & 1). Returns 1 after a load. */
 static i32 files_run(i32 save_mode) {
     if (!state || !state->graphic.front_buffer) return 0;
+    view_fixed_frame();                    /* a 640 x 480 screen (view.h) */
     u32 *fb = state->graphic.front_buffer;
     i32 fw = state->graphic.width, fh = state->graphic.height;
     system_t *sys = &state->system;

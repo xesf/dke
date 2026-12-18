@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include <string.h>
 
 #include "../common.h"
@@ -172,6 +173,25 @@ void ls_init_graphic_system(graphic_t *graphic, system_t *system) {
     graphic->back_buffer = (u32 *)memory_alloc(width * height * sizeof(u32));
     graphic->front_buffer = (u32 *)memory_alloc(width * height * sizeof(u32));
     graphic->frame_buffer = (u32 *)memory_alloc(width * height * sizeof(u32));
+}
+
+void ls_present(system_t *system, graphic_t *graphic, u32 *frame) {
+    static u32 *out;
+    i32 ow = system->width, w = graphic ? graphic->width : ow, h = system->height;
+    if (frame && w < ow) {
+        if (!out) out = (u32 *)calloc((size_t)ow * h, sizeof(u32));
+        if (out) {
+            i32 bar = (ow - w) / 2;
+            for (i32 y = 0; y < h; y++) {
+                u32 *row = out + (size_t)y * ow;
+                memset(row, 0, (size_t)bar * sizeof(u32));
+                memcpy(row + bar, frame + (size_t)y * w, (size_t)w * sizeof(u32));
+                memset(row + bar + w, 0, (size_t)(ow - bar - w) * sizeof(u32));
+            }
+            frame = out;
+        }
+    }
+    ls_blit(system, frame);
 }
 
 inline void ls_graphic_flip(graphic_t *graphic) {

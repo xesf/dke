@@ -62,6 +62,7 @@
 #include "libsys/system.h"
 #include "libsys/file_system.h"
 #include "libsys/graphics/graphic.h"
+#include "view.h"
 
 #define SCR_W 640
 #define SCR_H 480
@@ -391,7 +392,7 @@ static void present(void) {                    /* ds -> screen */
         const u8 *p = &H->pal[H->ds[i] * 3];
         fb[i] = 0xFF000000u | ((u32)p[2] << 16) | ((u32)p[1] << 8) | p[0];
     }
-    ls_blit(&state->system, fb);
+    ls_present(&state->system, &state->graphic, fb);
     ls_flip(&state->system);
 }
 
@@ -674,6 +675,7 @@ static void hotel_main(void) {
 /* sub_4272B0 / DIVERS op 19. */
 i32 menu_hotel_run(void) {
     if (!state || !state->graphic.front_buffer) return s_result;
+    view_fixed_frame();                        /* a 640 x 480 screen (view.h) */
     size_t bytes = (size_t)state->graphic.width * state->graphic.height * sizeof(u32);
     u32 *view = (u32 *)malloc(bytes);
     if (view) memcpy(view, state->graphic.front_buffer, bytes);

@@ -41,6 +41,7 @@
 #include "pause.h"
 #include "cjr.h"
 #include "lieu_cb.h"
+#include "view.h"
 
 extern state_t *state;
 
@@ -262,6 +263,7 @@ static void pause_blend(u32 *dst, const u32 *game, const bmap_t *img, i32 w, i32
 /* 0x40A2B0 display_pause_screen */
 static void display_pause_screen(void) {
     system_t *sys = &state->system;
+    view_fixed_frame();                        /* a 640 x 480 screen (view.h) */
     u32 *fb = state->graphic.front_buffer;
     i32 w = state->graphic.width, h = state->graphic.height;
     if (!fb) return;

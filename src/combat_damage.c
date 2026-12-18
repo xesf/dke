@@ -11,6 +11,7 @@
 #include <math.h>
 #include <string.h>
 #include "entity.h"
+#include "view.h"
 #include "actor.h"
 #include "obc.h"
 #include "can.h"
@@ -952,6 +953,6 @@ void combat_enemy_bar_fb(u32 *fb, i32 fw, i32 fh) {
     for (i32 i = 0; i < 2; i++) {
         if (!e[i] || !E32(e[i], 0xCE4) || now_ms() - E32(e[i], 0xCE4) > 2000) continue;
         bmap_t *b = game_init_get_health_bmap(i);
-        if (b && b->pixels) blit_bmap_to_framebuffer(fb, fw, fh, b, gin->palette, 10 + 30 * i, 10);
+        if (b && b->pixels) blit_bmap_to_framebuffer(fb, fw, fh, b, gin->palette, view_ox() + 10 + 30 * i, 10);
     }
 }

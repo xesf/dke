@@ -31,6 +31,7 @@
 #include "scene.h"
 #include "pause.h"
 #include "libsys/graphics/graphic.h"
+#include "view.h"
 
 
 state_t *state;
@@ -357,6 +358,7 @@ i32 ls_main(system_t *system, c8 **argv) {
             game_time_thaw(1, 39);                   /* restore_display_mode(1, 39): back from the menu */
         prev_menu_state = menu.state;
         if (menu.state == MENU_STATE_LOADING) {
+            view_scene_frame();
             /* scene_render owns WASD polling now (moves the placeholder
              * cube around the room). Returns 1 when Esc is pressed;
              * flip back to the main menu so the user can pick another
@@ -370,6 +372,7 @@ i32 ls_main(system_t *system, c8 **argv) {
                 menu_intro_restart();
             }
         } else {
+            view_fixed_frame();
             menu_render(&menu, system);
         }
 
@@ -400,7 +403,7 @@ i32 ls_main(system_t *system, c8 **argv) {
             }
         }
 
-        ls_blit(system, state->graphic.front_buffer);
+        ls_present(system, &state->graphic, state->graphic.front_buffer);
         ls_flip(system);
 
         system->timer.frame_count++;
@@ -445,7 +448,14 @@ i32 CALLBACK WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 
     system_t *system = &state->system;
 
-    if (ls_init_instance(system, 640, 480, 4)) {
+    /* The output's width (view.h): wide on desktops, 4:3 on the Android
+     * console and the Vita until their wide frames are checked there. */
+#if defined(__ANDROID__) || defined(__vita__)
+    i32 out_w = view_output_width(640);
+#else
+    i32 out_w = view_output_width(768);
+#endif
+    if (ls_init_instance(system, out_w, 480, 4)) {
 #ifdef _WIN32
         ls_main(system, NULL);
 #else

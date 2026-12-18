@@ -36,6 +36,8 @@ extern int ui_back_is_esc(void);   /* pause.c: a menu or screen has the input */
 #include "../vclock.h"
 #include "../audio/audio.h"
 
+extern i32 view_bar(void);   /* view.c: the left bar when the frame is narrower than the output */
+
 #define LOG_TAG "dke"
 
 int dke_main(int argc, char **argv);
@@ -326,7 +328,7 @@ static void touch_to_game(float x, float y) {
     if (gy < 0) gy = 0;
     if (gx >= s_system->width) gx = s_system->width - 1;
     if (gy >= s_system->height) gy = s_system->height - 1;
-    s_system->motion_x = gx;
+    s_system->motion_x = gx - view_bar();
     s_system->motion_y = gy;
 }
 

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "libsys/common.h"
+#include "view.h"
 #include "libsys/file_system.h"
 #include "state.h"
 #include "anim2d.h"
@@ -249,7 +250,7 @@ static void blit_frame(u32 *fb, i32 fb_w, i32 fb_h, const u8 *pal,
         if ((u32)sy >= (u32)fb_h) continue;
         const u8 *row = fr->pixels + (size_t)y * fr->w;
         for (i32 x = 0; x < fr->w; x++) {
-            i32 sx = fr->x + x;
+            i32 sx = fr->x + x + view_ox();     /* the frame's x is in the room's picture (view.h) */
             if ((u32)sx >= (u32)fb_w) continue;
             u8 c = row[x];
             if (keyed && c == 0) continue;

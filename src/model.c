@@ -15,6 +15,7 @@
 #include "state.h"
 #include "model_ome.h"
 #include "model.h"
+#include "view.h"
 
 
 /* -------------------------------------------------------------------------
@@ -96,7 +97,10 @@ static inline u32 sample_light(const bmap_t *l_bmap, i32 fb_x, i32 fb_y,
     if (!l_bmap || !l_bmap->pixels) return 128;
     i32 lw = (i32)l_bmap->width;
     i32 lh = l_bmap->height;
-    i32 lx = (fb_x * lw) / fb_w;
+    /* The light map covers the room's 640-wide picture (view.h), not a
+     * wider frame. */
+    i32 pw = fb_w > VIEW_BASE_W ? VIEW_BASE_W : fb_w;
+    i32 lx = ((fb_x - view_ox()) * lw) / pw;
     i32 ly = (fb_y * lh) / fb_h;
     if ((u32)lx >= (u32)lw || (u32)ly >= (u32)lh) return 128;
     u32 l = l_bmap->pixels[ly * lw + lx];
@@ -117,6 +121,14 @@ static inline u32 sample_depth(const bmap_t *z_bmap, i32 fb_x, i32 fb_y) {
     i32 zh = z_bmap->height;
     if ((u32)fb_x >= (u32)zw || (u32)fb_y >= (u32)zh) return 255;
     return z_bmap->pixels[fb_y * zw + fb_x];
+}
+
+/* Screen x -> x in the room's pictures (Z, the object stamp), and whether a
+ * picture covers it: the side bands of a wide frame have none, and nothing
+ * there hides a model (view.h). */
+static inline b8 in_picture(const bmap_t *b, i32 x, i32 *px) {
+    *px = x - view_ox();
+    return b && b->pixels && (u32)*px < (u32)b->width;
 }
 
 /*
@@ -149,8 +161,9 @@ static i32     g_zstamp_val = 0;
 
 /* Projection centre of model_render_batch (the 640x480 screen centre; the
  * inventory windows move it). */
-static i32 g_model_cx = 320, g_model_cy = 240;
+static i32 g_model_cx = -1, g_model_cy = 240;   /* -1: the frame's (320 + view_ox()) */
 void model_set_center(i32 cx, i32 cy) { g_model_cx = cx; g_model_cy = cy; }
+static inline i32 model_cx(void) { return g_model_cx >= 0 ? g_model_cx : 320 + view_ox(); }
 
 /* Optional clip rectangle (inclusive); x1 < x0 = none. The inventory draws
  * each item into its own 160x160 viewport (create_entity_texture). */
@@ -172,15 +185,15 @@ static void plot_pixel(u32 *fb, i32 fb_w, i32 fb_h,
                        u32 colour,
                        const bmap_t *l_bmap, const bmap_t *z_bmap) {
     if ((u32)x >= (u32)fb_w || (u32)y >= (u32)fb_h || clipped(x, y)) return;
+    i32 px;
     if (g_actor_z >= 0) {
-        if (z_bmap && (u32)g_actor_z < sample_depth(z_bmap, x, y)) return;
+        if (in_picture(z_bmap, x, &px) && (u32)g_actor_z < sample_depth(z_bmap, px, y)) return;
         fb[y * fb_w + x] = colour;
-        if (g_zstamp && g_zstamp->pixels && x < g_zstamp->width && y < g_zstamp->height)
-            g_zstamp->pixels[y * g_zstamp->width + x] = (u8)g_zstamp_val;
+        if (in_picture(g_zstamp, x, &px) && y < g_zstamp->height)
+            g_zstamp->pixels[y * g_zstamp->width + px] = (u8)g_zstamp_val;
         return;
     }
-    u32 scene_z = sample_depth(z_bmap, x, y);
-    if ((u32)depth > scene_z) return;   /* behind scene → skip */
+    if (in_picture(z_bmap, x, &px) && (u32)depth > sample_depth(z_bmap, px, y)) return;   /* behind scene → skip */
     u32 l = sample_light(l_bmap, x, y, fb_w, fb_h);
     fb[y * fb_w + x] = apply_light(colour, l);
 }
@@ -621,7 +634,7 @@ static i32 mrw_clip_near(const model_face_t *face, const mrw_vert_t *in[3],
             ov[n] = av + (bv - av) * t;
             i32 d = (i32)((-o->cz) >> 9); if (d < 1) d = 1;
             f64 sc = ((f64)gscale / 16384.0) / (f64)d;
-            o->sx = g_model_cx + (i32)(o->cx * sc + (o->cx < 0 ? -0.5 : 0.5));
+            o->sx = model_cx() + (i32)(o->cx * sc + (o->cx < 0 ? -0.5 : 0.5));
             o->sy = g_model_cy - (i32)(o->cy * sc + (o->cy < 0 ? -0.5 : 0.5));
             n++;
         }
@@ -797,7 +810,7 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
             i64 czc = (cz < -32768) ? cz : -32768;
             i32 d = (i32)((-czc) >> 9); if (d < 1) d = 1;
             double sc = ((double)gscale / 16384.0) / (double)d;
-            P[nv].sx = g_model_cx + (i32)(cx * sc + (cx < 0 ? -0.5 : 0.5));
+            P[nv].sx = model_cx() + (i32)(cx * sc + (cx < 0 ? -0.5 : 0.5));
             P[nv].sy = g_model_cy - (i32)(cy * sc + (cy < 0 ? -0.5 : 0.5));
             P[nv].cx = cx; P[nv].cy = cy; P[nv].cz = cz;
             P[nv].vis = vis;
