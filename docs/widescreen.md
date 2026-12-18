@@ -74,7 +74,9 @@ game, and it is not in the repository. `src/extension.c` reads it, and
 
 ### Make a room's art
 
-Two passes for each shot, then the pack:
+Two passes for each shot, then the pack. `tools/extension_recipes.txt`
+holds each shot's options for both passes, and `tools/extension_build.py`
+runs them and builds the pack:
 
 1. **Reproject** (`tools/reproject.py`, numpy): rebuild what the room's
    other cameras see.
@@ -86,12 +88,20 @@ cd bin/game
 DKE_EXTSHOTS=/tmp/ext DKE_NEWGAME=1 DKE_FRAMES=30 ./dke   # every camera of the first room
 cd ../..
 PY=../sanitarium/.venv-outpaint/bin/python                 # any Python with numpy, torch, diffusers
-for c in 0 1 2 3 4 5 6; do
-  $PY tools/reproject.py /tmp/ext L01LC$c --floor=6000
-  $PY tools/inpaint.py /tmp/ext L01LC$c --strength=0.6
-done
-python3 tools/extension_pack.py build bin/game/extension.pak /tmp/ext \
-  "L01LC0=reproject --floor=6000, inpaint --strength=0.6" ...      # one NAME=RECORD per shot
+$PY tools/extension_build.py tools/extension_recipes.txt /tmp/ext bin/game/extension.pak
+```
+
+A recipe line is the shot, `tools/reproject.py`'s options, `|`, then
+`tools/inpaint.py`'s options. Each line goes into the pack as the shot's
+record. Name shots after the pack path to remake only those.
+
+For a new shot, try several seeds, look at them, and put the best in
+its recipe:
+
+```sh
+$PY tools/reproject.py /tmp/ext L01LC2 --floor=6000
+$PY tools/inpaint.py /tmp/ext L01LC2 --strength=0.6 --seeds=1,2,3,4,5,6
+# /tmp/ext/L01LC2.wide.seeds.png: the bands of each seed, left to right
 ```
 
 The models are the ones Sanitarium uses (LaMa `fashn-ai/LaMa`, SDXL
@@ -121,7 +131,11 @@ depth, projected into the target camera:
   too little to be scored, or scores worse than 40, is left out. The
   others fill the bands best first. Pinholes are closed, and scattered
   bits (less than half of the 9 x 9 around them rebuilt) are dropped: they
-  guide nothing.
+  guide nothing. `--open=R` also drops rebuilt pieces narrower than
+  2R+1 px. Use it for a shot whose band is mostly long thin streaks of a
+  wall another camera sees nearly edge-on (the bedroom's camera 2). Elsewhere
+  it drops real scenery, such as camera 3's torch, and SDXL invents
+  something in its place.
 
 - **Alignment at the joins.** Even so, a camera's points can land several
   px off (the bedroom's camera 1 put camera 0's left moulding 10 px too
@@ -150,7 +164,11 @@ pixels as they are, as guides:
 2. With `--strength`, SDXL redraws the large holes (70% of the 21 x 21
    around a pixel is hole) at 2x from LaMa's fill, for texture: LaMa alone
    leaves smooth patches. Small gaps between reprojected parts keep LaMa's
-   fill, which follows the parts around them.
+   fill, which follows the parts around them. The picture is mirrored out
+   48 px on every edge for SDXL and cut back after: SDXL draws pale blocks
+   along the edges of its canvas. What SDXL draws depends on `--seed`: one
+   seed invents a pale post, another a plain alcove. `--seeds` makes
+   several to choose from.
 3. Each side's new pixels take the mean and spread of each channel of the
    known pixels on that side. SDXL draws in its own, greyer colours.
 4. The new pixels take the original's grain, as the reprojected ones do:
@@ -170,7 +188,7 @@ rest is inpainted:
 |---|---|---|
 | 0 | 99% | Camera 1 sees the same wall with a wider lens. |
 | 1 | 41% | |
-| 2 | 18% | No camera sees its left side: the band is SDXL's. |
+| 2 | 11% | No camera sees its left side: the band is SDXL's. `--open=5`. |
 | 3 | 22% | |
 | 4 | 54% | |
 | 5 | 38% | |
@@ -178,15 +196,17 @@ rest is inpainted:
 
 All seven read as one room in play. Looked at closely (1:1 and 2x, in
 the shot's palette), the reprojected parts hold up: aligned at the join
-and with the original's grain. The weak parts are where SDXL made most of
-a band: camera 2's left band has a pale post that does not belong to the
-room, and its right band is a smudged wall next to the original's sharp
-plaster. Those need a prompt or seed of their own, or a hand.
+and with the original's grain. Where SDXL made most of a band, the result
+is only as good as the seed. Each shot's seed was picked from six. With
+its seed, camera 2's left band is an arched alcove with a sconce, and its
+right band carries the plaster on. Still weak: camera 1's right band
+(rough rebuilt pieces) and camera 4's right band (an orange shape that is
+nothing in particular).
 
 For the whole game, a room needs its floor height (`--floor`; a search
 for the value where two cameras' floors agree best would find it), and a
-look at each shot. A shot SDXL gets wrong can take its own seed or
-prompt, as in Sanitarium's `PROMPTS`.
+look at each shot's seeds. A shot no seed gets right can take its own
+`--prompt`, as in Sanitarium's `PROMPTS`.
 
 ## Check it
 

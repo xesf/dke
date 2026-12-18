@@ -4,6 +4,8 @@
 Usage:
 
     python3 tools/reproject.py SHOTS L01LC0 [--width=854] [--check] [--out=PATH]
+            [--floor=Y] [--smooth=N] [--stretch=N] [--open=R] [--only=NAME,..]
+            [--all] [--holes] [--noalign] [--nodetail]
 
     SHOTS   the folder `DKE_EXTSHOTS=SHOTS ./dke` wrote (one set of files
             per camera: .F.pgm .Z.pgm .pal .cam, see scene_dump_cameras)
@@ -287,6 +289,13 @@ def main(argv):
         zout[put] = zv[put]
         srcmap[put] = k
     sparse = (srcmap != 254) & (density(srcmap != 254, SPARSE_R) < SPARSE_MIN)
+    r = int(opts.get('open', 0))
+    if r:
+        # --open=R: rebuilt pieces narrower than 2R+1 pixels go too (thin
+        # streaks of a wall seen edge-on by another camera).
+        have = srcmap != 254
+        kept = density(density(have, r) > 0.999, r) > 0
+        sparse |= have & ~kept
     sparse[:, ox:ox + W0] = False
     srcmap[sparse] = 254                                  # scattered bits guide nothing: holes
     holes = srcmap == 254

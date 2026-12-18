@@ -1,0 +1,12 @@
+# Extension art recipes: tools/extension_build.py reads this file.
+# Shot   tools/reproject.py options    |  tools/inpaint.py options
+# Seeds were chosen by eye from --seeds=1,...,6 (docs/widescreen.md).
+
+# Level 1, the bedroom.
+L01LC0   --floor=6000                   |  --strength=0.6 --seed=1
+L01LC1   --floor=6000                   |  --strength=0.6 --seed=3
+L01LC2   --floor=6000 --open=5          |  --strength=0.6 --seed=6   # its right band's streaks from cameras 0 and 1 go
+L01LC3   --floor=6000                   |  --strength=0.6 --seed=3
+L01LC4   --floor=6000                   |  --strength=0.6 --seed=3
+L01LC5   --floor=6000                   |  --strength=0.6 --seed=6
+L01LC6   --floor=6000                   |  --strength=0.6 --seed=6

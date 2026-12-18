@@ -4,7 +4,7 @@
 Usage (with a Python that has torch, diffusers and huggingface_hub, such as
 Sanitarium's .venv-outpaint):
 
-    python tools/inpaint.py SHOTS L01LC1 [--strength=S] [--seed=N] [--prompt=TEXT]
+    python tools/inpaint.py SHOTS L01LC1 [--strength=S] [--seed=N | --seeds=N,N,..] [--prompt=TEXT]
 
 Reads SHOTS/<name>.wide.ppm and SHOTS/<name>.wide.src.pgm from
 tools/reproject.py (254 in the .src.pgm marks a hole) and rewrites the
@@ -20,7 +20,9 @@ reprojected pixels are kept as they are: they guide the fill.
    or softened, and grain (tools/reproject.py's restore_detail).
 
 The depth of the holes is left as tools/reproject.py grew it from around
-them. See docs/widescreen.md.
+them. With --seeds, nothing is rewritten: each seed's result goes to
+<name>.wide.s<seed>.ppm and all their bands to <name>.wide.seeds.png, to
+choose from. See docs/widescreen.md.
 """
 import os
 import sys
@@ -86,21 +88,38 @@ def lama_fill(img, mask):
     return np.where(mask[..., None], out, img)
 
 
+_PIPE = {}
+PAD = 48                      # pixels mirrored out past each edge for SDXL
+
+
 def sdxl_redraw(img, mask, strength, seed, prompt, steps=40, guidance=6.0):
     import torch
     from diffusers import AutoPipelineForInpainting
     device = "mps" if torch.backends.mps.is_available() else ("cuda" if torch.cuda.is_available() else "cpu")
     dtype = torch.float32 if device == "cpu" else torch.float16
-    pipe = AutoPipelineForInpainting.from_pretrained(SDXL, torch_dtype=dtype, variant="fp16").to(device)
-    pipe.set_progress_bar_config(disable=True)
+    pipe = _PIPE.get(device)
+    if pipe is None:            # loaded once for all the seeds of a run
+        pipe = AutoPipelineForInpainting.from_pretrained(SDXL, torch_dtype=dtype, variant="fp16").to(device)
+        pipe.set_progress_bar_config(disable=True)
+        _PIPE[device] = pipe
     h, w = mask.shape
-    W2, H2 = (w * 2 + 7) // 8 * 8, (h * 2 + 7) // 8 * 8
-    canvas = Image.fromarray(img).resize((W2, H2), Image.LANCZOS)
-    m2 = Image.fromarray((dilate(mask, 2) * 255).astype(np.uint8)).resize((W2, H2), Image.NEAREST)
+    # SDXL draws pale blocks along the edges of its canvas: the picture is
+    # mirrored out by PAD pixels all round, drawn too, and cut off again.
+    P = PAD
+    big = np.pad(img, ((P, P), (P, P), (0, 0)), mode="reflect")
+    bmask = np.pad(mask, P, mode="reflect")
+    bmask[:, :P] |= bmask[:, P:P + 1]
+    bmask[:, -P:] |= bmask[:, -P - 1:-P]
+    bmask[:P] |= bmask[P:P + 1]
+    bmask[-P:] |= bmask[-P - 1:-P]
+    bh, bw = h + 2 * P, w + 2 * P
+    W2, H2 = (bw * 2 + 7) // 8 * 8, (bh * 2 + 7) // 8 * 8
+    canvas = Image.fromarray(big).resize((W2, H2), Image.LANCZOS)
+    m2 = Image.fromarray((dilate(bmask, 2) * 255).astype(np.uint8)).resize((W2, H2), Image.NEAREST)
     g = torch.Generator(device="cpu").manual_seed(seed)
     out = pipe(prompt=prompt, negative_prompt=NEGATIVE, image=canvas, mask_image=m2, width=W2, height=H2,
                strength=strength, num_inference_steps=steps, guidance_scale=guidance, generator=g).images[0]
-    small = np.asarray(out.resize((w, h), Image.LANCZOS))
+    small = np.asarray(out.resize((bw, bh), Image.LANCZOS))[P:P + h, P:P + w]
     return np.where(mask[..., None], small, img)
 
 
@@ -129,6 +148,33 @@ def match_colour(fill, img, holes, ox, reach=48):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
+def finish(img, lama, holes, ox, name, strength, seed, prompt):
+    """Steps 2 and 3 for one seed: the wide shot with its holes filled."""
+    fill, redrawn = lama, 0
+    h, w = holes.shape
+    if strength > 0:
+        # Only large holes: the small gaps between reprojected parts keep
+        # LaMa's fill, which follows the parts around them.
+        big = holes & (box(holes[..., None].astype(float), BIG_R)[..., 0] > BIG_SHARE)
+        big = dilate(big, 3) & holes
+        redrawn = int(big.sum())
+        if big.any():
+            fill = sdxl_redraw(fill, big, strength, seed, prompt)
+        fill = match_colour(fill, img, holes, ox)
+    else:
+        fill = fill.copy()
+    # The new pixels take the fine detail of the original next to each join
+    # (tools/reproject.py's restore_detail): SDXL at 2x, scaled down, is soft.
+    import types
+    import reproject
+    orig = types.SimpleNamespace(rgb=img[:, ox:ox + W0])
+    reproject.restore_detail(fill, holes, orig, ox, name, seed, what='fill')
+    out = np.where(holes[..., None], fill, img)
+    reproject.seam_blend(out, ox)                  # no line where the band meets the original
+    out[:, ox:ox + W0] = img[:, ox:ox + W0]
+    return out, redrawn
+
+
 def main(argv):
     args = [a for a in argv if not a.startswith("--")]
     opts = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in argv if a.startswith("--"))
@@ -146,29 +192,28 @@ def main(argv):
     if not holes.any():
         print("%s: no holes" % name)
         return 0
-    fill = lama_fill(img, holes)
+    lama = lama_fill(img, holes)
     strength = float(opts.get("strength", 0))
-    redrawn = 0
-    if strength > 0:
-        # Only large holes: the small gaps between reprojected parts keep
-        # LaMa's fill, which follows the parts around them.
-        big = holes & (box(holes[..., None].astype(float), BIG_R)[..., 0] > BIG_SHARE)
-        big = dilate(big, 3) & holes
-        redrawn = int(big.sum())
-        if big.any():
-            fill = sdxl_redraw(fill, big, strength, int(opts.get("seed", 1)), opts.get("prompt", PROMPT))
-        fill = match_colour(fill, img, holes, ox)
-    # The new pixels take the fine detail of the original next to each join
-    # (tools/reproject.py's restore_detail): SDXL at 2x, scaled down, is soft.
-    import types
-    import reproject
-    orig = types.SimpleNamespace(rgb=img[:, ox:ox + W0])
-    reproject.restore_detail(fill, holes, orig, ox, name, int(opts.get("seed", 1)), what='fill')
-    out = np.where(holes[..., None], fill, img)
-    reproject.seam_blend(out, ox)                  # no line where the band meets the original
-    out[:, ox:ox + W0] = img[:, ox:ox + W0]
-    write_ppm(base + ".ppm", out)
-    print("%s: %d px filled by LaMa, %d of them redrawn by SDXL (strength %.2f)" % (name, holes.sum(), redrawn, strength))
+    prompt = opts.get("prompt", PROMPT)
+    seeds = [int(x) for x in opts.get("seeds", opts.get("seed", "1")).split(",")]
+    sheet = []
+    for seed in seeds:
+        out, redrawn = finish(img, lama, holes, ox, name, strength, seed, prompt)
+        if len(seeds) == 1:
+            write_ppm(base + ".ppm", out)
+        else:
+            write_ppm("%s.s%d.ppm" % (base, seed), out)
+            sheet.append(np.concatenate([out[:, :ox + 40], np.zeros((h, 4, 3), np.uint8),
+                                         out[:, ox + W0 - 40:]], 1))
+        print("%s seed %d: %d px filled by LaMa, %d of them redrawn by SDXL (strength %.2f)"
+              % (name, seed, holes.sum(), redrawn, strength))
+    if sheet:
+        # The bands of every seed side by side, each with 40 original columns
+        # at its join: pick one, then run again with --seed=N.
+        gap = np.full((h, 8, 3), 255, np.uint8)
+        Image.fromarray(np.concatenate(sum(([s, gap] for s in sheet), [])[:-1], 1)).save(base + ".seeds.png")
+        print("wrote %s.s<seed>.ppm and %s.seeds.png; seeds left to right: %s"
+              % (base, base, ",".join(map(str, seeds))))
     return 0
 
 
