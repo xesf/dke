@@ -104,6 +104,39 @@ $PY tools/inpaint.py /tmp/ext L01LC2 --strength=0.6 --seeds=1,2,3,4,5,6
 # /tmp/ext/L01LC2.wide.seeds.png: the bands of each seed, left to right
 ```
 
+### Many rooms
+
+`tools/extension_batch.py` does the same for many rooms, a shot at a
+time, and can be stopped and run again at any point:
+
+```sh
+python3 tools/extension_batch.py capture bin/game /tmp/ext          # every room's cameras, about 1.5 min
+$PY tools/extension_batch.py run /tmp/ext L10L L26L --until=07:00   # rooms (or shots); all when none
+$PY tools/extension_batch.py pick /tmp/ext tools/extension_recipes.txt
+$PY tools/extension_build.py tools/extension_recipes.txt /tmp/ext bin/game/extension.pak
+```
+
+- `capture` starts `./dke` once per room and light (`DKE_GOTO`,
+  `DKE_NIGHT`, `DKE_EXTSHOTS`), and puts back `DKEGAME.CFG` after.
+- `run` finds each room's floor height (`--findfloor` below), then
+  reprojects and inpaints each shot with seeds 1, 2 and 3, or only seed 1
+  when other cameras rebuild 90% of its bands. It runs as a macOS
+  background task (`taskpolicy -b`; `nice 19` elsewhere) with numpy and
+  torch on 2 threads; `--fast` runs at normal priority.
+- CLIP (`openai/clip-vit-large-patch14`) puts each shot's seeds in order:
+  how much each band tile looks like some part of the original. This is a
+  first sort and nothing more. On the bedroom, the seed picked by eye came
+  first or second in 3 of 6 shots.
+  `/tmp/ext/review/NAME.png` shows the seeds' bands, first-sorted on the left.
+- `pick` adds a recipe line with the first-sorted seed for each new shot.
+  Change the seeds you disagree with. `extension_build.py` then uses the
+  pictures `run` made instead of making them again.
+
+`--findfloor` (`tools/reproject.py SHOTS L01L --findfloor`) tries floor
+heights below the lowest camera and keeps the one where the cameras'
+floor pixels agree best in colour. It refuses one with a mean error above
+40. On the bedroom it finds 6476; 6000 was set by hand from two cameras.
+
 The models are the ones Sanitarium uses (LaMa `fashn-ai/LaMa`, SDXL
 `diffusers/stable-diffusion-xl-1.0-inpainting-0.1`), so its
 `.venv-outpaint` and model cache serve both projects. A shot takes about
@@ -203,10 +236,47 @@ right band carries the plaster on. Still weak: camera 1's right band
 (rough rebuilt pieces) and camera 4's right band (an orange shape that is
 nothing in particular).
 
-For the whole game, a room needs its floor height (`--floor`; a search
-for the value where two cameras' floors agree best would find it), and a
-look at each shot's seeds. A shot no seed gets right can take its own
-`--prompt`, as in Sanitarium's `PROMPTS`.
+### The trial: rooms 10 and 26
+
+Rooms 10 (10 cameras by day, 8 by night) and 26 (2 cameras) were run in
+batch. In neither does reprojection rebuild anything:
+
+- Room 10 is an outdoor square. Its Z picture covers only what actors
+  pass behind (the gazebo, the lamp posts, the railings): ground,
+  buildings and sky are all 0, so they take the floor's place, and every
+  camera scores an error of 89 to 134 against the others. No floor height
+  agrees (best error 78 by day, 59 by night). Its bands are all SDXL's,
+  with the bedroom's indoor prompt, and they look it: smeared shapes and a
+  repeated texture.
+- Room 26's two cameras score 51 and 56: left out. Its picture is dark,
+  so the SDXL bands pass in play.
+
+Over the whole game (331 shots with a camera), the share of each picture
+with Z 0:
+
+| Z 0 share | Shots |
+|---|---|
+| under 30% | 72 |
+| 30 to 50% | 94 |
+| 50 to 70% | 73 |
+| 70 to 90% | 68 |
+| 90% or more (5 with no Z picture) | 24 |
+
+Six of the bedroom's seven shots are under 50% (camera 6 has no depth).
+So about half the shots are like the bedroom, where reprojection does
+most of the work. The other half are like room 10: their bands would be
+SDXL's alone, and need at least a prompt of their own (outdoors, the
+city, the sewers) to be worth showing. A shot left out of the pack shows
+black bands, so the pack can hold only the shots that hold up.
+
+Time: a shot with three SDXL seeds takes about 125 s at normal priority
+and 220 s as a background task, on an Apple M-series Mac (CPU 20% on
+average; the GPU does the work). The whole game is about 12 hours at
+normal priority, or 20 hours in the background.
+
+Three pictures have no camera to go with them (`L08LC6`, `L15LC4`,
+`L15NC4`): `capture` saves the picture but no `.cam`, and `run` skips
+them.
 
 ## Check it
 

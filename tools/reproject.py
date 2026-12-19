@@ -6,6 +6,7 @@ Usage:
     python3 tools/reproject.py SHOTS L01LC0 [--width=854] [--check] [--out=PATH]
             [--floor=Y] [--smooth=N] [--stretch=N] [--open=R] [--only=NAME,..]
             [--all] [--holes] [--noalign] [--nodetail]
+    python3 tools/reproject.py SHOTS L01L --findfloor
 
     SHOTS   the folder `DKE_EXTSHOTS=SHOTS ./dke` wrote (one set of files
             per camera: .F.pgm .Z.pgm .pal .cam, see scene_dump_cameras)
@@ -204,6 +205,77 @@ def splat(target, sources, width, model, sub=3, limit=None):
     return col, dep, src, flo
 
 
+def floor_points(s, y, step=4):
+    """World points where every `step`th floor pixel (Z 0) of shot s meets
+    the plane world y = y, and their colours."""
+    ys, xs = np.mgrid[0:H:step, 0:W0:step].astype(np.float64)
+    fl = s.z[::step, ::step] == 0
+    K = s.gscale / 32.0
+    a = (-s.t) @ s.m
+    b = np.stack([(xs - 320.0) / K, (240.0 - ys) / K, -np.ones_like(xs)], -1) @ s.m
+    with np.errstate(divide='ignore', invalid='ignore'):
+        df = (y - a[1]) / b[..., 1]
+    ok = fl & (df > 0) & (df < s.zfar * 600.0)
+    return a + df[ok][:, None] * b[ok], s.rgb[::step, ::step][ok].astype(np.int32)
+
+
+def floor_error(shots, y, min_n=500):
+    """How well the shots' floors agree if the floor is the plane world
+    y = y: each shot's floor pixels are put on the plane and looked at from
+    every other shot; where they land on its floor, the mean colour error
+    (|dR| + |dG| + |dB|). Returns (error, samples)."""
+    tot, n = 0.0, 0
+    for s in shots:
+        for t in shots:
+            if t is s:
+                continue
+            pts, rgb = floor_points(s, y)
+            if not len(pts):
+                continue
+            X, Y, _ = t.project(pts, W0)
+            ok = np.isfinite(X) & (X >= 0) & (X < W0) & (Y >= 0) & (Y < H)
+            xi, yi = X[ok].astype(int), Y[ok].astype(int)
+            on = t.z[yi, xi] == 0
+            if on.sum() < min_n:
+                continue
+            e = np.abs(t.rgb[yi[on], xi[on]].astype(np.int32) - rgb[ok][on]).sum(-1)
+            tot += float(e.sum())
+            n += int(on.sum())
+    return (tot / n if n else float('inf')), n
+
+
+def find_floor(shots):
+    """The floor height (world y) where the shots' floors agree best: a
+    coarse search below the lowest camera, then finer around the best.
+    None when no two shots see enough of the same floor, or even the best
+    height leaves a mean colour error above MAX_ERR."""
+    # A shot that is all floor has no Z picture (a close-up): it would
+    # agree with any height.
+    shots = [s for s in shots if (s.z == 0).mean() < 0.95]
+    if len(shots) < 2:
+        return None
+    top = min(((-s.t) @ s.m)[1] for s in shots)
+    cands = [top - d for d in np.geomspace(500, 600000, 60)]
+    best = None
+    for _ in range(4):
+        scores = [(floor_error(shots, y), y) for y in cands]
+        scores = [(e, n, y) for (e, n), y in scores if n]
+        if not scores:
+            return None
+        # Heights where the floors hardly meet score well on few pixels:
+        # only those with at least half the best overlap count.
+        most = max(n for _, n, _ in scores)
+        e, n, y = min(t for t in scores if t[1] >= most / 2)
+        best = (y, e, n)
+        i = sorted(cands).index(y)
+        lo = sorted(cands)[max(i - 1, 0)]
+        hi = sorted(cands)[min(i + 1, len(cands) - 1)]
+        cands = list(np.linspace(lo, hi, 15))
+    # Floors that still disagree are not a floor: outdoors, Z covers only
+    # what actors pass behind, and ground, walls and sky are all 0.
+    return best if best[1] <= MAX_ERR else None
+
+
 def write_ppm(path, img):
     with open(path, 'wb') as f:
         f.write(b'P6\n%d %d\n255\n' % (img.shape[1], img.shape[0]))
@@ -223,6 +295,16 @@ def main(argv):
         print(__doc__)
         return 2
     folder, name = args
+    if 'findfloor' in opts:
+        # NAME is a room (L01L): print the floor height its cameras agree on.
+        shots = [Shot(folder, n[:-4]) for n in sorted(os.listdir(folder))
+                 if n.startswith(name) and n.endswith('.cam')]
+        best = find_floor(shots)
+        if best is None:
+            print('%s: no floor the cameras agree on' % name)
+            return 1
+        print('%s: floor %d (error %.1f over %d px, %d cameras)' % (name, best[0], best[1], best[2], len(shots)))
+        return 0
     width = int(opts.get('width', 854))
     model = opts.get('depth', 'table')
     prefix = name[:name.index('C') + 1]

@@ -1508,7 +1508,7 @@ static void scene_dump_cameras(i32 level_id, const c8 *dir) {
     s_done[level_id] = 1;
     for (i32 cam = 0; cam < SCENE_MAX_CAMERAS; cam++) {
         bmap_t *F = scene_load_layer('F', level_id, cam);
-        if (!F) break;
+        if (!F) continue;                 /* some rooms skip a number (L05, L21 at night) */
         bmap_t *Z = scene_load_layer('Z', level_id, cam);
         bmap_t *L = scene_load_layer('L', level_id, cam);
         g_proj_valid = 0;

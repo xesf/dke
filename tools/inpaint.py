@@ -199,10 +199,11 @@ def main(argv):
     sheet = []
     for seed in seeds:
         out, redrawn = finish(img, lama, holes, ox, name, strength, seed, prompt)
-        if len(seeds) == 1:
+        if "seeds" not in opts:
             write_ppm(base + ".ppm", out)
         else:
             write_ppm("%s.s%d.ppm" % (base, seed), out)
+        if len(seeds) > 1:
             sheet.append(np.concatenate([out[:, :ox + 40], np.zeros((h, 4, 3), np.uint8),
                                          out[:, ox + W0 - 40:]], 1))
         print("%s seed %d: %d px filled by LaMa, %d of them redrawn by SDXL (strength %.2f)"
