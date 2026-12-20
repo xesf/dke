@@ -90,7 +90,7 @@ app deletes them.
 | Select | Pause (on release) |
 | Select + Start | Debug panel |
 
-The layout is shared with the Vita (`src/libsys/pad.c`). Save and load are in
+The layout is shared with the Vita (`src/libsys/pad.c`). In the Othello game (level 18 inn) the D-pad moves from square to square and A plays; on the brightness screen Up/Down pick a slider and Left/Right move it. Save and load are in
 the Start menu. A touch on the screen moves the mouse to that point, and a tap clicks it, for
 the menus. Back is Esc. A keyboard works as on the desktop.
 
