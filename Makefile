@@ -30,7 +30,7 @@ TARGET = dke
 ifeq ($(PLATFORM),macos)
 	CC ?= clang
 	CFLAGS += -DPLATFORM_MACOS $(ARCH_FLAGS)
-	LDFLAGS = -framework Cocoa -framework AudioToolbox
+	LDFLAGS = -framework Cocoa -framework AudioToolbox -framework GameController
 	SRCS = src/libsys/platforms/macos.m $(BASE_SRCS)
 endif
 ifeq ($(PLATFORM),linux)

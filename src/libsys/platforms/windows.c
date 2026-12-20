@@ -3,9 +3,12 @@
 #include "gamma.h"
 #include "envfx.h"
 #include <windows.h>
+#include <xinput.h>
+#include <string.h>
 
 #include "../system.h"
 #include "../common.h"
+#include "../pad.h"
 #include "../audio/audio.h"
 
 
@@ -119,6 +122,55 @@ i32 ls_init_instance(system_t *system, i32 width, i32 height, i32 bpp) {
     return TRUE;
 }
 
+/* XInput pads (Xbox and compatibles; Steam Input presents others as one),
+ * loaded at run time so a system without the DLL still starts. The first
+ * pad connected is read once a frame into the shared layout (libsys/pad.c). */
+typedef DWORD (WINAPI *xinput_get_state_fn)(DWORD, XINPUT_STATE *);
+static xinput_get_state_fn s_xinput_get_state;
+
+static void pad_poll(system_t *system) {
+    static int loaded;
+    if (!loaded) {
+        static const char *dlls[] = { "xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll" };
+        loaded = 1;
+        for (int i = 0; i < 3 && !s_xinput_get_state; i++) {
+            HMODULE m = LoadLibraryA(dlls[i]);
+            if (m) s_xinput_get_state = (xinput_get_state_fn)(void (*)(void))GetProcAddress(m, "XInputGetState");
+        }
+    }
+    pad_t p;
+    memset(&p, 0, sizeof(p));
+    XINPUT_STATE st;
+    for (DWORD i = 0; s_xinput_get_state && i < 4; i++) {
+        memset(&st, 0, sizeof(st));
+        if (s_xinput_get_state(i, &st) != ERROR_SUCCESS) continue;
+        const XINPUT_GAMEPAD *g = &st.Gamepad;
+        WORD b = g->wButtons;
+        p.b[PAD_SOUTH]  = (b & XINPUT_GAMEPAD_A) != 0;
+        p.b[PAD_EAST]   = (b & XINPUT_GAMEPAD_B) != 0;
+        p.b[PAD_WEST]   = (b & XINPUT_GAMEPAD_X) != 0;
+        p.b[PAD_NORTH]  = (b & XINPUT_GAMEPAD_Y) != 0;
+        p.b[PAD_L1]     = (b & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0;
+        p.b[PAD_R1]     = (b & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0;
+        p.b[PAD_L2]     = g->bLeftTrigger > 128;
+        p.b[PAD_R2]     = g->bRightTrigger > 128;
+        p.b[PAD_L3]     = (b & XINPUT_GAMEPAD_LEFT_THUMB) != 0;
+        p.b[PAD_R3]     = (b & XINPUT_GAMEPAD_RIGHT_THUMB) != 0;
+        p.b[PAD_START]  = (b & XINPUT_GAMEPAD_START) != 0;
+        p.b[PAD_SELECT] = (b & XINPUT_GAMEPAD_BACK) != 0;
+        p.b[PAD_UP]     = (b & XINPUT_GAMEPAD_DPAD_UP) != 0;
+        p.b[PAD_DOWN]   = (b & XINPUT_GAMEPAD_DPAD_DOWN) != 0;
+        p.b[PAD_LEFT]   = (b & XINPUT_GAMEPAD_DPAD_LEFT) != 0;
+        p.b[PAD_RIGHT]  = (b & XINPUT_GAMEPAD_DPAD_RIGHT) != 0;
+        p.lx = g->sThumbLX / 32768.0f;
+        p.ly = -g->sThumbLY / 32768.0f;             /* up is positive here */
+        p.rx = g->sThumbRX / 32768.0f;
+        p.ry = -g->sThumbRY / 32768.0f;
+        break;
+    }
+    pad_update(system, &p, GetTickCount());
+}
+
 void ls_update_events(system_t *system) {
     MSG msg;
     while (PeekMessage(&msg, window, 0, 0, PM_REMOVE)) {
@@ -139,6 +191,7 @@ void ls_update_events(system_t *system) {
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }
+    pad_poll(system);
 }
 
 inline u32 ls_tick() {

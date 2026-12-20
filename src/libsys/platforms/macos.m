@@ -3,6 +3,7 @@
 #include "envfx.h"
 #include <Cocoa/Cocoa.h>
 #include <AudioToolbox/AudioQueue.h>
+#include <GameController/GameController.h>
 #include <mach-o/dyld.h>
 #include <mach/mach_time.h>
 #include <pthread.h>
@@ -11,6 +12,7 @@
 
 #include "../system.h"
 #include "../common.h"
+#include "../pad.h"
 #include "../audio/audio.h"
 // #include "platform.h"
 
@@ -539,6 +541,43 @@ i32 ls_init_instance(system_t *system, i32 width, i32 height, i32 bpp) {
     return TRUE;
 }
 
+/* The first gamepad macOS knows (GameController framework, any MFi, Xbox,
+ * PlayStation or Switch Pro pad), read once a frame into the shared layout
+ * (libsys/pad.c). With none, an empty pad releases what a pad held. */
+static void pad_poll(system_t *system) {
+    pad_t p;
+    memset(&p, 0, sizeof(p));
+    GCController *c = [[GCController controllers] firstObject];
+    GCExtendedGamepad *g = c ? [c extendedGamepad] : nil;
+    if (g) {
+        p.b[PAD_SOUTH] = g.buttonA.pressed;
+        p.b[PAD_EAST]  = g.buttonB.pressed;
+        p.b[PAD_WEST]  = g.buttonX.pressed;
+        p.b[PAD_NORTH] = g.buttonY.pressed;
+        p.b[PAD_L1]    = g.leftShoulder.pressed;
+        p.b[PAD_R1]    = g.rightShoulder.pressed;
+        p.b[PAD_L2]    = g.leftTrigger.value > 0.5f;
+        p.b[PAD_R2]    = g.rightTrigger.value > 0.5f;
+        if (@available(macOS 10.14.1, *)) {
+            p.b[PAD_L3] = g.leftThumbstickButton.pressed;
+            p.b[PAD_R3] = g.rightThumbstickButton.pressed;
+        }
+        if (@available(macOS 10.15, *)) {
+            p.b[PAD_START]  = g.buttonMenu.pressed;
+            p.b[PAD_SELECT] = g.buttonOptions.pressed;
+        }
+        p.b[PAD_UP]    = g.dpad.up.pressed;
+        p.b[PAD_DOWN]  = g.dpad.down.pressed;
+        p.b[PAD_LEFT]  = g.dpad.left.pressed;
+        p.b[PAD_RIGHT] = g.dpad.right.pressed;
+        p.lx = g.leftThumbstick.xAxis.value;
+        p.ly = -g.leftThumbstick.yAxis.value;      /* up is +1 here */
+        p.rx = g.rightThumbstick.xAxis.value;
+        p.ry = -g.rightThumbstick.yAxis.value;
+    }
+    pad_update(system, &p, ls_tick());
+}
+
 void ls_update_events(system_t *system) {
     /* Downgrade pressed-edge (2) → held (1) so consumers can distinguish
      * a click frame from subsequent held frames. */
@@ -556,6 +595,7 @@ void ls_update_events(system_t *system) {
             [NSApp sendEvent: ev];
         }
     } while (ev);
+    pad_poll(system);
     [pool drain];
     pool = [[NSAutoreleasePool alloc] init];
 }
