@@ -4,6 +4,8 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <dirent.h>
+#include <strings.h>
+#include <sys/stat.h>
 #include <errno.h>
 #include <sys/ioctl.h>
 #include <fcntl.h>
@@ -59,22 +61,95 @@ i32 ls_init_instance(system_t *system, i32 width, i32 height, i32 bpp) {
     if (!surface) return 0;
     memset(surface, 0, (size_t)(width * height * bpp));
 
+    /* The visual's depth (24 on most X servers, Xwayland and the Steam Deck
+     * included) with 32-bit pixels: an image of depth 32 on a 24-bit window
+     * fails with BadMatch. */
     ximage = XCreateImage(display, DefaultVisual(display, screen),
-                          (u32)(bpp * 8), ZPixmap, 0,
+                          (u32)DefaultDepth(display, screen), ZPixmap, 0,
                           (char *)surface, (u32)width, (u32)height,
                           32, width * bpp);
     return 1;
 }
 
+/* ---- file names, case-insensitive ----------------------------------------
+ * The game names its files in capitals (DATAS>GLOBAL>IMAGES>...), and copies
+ * of the game mix cases (DATAS/global/images). Windows, macOS, Android and the
+ * Vita do not care; Linux does. fopen, stat, access and opendir are wrapped
+ * at link time (-Wl,--wrap, Makefile): a path that does not exist as written
+ * is looked up again one part at a time, ignoring case. A part that does not
+ * exist in any case (a file about to be written) is kept as written. */
+FILE *__real_fopen(const char *path, const char *mode);
+int   __real_stat(const char *path, struct stat *st);
+int   __real_access(const char *path, int mode);
+DIR  *__real_opendir(const char *path);
+
+static const char *case_fix(const char *in, char *out, size_t cap) {
+    if (!in || !in[0] || __real_access(in, F_OK) == 0 || strlen(in) >= cap) return in;
+    size_t n = 0;
+    const char *p = in;
+    if (*p == '/') { out[n++] = '/'; while (*p == '/') p++; }
+    out[n] = 0;
+    while (*p) {
+        const char *e = strchr(p, '/');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+        char part[256];
+        if (len >= sizeof(part)) return in;
+        memcpy(part, p, len);
+        part[len] = 0;
+        if (n + len + 2 >= cap) return in;
+        size_t at = n;
+        memcpy(out + n, part, len + 1);
+        if (__real_access(out, F_OK) != 0) {
+            out[at] = 0;
+            DIR *d = __real_opendir(at ? out : ".");
+            if (d) {
+                struct dirent *de;
+                while ((de = readdir(d)))
+                    if (strcasecmp(de->d_name, part) == 0) { memcpy(part, de->d_name, len + 1); break; }
+                closedir(d);
+            }
+            memcpy(out + at, part, len + 1);
+        }
+        n = at + len;
+        p += len;
+        if (*p == '/') { out[n++] = '/'; out[n] = 0; while (*p == '/') p++; }
+    }
+    return out;
+}
+
+FILE *__wrap_fopen(const char *path, const char *mode) {
+    char buf[1024];
+    return __real_fopen(case_fix(path, buf, sizeof(buf)), mode);
+}
+int __wrap_stat(const char *path, struct stat *st) {
+    char buf[1024];
+    return __real_stat(case_fix(path, buf, sizeof(buf)), st);
+}
+int __wrap_access(const char *path, int mode) {
+    char buf[1024];
+    return __real_access(case_fix(path, buf, sizeof(buf)), mode);
+}
+DIR *__wrap_opendir(const char *path) {
+    char buf[1024];
+    return __real_opendir(case_fix(path, buf, sizeof(buf)));
+}
+
 /* ---- gamepad (evdev) ------------------------------------------------------
- * The first /dev/input/event* device with a south button (BTN_SOUTH / A), read
- * without blocking into the shared layout (libsys/pad.c). On a Steam Deck the
- * built-in controls arrive as Steam's virtual pad. Looked for again every two
- * seconds while there is none, and after it is unplugged. */
-static int   s_pad_fd = -1;
-static u32   s_pad_scan;
-static pad_t s_pad;
-static struct input_absinfo s_abs[ABS_CNT];
+ * Every /dev/input/event* device with a south button (BTN_SOUTH / A), read
+ * without blocking and merged into one pad for the shared layout
+ * (libsys/pad.c): a button is down when any device has it down, a stick is
+ * the one pushed furthest. A Steam Deck shows both its own controller and
+ * Steam's virtual pad, and which of them talks depends on Steam, so all are
+ * read. Looked for every two seconds while there is none (at start, or
+ * after all were unplugged). */
+#define MAX_PADS 4
+static struct {
+    int fd;
+    pad_t pad;
+    struct input_absinfo abs[ABS_CNT];
+} s_pads[MAX_PADS];
+static int s_npads;
+static u32 s_pad_scan;
 
 #define BIT_SET(a, n) (((a)[(n) / 8] >> ((n) % 8)) & 1)
 
@@ -82,7 +157,7 @@ static void pad_open(void) {
     DIR *d = opendir("/dev/input");
     if (!d) return;
     struct dirent *e;
-    while ((e = readdir(d)) && s_pad_fd < 0) {
+    while ((e = readdir(d)) && s_npads < MAX_PADS) {
         if (strncmp(e->d_name, "event", 5) != 0) continue;
         char path[300];
         snprintf(path, sizeof(path), "/dev/input/%s", e->d_name);
@@ -91,26 +166,27 @@ static void pad_open(void) {
         u8 keys[KEY_CNT / 8 + 1];
         memset(keys, 0, sizeof(keys));
         if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(keys)), keys) >= 0 && BIT_SET(keys, BTN_SOUTH)) {
+            memset(&s_pads[s_npads], 0, sizeof(s_pads[0]));
+            s_pads[s_npads].fd = fd;
             for (int a = 0; a < ABS_CNT; a++)
-                if (ioctl(fd, EVIOCGABS(a), &s_abs[a]) < 0) memset(&s_abs[a], 0, sizeof(s_abs[a]));
-            s_pad_fd = fd;
+                if (ioctl(fd, EVIOCGABS(a), &s_pads[s_npads].abs[a]) < 0)
+                    memset(&s_pads[s_npads].abs[a], 0, sizeof(s_pads[0].abs[0]));
+            s_npads++;
         } else {
             close(fd);
         }
     }
     closedir(d);
-    memset(&s_pad, 0, sizeof(s_pad));
 }
 
 /* An axis as -1..1 (sticks) or 0..1 (triggers, whose minimum is 0). */
-static float pad_axis(int a, int v) {
-    const struct input_absinfo *i = &s_abs[a];
+static float pad_axis(const struct input_absinfo *i, int v) {
     if (i->maximum <= i->minimum) return 0;
     float t = (float)(v - i->minimum) / (float)(i->maximum - i->minimum);
     return i->minimum < 0 ? t * 2 - 1 : t;
 }
 
-static void pad_event(const struct input_event *ev) {
+static void pad_event(pad_t *pd, const struct input_absinfo *abs, const struct input_event *ev) {
     if (ev->type == EV_KEY) {
         int b = -1;
         switch (ev->code) {
@@ -132,38 +208,47 @@ static void pad_event(const struct input_event *ev) {
         case BTN_DPAD_RIGHT: b = PAD_RIGHT; break;
         default: break;
         }
-        if (b >= 0) s_pad.b[b] = ev->value != 0;
+        if (b >= 0) pd->b[b] = ev->value != 0;
     } else if (ev->type == EV_ABS && ev->code < ABS_CNT) {
-        float v = pad_axis(ev->code, ev->value);
+        float v = pad_axis(&abs[ev->code], ev->value);
         switch (ev->code) {
-        case ABS_X:  s_pad.lx = v; break;
-        case ABS_Y:  s_pad.ly = v; break;
-        case ABS_RX: s_pad.rx = v; break;
-        case ABS_RY: s_pad.ry = v; break;
-        case ABS_Z:  s_pad.b[PAD_L2] = v > 0.5f; break;     /* analog triggers */
-        case ABS_RZ: s_pad.b[PAD_R2] = v > 0.5f; break;
-        case ABS_HAT0X: s_pad.b[PAD_LEFT] = ev->value < 0; s_pad.b[PAD_RIGHT] = ev->value > 0; break;
-        case ABS_HAT0Y: s_pad.b[PAD_UP] = ev->value < 0;   s_pad.b[PAD_DOWN] = ev->value > 0; break;
+        case ABS_X:  pd->lx = v; break;
+        case ABS_Y:  pd->ly = v; break;
+        case ABS_RX: pd->rx = v; break;
+        case ABS_RY: pd->ry = v; break;
+        case ABS_Z:  pd->b[PAD_L2] = v > 0.5f; break;     /* analog triggers */
+        case ABS_RZ: pd->b[PAD_R2] = v > 0.5f; break;
+        case ABS_HAT0X: pd->b[PAD_LEFT] = ev->value < 0; pd->b[PAD_RIGHT] = ev->value > 0; break;
+        case ABS_HAT0Y: pd->b[PAD_UP] = ev->value < 0;   pd->b[PAD_DOWN] = ev->value > 0; break;
         default: break;
         }
     }
 }
 
+static float further(float a, float b) { return (a < 0 ? -a : a) >= (b < 0 ? -b : b) ? a : b; }
+
 static void pad_poll(system_t *system) {
     u32 now = ls_tick();
-    if (s_pad_fd < 0 && now - s_pad_scan >= 2000) { s_pad_scan = now; pad_open(); }
-    if (s_pad_fd >= 0) {
+    if (s_npads == 0 && now - s_pad_scan >= 2000) { s_pad_scan = now; pad_open(); }
+    pad_t m;
+    memset(&m, 0, sizeof(m));
+    for (int k = 0; k < s_npads; k++) {
         struct input_event ev[64];
         ssize_t n;
-        while ((n = read(s_pad_fd, ev, sizeof(ev))) > 0)
-            for (ssize_t i = 0; i < n / (ssize_t)sizeof(ev[0]); i++) pad_event(&ev[i]);
-        if (n < 0 && errno != EAGAIN) {          /* unplugged */
-            close(s_pad_fd);
-            s_pad_fd = -1;
-            memset(&s_pad, 0, sizeof(s_pad));
+        while ((n = read(s_pads[k].fd, ev, sizeof(ev))) > 0)
+            for (ssize_t i = 0; i < n / (ssize_t)sizeof(ev[0]); i++) pad_event(&s_pads[k].pad, s_pads[k].abs, &ev[i]);
+        if (n < 0 && errno != EAGAIN) {          /* unplugged: drop it, look again later */
+            close(s_pads[k].fd);
+            s_pads[k] = s_pads[--s_npads];
+            k--;
+            continue;
         }
+        const pad_t *q = &s_pads[k].pad;
+        for (int b = 0; b < PAD_BUTTONS; b++) m.b[b] |= q->b[b];
+        m.lx = further(m.lx, q->lx); m.ly = further(m.ly, q->ly);
+        m.rx = further(m.rx, q->rx); m.ry = further(m.ry, q->ry);
     }
-    pad_update(system, &s_pad, now);
+    pad_update(system, &m, now);
 }
 
 void ls_update_events(system_t *system) {

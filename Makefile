@@ -36,7 +36,7 @@ endif
 ifeq ($(PLATFORM),linux)
 	CC = clang
 	CFLAGS += -DPLATFORM_LINUX -D_DEFAULT_SOURCE $(ARCH_FLAGS)
-	LDFLAGS = -lX11 -lpthread -lm -ldl
+	LDFLAGS = -lX11 -lpthread -lm -ldl -Wl,--wrap=fopen,--wrap=stat,--wrap=access,--wrap=opendir
 	SRCS = src/libsys/platforms/linux.c $(BASE_SRCS)
 endif
 ifeq ($(PLATFORM),windows)
