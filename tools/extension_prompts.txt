@@ -1,0 +1,32 @@
+# Per-shot prompts for tools/inpaint.py: what continues past each edge of
+# the picture, written after looking at it. One line per side:
+#
+#   NAME SIDE [STRENGTH]: words
+#
+# NAME is a shot (L02LC0) or a whole room (L02L); SIDE is left, right or
+# both; a shot's own lines win over its room's. inpaint.py adds the style
+# words (pre-rendered 1990s 3D game background ...) itself.
+
+L02LC0 left: dark stone hall, rough rock wall with a pointed gothic arch outlined in thin brass, a bronze wall sconce, worn flagstone floor, dim warm light
+L02LC0 right: dark stone hall, rough ochre plastered wall with a tall pointed arch outlined in thin brass trim, worn flagstone floor, dim warm light
+
+L04LC0 left: dark round stone tower interior, rough curved plastered wall, deep shadow
+L04LC0 right: dark rough stone wall, a hanging iron chain, an arched doorway with an iron grille, dim light
+
+L06LC1 left: corner of an ornate chamber, a rough brown stone wall in shadow, the edge of a tall leaf-patterned stained glass window, polished stone floor, warm lamp light
+L06LC1 right: corner of an ornate chamber, rough brown stone wall, a folding paper screen, a small wooden chest, polished stone floor, warm light
+
+L07LC2 left: great hall, red banners with gold emblems, brass lamps, grey stone walls, grey stone tile floor
+L07LC2 right: great hall, rough grey stone wall with brass fittings, an iron railing, grey stone tile floor, soft daylight
+
+L07NC0 left: stairwell at night, rough ochre plaster wall, low rough plaster ceiling, warm torchlight
+L07NC0 right: stairwell, rough orange plaster wall, a dark wooden pillar, low plaster ceiling, warm torchlight
+
+L08LC0 left: dark warehouse, heavy wooden beams, stacks of metal barrels, brass machinery, cobblestone floor, dim firelight
+L08LC0 right: dark warehouse, brass pipes, wooden crates and barrels, rough stone wall, cobblestone floor, dim firelight
+
+L09LC0 left: dark dungeon room, wall of large rough stone blocks, worn flagstone floor, dim greenish light
+L09LC0 right: dark dungeon room, mossy rough stone wall, a brass oil lamp, a wooden chest with iron bands, worn flagstone floor
+
+L10LC0 left: gothic stone city buildings with tall windows, dark rocky cliff, stormy grey cloudy sky, grey stone square, desaturated
+L10LC0 right: dark rocky cliff, a tall brass lamp post, an iron railing, stormy grey cloudy sky, grey flagstone square, desaturated

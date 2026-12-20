@@ -22,7 +22,13 @@ reprojected pixels are kept as they are: they guide the fill.
 The depth of the holes is left as tools/reproject.py grew it from around
 them. With --seeds, nothing is rewritten: each seed's result goes to
 <name>.wide.s<seed>.ppm and all their bands to <name>.wide.seeds.png, to
-choose from. See docs/widescreen.md.
+choose from.
+
+The prompt: tools/extension_prompts.txt can give each shot (or a whole
+room) its own prompt for the left and right band, and a strength; each side
+is then redrawn on its own, on a crop of the band and the original next to
+it. Without a line there, both bands share PROMPT. --prompt overrides both.
+See docs/widescreen.md.
 """
 import os
 import sys
@@ -35,6 +41,11 @@ LAMA = ("fashn-ai/LaMa", "big-lama.pt")
 SDXL = "diffusers/stable-diffusion-xl-1.0-inpainting-0.1"
 PROMPT = ("dark fantasy interior, rough plastered stone walls, rusty iron and brass fittings, "
           "warm torchlight, pre-rendered 1990s 3D game background, detailed texture")
+STYLE = ", pre-rendered 1990s 3D game background, detailed texture"
+PROMPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "extension_prompts.txt")
+CROP = 256          # original columns next to a band that go into its crop
+JOIN = 20           # band columns next to the join redrawn in rows with a large hole
+OVERLAP = 24        # original columns SDXL redraws too, so its band carries on across the join
 NEGATIVE = "people, text, watermark, frame, border, blurry, smooth, cartoon"
 
 
@@ -148,7 +159,30 @@ def match_colour(fill, img, holes, ox, reach=48):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-def finish(img, lama, holes, ox, name, strength, seed, prompt):
+def side_prompts(name, path=PROMPTS):
+    """{'left': (prompt, strength or None), 'right': ...} for a shot, from
+    lines 'NAME SIDE [STRENGTH]: prompt' (NAME a shot or its room, SIDE
+    left, right or both); the shot's own lines win over its room's."""
+    if not os.path.exists(path):
+        return {}
+    room = name[:name.index("C")]
+    lines = []
+    for line in open(path):
+        line = line.split("#", 1)[0].strip()
+        if line and ":" in line:
+            head, text = line.split(":", 1)
+            lines.append((head.split(), text.strip()))
+    found = {}
+    for who in (room, name):
+        for head, text in lines:
+            if head[0] == who:
+                st = float(head[2]) if len(head) > 2 else None
+                for side in (("left", "right") if head[1] == "both" else (head[1],)):
+                    found[side] = (text + STYLE, st)
+    return found
+
+
+def finish(img, lama, holes, ox, name, strength, seed, prompt, sides=None):
     """Steps 2 and 3 for one seed: the wide shot with its holes filled."""
     fill, redrawn = lama, 0
     h, w = holes.shape
@@ -158,9 +192,46 @@ def finish(img, lama, holes, ox, name, strength, seed, prompt):
         big = holes & (box(holes[..., None].astype(float), BIG_R)[..., 0] > BIG_SHARE)
         big = dilate(big, 3) & holes
         redrawn = int(big.sum())
-        if big.any():
+        if big.any() and sides:
+            # Each band on its own, with its own words, on a crop of the
+            # band and CROP original columns next to it.
+            fill = fill.copy()
+            drawn = np.zeros_like(holes)
+            for side, (c0, c1) in (("left", (0, ox + CROP)), ("right", (ox + W0 - CROP, w))):
+                # The large holes, and the holes next to the join in their
+                # rows: a large hole stops a few columns short of the join,
+                # and those columns would keep LaMa's fill. Small holes
+                # between reprojected parts stay LaMa's, as before.
+                part = big[:, c0:c1].copy()
+                near = np.zeros_like(part)
+                j = ox if side == "left" else CROP
+                near[:, max(j - JOIN, 0):j + JOIN] = True
+                part |= holes[:, c0:c1] & near & part.any(1, keepdims=True)
+                # The mask takes in OVERLAP original columns at the join,
+                # in the rows the band is redrawn: SDXL then draws across
+                # the join instead of starting a new panel at it. Only the
+                # band is kept (the original is put back below).
+                if side == "left":
+                    part[:, ox:] = False
+                    part[:, ox:ox + OVERLAP] = part[:, ox - 1:ox]
+                else:
+                    part[:, :CROP] = False
+                    part[:, CROP - OVERLAP:CROP] = part[:, CROP:CROP + 1]
+                if not part.any():
+                    continue
+                p, st = sides.get(side, (prompt, None))
+                fill[:, c0:c1] = sdxl_redraw(fill[:, c0:c1], part, st or strength, seed, p)
+                drawn[:, c0:c1] |= part & holes[:, c0:c1]
+            redrawn = int(drawn.sum())
+        elif big.any():
             fill = sdxl_redraw(fill, big, strength, seed, prompt)
-        fill = match_colour(fill, img, holes, ox)
+        # With the sides redrawn on their own, only what SDXL drew takes
+        # its colours from the original: the rest is LaMa's, already right.
+        fill = match_colour(fill, img, drawn if sides and big.any() else holes, ox)
+        if sides and big.any():
+            # SDXL redrew OVERLAP original columns too; the detail step
+            # below must see the original there, not SDXL's copy of it.
+            fill = np.where(holes[..., None], fill, img)
     else:
         fill = fill.copy()
     # The new pixels take the fine detail of the original next to each join
@@ -195,10 +266,14 @@ def main(argv):
     lama = lama_fill(img, holes)
     strength = float(opts.get("strength", 0))
     prompt = opts.get("prompt", PROMPT)
+    sides = None if "prompt" in opts else side_prompts(name)
+    if sides:
+        for sd, (p, st) in sorted(sides.items()):
+            print("%s %s%s: %s" % (name, sd, "" if st is None else " (strength %.2f)" % st, p))
     seeds = [int(x) for x in opts.get("seeds", opts.get("seed", "1")).split(",")]
     sheet = []
     for seed in seeds:
-        out, redrawn = finish(img, lama, holes, ox, name, strength, seed, prompt)
+        out, redrawn = finish(img, lama, holes, ox, name, strength, seed, prompt, sides)
         if "seeds" not in opts:
             write_ppm(base + ".ppm", out)
         else:
