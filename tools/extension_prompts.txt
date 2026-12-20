@@ -7,26 +7,126 @@
 # both; a shot's own lines win over its room's. inpaint.py adds the style
 # words (pre-rendered 1990s 3D game background ...) itself.
 
-L02LC0 left: dark stone hall, rough rock wall with a pointed gothic arch outlined in thin brass, a bronze wall sconce, worn flagstone floor, dim warm light
-L02LC0 right: dark stone hall, rough ochre plastered wall with a tall pointed arch outlined in thin brass trim, worn flagstone floor, dim warm light
+# Room 2: the round hall under the bedroom, ochre plaster, red banners
+L02LC0 left: dark hall, rough ochre plastered wall with a tall pointed arch outlined in thin brass, a bronze wall sconce, worn flagstone floor, dim warm light
+L02LC0 right: dark hall, rough ochre plastered wall with a tall pointed arch outlined in thin brass trim, worn flagstone floor, dim warm light
+L02LC1 left: dark hall, rough ochre plastered wall, a pointed arch doorway outlined in brass, a bronze wall sconce, worn flagstone floor, dim warm light
+L02LC1 right: dark hall, rough ochre plastered wall with a tall pointed arch outlined in brass, iron barrels, worn flagstone floor, dim warm light
+L02LC4 left: dark round hall, a tall dark wooden pillar, ochre plastered walls, a red banner with a gold emblem, cobblestone floor, dim warm light
+L02LC4 right: dark round hall, ochre plastered walls with red banners with gold emblems, a brass railing, brass machinery, cobblestone floor, dim warm light
+L02LC5 both: high view down into a dark round hall, curved ochre plastered wall with red banners, a curved brass railing, dark cobblestone floor, dim warm light
+L02LC6 both: dark round hall, rough ochre plastered wall, a tall glowing amber lamp panel, a low curved brass railing, dark flagstone floor
+L02LC7 both: grand staircase, ornate brass balustrade with arches, rough ochre plastered wall and ceiling, dim warm light
 
-L04LC0 left: dark round stone tower interior, rough curved plastered wall, deep shadow
-L04LC0 right: dark rough stone wall, a hanging iron chain, an arched doorway with an iron grille, dim light
+# Room 3: the bridge over the chasm, grey stone, stormy sea
+L03LC0 left: grey stone block wall, a dark iron girder bridge over a deep dark chasm, jagged rocks far below
+L03LC0 right: grey stone block wall with red banners, a brass gate, an iron walkway, a deep dark chasm below
+L03LC1 left: dark stone tower wall, an arched doorway, wooden barrels, worn stone floor
+L03LC1 right: stormy grey sky, dark jagged mountains, misty grey sea, a dark rocky cliff, an iron railing
+L03NC0 left: at night, dark grey stone block wall, a dark iron girder bridge over a black chasm, very dark
+L03NC0 right: at night, dark grey stone block wall with red banners, an iron walkway, a black chasm below, very dark
+L03NC1 left: at night, dark stone tower wall, an arched doorway with warm light, worn stone floor
+L03NC1 right: at night, dark cloudy sky, black jagged mountains, dark sea, a dark rocky cliff, an iron railing
 
-L06LC1 left: corner of an ornate chamber, a rough brown stone wall in shadow, the edge of a tall leaf-patterned stained glass window, polished stone floor, warm lamp light
-L06LC1 right: corner of an ornate chamber, rough brown stone wall, a folding paper screen, a small wooden chest, polished stone floor, warm light
+# Room 4: the round tower stair, rough plaster
+L04LC0 left: dark round tower interior, rough curved plastered wall, deep shadow
+L04LC0 right: dark rough plastered wall, a hanging iron chain, an arched doorway with an iron grille, dim light
+L04LC1 left: high view down a dark stairwell, rough plastered wall, stone stairs, an iron spiral railing
+L04LC1 right: high view down a dark stairwell, rough plastered wall, round brass fittings, worn stone floor
+L04LC2 left: grey rough stone wall in shadow, a dark wooden beam, a hanging iron chain, worn stone floor
+L04LC2 right: grey rough rock cave wall, worn stone floor, dim light
 
-L07LC2 left: great hall, red banners with gold emblems, brass lamps, grey stone walls, grey stone tile floor
-L07LC2 right: great hall, rough grey stone wall with brass fittings, an iron railing, grey stone tile floor, soft daylight
+# Room 5: the alchemist's workshop
+L05LC0 left: alchemist's workshop, wooden shelves with old books, jars and scrolls, a wooden chest, cracked stone floor, dim warm light
+L05LC0 right: alchemist's workshop, brass pipes and a brass furnace, rough brown plastered wall, cracked stone floor, dim warm light
+L05LC2 left: rough brown rock wall, a large glass flask, brass tubes, smoky dim light
+L05LC2 right: rough brown rock wall, a dark iron grille, smoky dim light
 
-L07NC0 left: stairwell at night, rough ochre plaster wall, low rough plaster ceiling, warm torchlight
-L07NC0 right: stairwell, rough orange plaster wall, a dark wooden pillar, low plaster ceiling, warm torchlight
+# Room 6: the stained-glass chamber
+L06LC0 left: ornate chamber, a tall stained glass window with green and blue leaf patterns, rough ochre wall, cracked stone floor, warm light
+L06LC0 right: ornate chamber, rough ochre plastered wall, a stone bench, a brass wall lamp, cracked stone floor, warm light
+L06LC1 left: corner of an ornate chamber, a rough brown plastered wall in shadow, the edge of a tall leaf-patterned stained glass window, polished stone floor, warm lamp light
+L06LC1 right: corner of an ornate chamber, rough brown plastered wall, a folding paper screen, a small wooden chest, polished stone floor, warm light
+L06LC3 left: a tall stained glass window with leaf patterns, rough ochre plastered wall, cracked stone floor, warm light
+L06LC3 right: rough ochre plastered wall, a small arched stained glass window, wooden chests, cracked stone floor, warm light
+L06LC4 left: dark rocky wall, a red velvet curtain, rough stone floor, dim light
+L06LC4 right: dark rocky wall, an iron lantern, a wooden chest, a copper kettle, rough stone floor, dim light
 
-L08LC0 left: dark warehouse, heavy wooden beams, stacks of metal barrels, brass machinery, cobblestone floor, dim firelight
-L08LC0 right: dark warehouse, brass pipes, wooden crates and barrels, rough stone wall, cobblestone floor, dim firelight
+# Room 7: the stair and the great hall under the brass arches
+L07LC0 left: stairwell, rough ochre plastered wall, low rough plaster ceiling, warm torchlight
+L07LC0 right: stairwell, rough orange plastered wall, a dark wooden pillar, low plaster ceiling, warm torchlight
+L07LC1 left: stairwell, rough ochre plastered wall, a dark wooden pillar, low plaster ceiling, warm torchlight
+L07LC1 right: stairwell, rough orange plastered wall, brass stair railing, a pointed arch window, warm torchlight
+L07LC2 left: great hall, red banners with gold emblems, brass lamps, grey plastered walls, grey stone tile floor
+L07LC2 right: great hall, rough grey plastered wall with brass fittings, an iron railing, grey stone tile floor, soft daylight
+L07LC4 left: great hall under curved brass arches, grey plastered wall, a red banner, brass chandeliers, grey stone tile floor
+L07LC4 right: great hall under curved brass arches, grey plastered wall, a wooden bench, grey stone tile floor
+L07LC5 left: hall under curved brass arches, grey plastered wall, wooden benches, grey stone tile floor, soft light
+L07LC5 right: hall under curved brass arches, grey plastered wall, a brass wall lamp, grey stone tile floor, soft light
+L07LC6 left: hall under curved brass arches, grey plastered wall, a red banner, grey stone tile floor
+L07LC6 right: hall under curved brass arches, grey plastered wall, a carved wooden chest, grey stone tile floor
+L07LC7 left: dark terrace under a stormy night sky, curved brass railing, grey stone tile floor
+L07LC7 right: dark terrace, brass arches, a stone table, grey stone tile floor, stormy sky
+L07NC0 left: stairwell at night, rough ochre plastered wall, low rough plaster ceiling, warm torchlight
+L07NC0 right: stairwell, rough orange plastered wall, a dark wooden pillar, low plaster ceiling, warm torchlight
+L07NC1 left: stairwell at night, rough ochre plastered wall, a dark wooden pillar, low plaster ceiling, warm torchlight
+L07NC1 right: stairwell at night, rough orange plastered wall, brass stair railing, a pointed arch window, warm torchlight
+L07NC2 both: great hall at night under curved brass arches, dark grey plastered wall, brass chandeliers, dark stone tile floor, very dark
+L07NC3 both: great hall at night under curved brass arches, dark grey plastered wall, a brass wall lamp, a wooden railing, dark stone tile floor
+L07NC4 both: dark terrace at night under a cloudy sky, curved brass railing, a stone table, dark stone tile floor
 
-L09LC0 left: dark dungeon room, wall of large rough stone blocks, worn flagstone floor, dim greenish light
-L09LC0 right: dark dungeon room, mossy rough stone wall, a brass oil lamp, a wooden chest with iron bands, worn flagstone floor
+# Room 8: the warehouse of barrels and machines
+L08LC2 left: dark warehouse, rough brown plastered wall, a brass railing, wooden beams, cobblestone floor, dim firelight
+L08LC2 right: dark warehouse, rough brown plastered wall, brass machinery, a wooden cart, cobblestone floor, dim firelight
+L08LC4 both: high view down onto a dark cobblestone floor, dark wooden beams, a curved brass grille, deep shadow
+L08LC5 left: dark warehouse, brass machinery with wheels, metal barrels, rough brown wall, a wall torch, stone floor
+L08LC5 right: dark warehouse, metal barrels, a dark wooden pillar, rough brown wall, a wall torch, stone floor
+L08NC2 left: dark warehouse at night, rough brown plastered wall, a brass railing, wooden beams, cobblestone floor, very dark
+L08NC2 right: dark warehouse at night, rough brown plastered wall, brass machinery, a wooden cart, cobblestone floor, very dark
+L08NC4 both: high view down onto a dark cobblestone floor at night, dark wooden beams, deep black shadow
+L08NC5 left: dark warehouse at night, brass machinery with wheels, metal barrels, rough brown wall, a wall torch, stone floor
+L08NC5 right: dark warehouse at night, metal barrels, a dark wooden pillar, rough brown wall, a wall torch, stone floor
 
+# Room 9: the cellar, mossy rock
+L09LC0 left: dark cellar, rough mossy rock wall, an iron wall lamp, worn flagstone floor, dim greenish light
+L09LC0 right: dark cellar, rough mossy rock wall, a brass oil lamp, a wooden chest with iron bands, worn flagstone floor
+L09LC1 left: dark cellar, rough mossy rock wall, a large metal canister, copper pipes, worn flagstone floor
+L09LC1 right: dark cellar, rough mossy rock wall, a copper boiler, metal buckets, worn flagstone floor
+L09LC2 left: dark cellar, rough mossy rock wall, copper pipes running down the wall, worn stone floor, red glow
+L09LC2 right: dark cellar, rough mossy rock wall, a copper boiler, a metal bucket, worn stone floor
+L09LC3 left: dark cellar, rough mossy rock wall, a wooden chest with iron bands, a brass lamp, worn flagstone floor
+L09LC3 right: dark cellar, rough mossy rock wall, a heavy wooden ceiling beam, metal buckets, worn flagstone floor
+
+# Room 10: the square outside, stormy sky, brass lamp posts
 L10LC0 left: gothic stone city buildings with tall windows, dark rocky cliff, stormy grey cloudy sky, grey stone square, desaturated
 L10LC0 right: dark rocky cliff, a tall brass lamp post, an iron railing, stormy grey cloudy sky, grey flagstone square, desaturated
+L10LC1 left: stormy grey cloudy sky, gothic stone buildings, a brass lamp post, iron railing, grey stone square, desaturated
+L10LC1 right: a tall gothic glass and iron tower, a riveted brass arch, stormy grey cloudy sky, grey stone square, desaturated
+L10LC2 left: gothic stone buildings with arched windows, an iron railing, a brass lamp post, grey stone square, stormy grey sky
+L10LC2 right: a gothic glass and iron tower, a brass domed gazebo, stone steps, grey stone square, stormy grey sky
+L10LC3 left: dark rocky cliff, gothic stone buildings, brass lamp posts, grey stone square, dark sky
+L10LC3 right: a city of dark gothic rooftops below, an iron railing with brass ornaments, grey stone square, dark sky
+L10LC4 left: high view of grey stone terraces, stone stairs, an iron railing, gothic buildings
+L10LC4 right: high view of a dark brick wall, stone stairs, a dark gothic building
+L10LC5 both: grey and white marble square with hexagonal paving, an iron railing with brass ornaments, stone balustrade
+L10LC6 left: a riveted brass arch, dark brick wall, an iron railing, grey hexagonal stone paving
+L10LC6 right: a riveted brass arch, dark gothic buildings, grey hexagonal stone paving
+L10LC7 left: grey misty sea far below, a dark stone harbour wall, wooden boats
+L10LC7 right: a dark stone cliff, iron cables and pulleys, a dark gothic building
+L10LC8 left: grey stone square, brass lamp posts, an iron railing, stormy grey sky
+L10LC8 right: a dark brick wall, a riveted brass arch, gothic buildings, grey hexagonal stone paving
+L10LC9 left: high view of a dark rocky cliff, a brick building wall, grey sea far below
+L10LC9 right: high view of a dark rocky cliff, gothic houses on the rock, iron stairs
+L10NC0 left: at night, dark gothic city buildings, a brass lamp post, a dark cloudy sky, dark stone square
+L10NC0 right: at night, a dark rocky cliff, a riveted brass arch, dark cloudy sky, dark stone square
+L10NC1 left: at night, dark cloudy sky, a brass domed gazebo, a brass lamp post, iron railing, dark stone square
+L10NC1 right: at night, a dark gothic glass and iron tower, a riveted brass arch, dark cloudy sky
+L10NC3 left: at night, dark rocky cliff, gothic buildings, brass lamp posts, dark stone square
+L10NC3 right: at night, dark gothic rooftops, an iron railing with brass ornaments, dark stone square
+L10NC4 left: at night, high view of dark stone terraces, stone stairs, an iron railing with brass ornaments
+L10NC4 right: at night, high view of a dark brick wall, stone stairs, a dark gothic building
+L10NC5 both: at night, dark marble square with hexagonal paving, an iron railing with brass ornaments, very dark
+L10NC6 left: at night, a riveted brass arch, dark brick wall, dark hexagonal stone paving
+L10NC6 right: at night, a riveted brass arch, dark gothic buildings, dark hexagonal stone paving
+L10NC7 left: at night, dark sea far below, a dark stone harbour wall, wooden boats
+L10NC7 right: at night, a dark stone cliff, iron cables and pulleys, a dark gothic building

@@ -17,7 +17,10 @@ capture  runs ./dke once per room (DKE_GOTO, DKE_NIGHT, DKE_EXTSHOTS)
 run      for each shot not done yet: the room's floor height (found once
          per room, tools/reproject.py --findfloor), reprojection, then
          inpainting with each seed. Shots that other cameras rebuild 90%
-         of get one seed. CLIP (openai/clip-vit-large-patch14) puts the
+         of get one seed. Shots they rebuild less than 10% of are
+         invented: they are drawn at full strength from their own
+         prompts in tools/extension_prompts.txt, and skipped until they
+         have them. The rest use the shared prompt at strength 0.6. CLIP (openai/clip-vit-large-patch14) puts the
          seeds in order: how much each band's 107 x 120 tiles look like
          some part of the original picture. That order is a first sort,
          not a judgement. Writes per shot
@@ -46,7 +49,9 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 THREADS = "2"
 SEEDS = "1,2,3"
-STRENGTH = "0.6"
+STRENGTH = "0.6"              # shots other cameras rebuild part of: the shared prompt
+INVENTED_SHARE = 0.1          # rebuilt share below which a shot's bands are invented:
+INVENTED_STRENGTH = "1.0"     # full strength, with the shot's own prompts
 ONE_SEED_SHARE = 0.9          # rebuilt share of the bands above which one seed does
 TILE = 120
 CLIP = "openai/clip-vit-large-patch14"
@@ -234,7 +239,21 @@ def run(shots, only, opts):
         bands[:, ox:ox + inpaint.W0] = False
         share = 1.0 - holes.sum() / bands.sum()
         seeds = seeds_all[:1] if share >= ONE_SEED_SHARE else seeds_all
-        inp = ["--strength=" + STRENGTH, "--seeds=" + ",".join(map(str, seeds))]
+        if share < INVENTED_SHARE:
+            # Bands mostly invented: SDXL draws them from the shot's own
+            # words (tools/extension_prompts.txt) at full strength. At
+            # lower strength it keeps LaMa's smear and gives every room
+            # the same wall. No words yet: left for later.
+            if not inpaint.side_prompts(name):
+                print("%s: rebuilt %d%%, needs its prompts in %s; skipped"
+                      % (name, share * 100, os.path.basename(inpaint.PROMPTS)), flush=True)
+                continue
+            opt = ["--strength=" + INVENTED_STRENGTH]
+        else:
+            # Mixed: full strength fills the gaps between rebuilt parts in
+            # patches of its own colours; the shared prompt at 0.6 follows them.
+            opt = ["--strength=" + STRENGTH, "--shared-prompt"]
+        inp = opt + ["--seeds=" + ",".join(map(str, seeds))]
         if holes.any():
             inpaint.main([shots, name] + inp)
         else:
@@ -247,7 +266,7 @@ def run(shots, only, opts):
                 scores[s] = clip.score(inpaint.read_pnm("%s.s%d.ppm" % (base, s)), holes, ox, inpaint.W0)
         order = sorted(seeds, key=lambda s: -scores.get(s, 0))
         sheet(shots, name, order)
-        rec = {"reproject": rep, "inpaint": ["--strength=" + STRENGTH], "rebuilt": round(float(share), 3),
+        rec = {"reproject": rep, "inpaint": opt, "rebuilt": round(float(share), 3),
                "order": order, "clip": {str(s): round(v, 4) for s, v in scores.items()}}
         with open(os.path.join(shots, name + ".batch.json"), "w") as f:
             json.dump(rec, f)

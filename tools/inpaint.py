@@ -4,7 +4,7 @@
 Usage (with a Python that has torch, diffusers and huggingface_hub, such as
 Sanitarium's .venv-outpaint):
 
-    python tools/inpaint.py SHOTS L01LC1 [--strength=S] [--seed=N | --seeds=N,N,..] [--prompt=TEXT]
+    python tools/inpaint.py SHOTS L01LC1 [--strength=S] [--seed=N | --seeds=N,N,..] [--prompt=TEXT | --shared-prompt]
 
 Reads SHOTS/<name>.wide.ppm and SHOTS/<name>.wide.src.pgm from
 tools/reproject.py (254 in the .src.pgm marks a hole) and rewrites the
@@ -27,7 +27,8 @@ choose from.
 The prompt: tools/extension_prompts.txt can give each shot (or a whole
 room) its own prompt for the left and right band, and a strength; each side
 is then redrawn on its own, on a crop of the band and the original next to
-it. Without a line there, both bands share PROMPT. --prompt overrides both.
+it. Without a line there, or with --shared-prompt, both bands share PROMPT.
+--prompt overrides both.
 See docs/widescreen.md.
 """
 import os
@@ -266,7 +267,7 @@ def main(argv):
     lama = lama_fill(img, holes)
     strength = float(opts.get("strength", 0))
     prompt = opts.get("prompt", PROMPT)
-    sides = None if "prompt" in opts else side_prompts(name)
+    sides = None if "prompt" in opts or "shared-prompt" in opts else side_prompts(name)
     if sides:
         for sd, (p, st) in sorted(sides.items()):
             print("%s %s%s: %s" % (name, sd, "" if st is None else " (strength %.2f)" % st, p))
