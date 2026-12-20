@@ -40,6 +40,7 @@ Install the VPK with VitaShell, then copy the game folder (`DATAS`, `SC`,
 | Start | Menu |
 | Select | Pause (on release) |
 | Select + Start | Debug panel |
+| Select + L | Switch the left stick between tank controls and walking the way it points on screen (saved) |
 
 In the Othello game (level 18 inn) the D-pad moves from square to square and Cross plays; on the brightness screen Up/Down pick a slider and Left/Right move it. The touchscreen works on both too.
 

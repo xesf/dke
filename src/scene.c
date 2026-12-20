@@ -293,6 +293,23 @@ void scene_cam_get(f64 eye[3], f64 fwd[3], i32 *gscale) {
     if (gscale) *gscale = g_proj_gscale;
 }
 
+/* Port, for the stick moving the hero the way it points on screen: the
+ * screen's up (into the scene) and right on the ground plane, as unit world
+ * (x, z). 0 when there is no camera. A camera looking straight down has no
+ * ground forward: its screen up is used instead. */
+i32 scene_cam_ground_axes(f64 up[2], f64 right[2]) {
+    if (!g_proj_valid) return 0;
+    f64 f[2] = { -(f64)g_proj_R[2], -(f64)g_proj_R[8] };       /* view axis, -camera Z */
+    f64 n = sqrt(f[0] * f[0] + f[1] * f[1]);
+    if (n < 0.2 * 16384) { f[0] = g_proj_R[1]; f[1] = g_proj_R[7]; n = sqrt(f[0] * f[0] + f[1] * f[1]); }
+    f64 r[2] = { g_proj_R[0], g_proj_R[6] };                     /* camera X */
+    f64 m = sqrt(r[0] * r[0] + r[1] * r[1]);
+    if (n <= 0 || m <= 0) return 0;
+    up[0] = f[0] / n; up[1] = f[1] / n;
+    right[0] = r[0] / m; right[1] = r[1] / m;
+    return 1;
+}
+
 /* sub_41FF00 with no roll: aim the camera from `eye` at `target`, keeping
  * the horizon level and the handedness of the current matrix. */
 void scene_cam_look(const f64 eye[3], const f64 target[3], i32 gscale) {

@@ -8,7 +8,8 @@
  * keys and mouse state the engine reads (system_t.actions, motion_x/y,
  * mouse_left), by context: menu or screen, play, weapon drawn.
  *
- *   Left stick       move; pushed all the way forward, run
+ *   Left stick       move; pushed all the way forward, run. After L3 it walks
+ *                    the way it points on screen instead (saved setting)
  *   D-pad            move (tank controls), menu selection
  *   South (A/Cross)  Space + Enter: action, OK
  *   East (B/Circle)  C: draw or sheathe; Esc (back) in menus and screens
@@ -20,6 +21,7 @@
  *   R2               Ctrl: attack, with a direction
  *   Right stick      weapon drawn: strike (up forward, left / right to the
  *                    sides, down parries); otherwise the mouse pointer
+ *   L3, Select + L2  switch the left stick: tank / screen-relative
  *   R3               left click
  *   Start            Esc: menu
  *   Select           P: pause, on release

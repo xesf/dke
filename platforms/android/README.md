@@ -85,6 +85,7 @@ app deletes them.
 | L2 | Run, sidestep |
 | R2 | Attack, with a direction (Up strikes, Left/Right strike to the sides, Down parries) |
 | Right stick | Weapon drawn: strike in that direction (down parries). Otherwise the pointer |
+| Left stick press (L3), or Select + L2 | Switch the left stick between tank controls and walking the way it points on screen (saved) |
 | Right stick press (R3) | Left click: click, skip a dialogue line |
 | Start | Menu |
 | Select | Pause (on release) |

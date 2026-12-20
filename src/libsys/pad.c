@@ -9,6 +9,9 @@
 
 extern i32 ui_back_is_esc(void);     /* pause.c: a menu or screen has the input */
 extern i32 player_in_stance(void);   /* combat_player.c: the weapon is drawn */
+extern i32 player_stick_steer(float sx, float sy);   /* combat_player.c */
+extern void player_stick_toggle(void);
+#include "gamecfg.h"                 /* g_gamecfg.stick_move */
 
 enum { VK_TAB = 9, VK_ENTER = 13, VK_SHIFT = 0x10, VK_CTRL = 0x11, VK_ESC = 27, VK_SPACE = 32,
        VK_LEFT = 37, VK_UP = 38, VK_RIGHT = 39, VK_DOWN = 40, VK_C = 0x43, VK_P = 80,
@@ -93,15 +96,35 @@ void pad_update(system_t *s, const pad_t *p, u32 now_ms) {
     if (p->b[PAD_L2]) out[VK_SHIFT] = 1;
     if (p->b[PAD_R2]) out[VK_CTRL] = 1;
 
+    /* L3, or Select + L2 (the Vita has no stick press), switches the left
+     * stick between tank and screen-relative movement. */
+    if (PRESSED(PAD_L2) && p->b[PAD_SELECT]) {
+        s_select_chord = 1;
+        if (!menu) player_stick_toggle();
+    }
+    if (PRESSED(PAD_L3) && !menu) player_stick_toggle();
+
     /* Left stick and D-pad: the arrows. The stick pushed straight forward
-     * all the way runs (Shift), out of combat and menus. */
-    const i32 sl = p->lx < -STICK_DEAD, sr = p->lx > STICK_DEAD;
-    const i32 su = p->ly < -STICK_DEAD, sd = p->ly > STICK_DEAD;
+     * all the way runs (Shift), out of combat and menus.
+     * Screen-relative (stick_move): out of combat and menus the stick goes
+     * to player_stick_steer, which says whether to walk or turn. */
+    i32 sl = p->lx < -STICK_DEAD, sr = p->lx > STICK_DEAD;
+    i32 su = p->ly < -STICK_DEAD, sd = p->ly > STICK_DEAD;
+    if (g_gamecfg.stick_move && !menu && !stance) {
+        const float m2 = p->lx * p->lx + p->ly * p->ly;
+        const i32 r = player_stick_steer(m2 > STICK_DEAD * STICK_DEAD ? p->lx : 0,
+                                         m2 > STICK_DEAD * STICK_DEAD ? p->ly : 0);
+        sl = r == 2; sr = r == 3; sd = 0;
+        su = r == 1;
+        if (r == 1 && m2 > STICK_RUN * STICK_RUN) out[VK_SHIFT] = 1;
+    } else {
+        player_stick_steer(0, 0);
+    }
     if (p->b[PAD_LEFT] || sl)  out[VK_LEFT] = 1;
     if (p->b[PAD_RIGHT] || sr) out[VK_RIGHT] = 1;
     if (p->b[PAD_UP] || su)    out[VK_UP] = 1;
     if (p->b[PAD_DOWN] || sd)  out[VK_DOWN] = 1;
-    if (!menu && !stance && p->ly < -STICK_RUN && !sl && !sr) out[VK_SHIFT] = 1;
+    if (!g_gamecfg.stick_move && !menu && !stance && p->ly < -STICK_RUN && !sl && !sr) out[VK_SHIFT] = 1;
 
     /* Right stick: strikes with the weapon drawn, else the pointer. */
     if (stance) {
