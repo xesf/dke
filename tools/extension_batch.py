@@ -175,7 +175,7 @@ def room_floor(shots, room):
     if os.path.exists(path):
         t = open(path).read().strip()
         return None if t == "none" else int(t)
-    best = reproject.find_floor([reproject.Shot(shots, n) for n in saved(shots, room)])
+    best = reproject.find_floor([s for s in (reproject.Shot(shots, n) for n in saved(shots, room)) if s.has_z])
     y = None if best is None else int(round(best[0]))
     open(path, "w").write("none\n" if y is None else "%d\n" % y)
     print("%s: floor %s" % (room, "not found" if y is None else y), flush=True)

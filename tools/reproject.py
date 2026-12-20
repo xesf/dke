@@ -54,7 +54,11 @@ class Shot:
         base = os.path.join(folder, name)
         self.name = name
         self.f = read_pgm(base + '.F.pgm')
-        self.z = read_pgm(base + '.Z.pgm')
+        # A few shots have no Z picture (L07N camera 4, L21N cameras 1-4):
+        # they take no part in reprojection, and get their bands from
+        # inpainting alone.
+        self.has_z = os.path.exists(base + '.Z.pgm')
+        self.z = read_pgm(base + '.Z.pgm') if self.has_z else np.zeros_like(self.f)
         with open(base + '.pal', 'rb') as fh:
             self.pal = np.frombuffer(fh.read(768), np.uint8).reshape(256, 3)
         nums = [int(v) for v in open(base + '.cam').read().split()]
@@ -299,6 +303,7 @@ def main(argv):
         # NAME is a room (L01L): print the floor height its cameras agree on.
         shots = [Shot(folder, n[:-4]) for n in sorted(os.listdir(folder))
                  if n.startswith(name) and n.endswith('.cam')]
+        shots = [s for s in shots if s.has_z]
         best = find_floor(shots)
         if best is None:
             print('%s: no floor the cameras agree on' % name)
@@ -311,6 +316,7 @@ def main(argv):
     names = sorted(n[:-4] for n in os.listdir(folder) if n.startswith(prefix) and n.endswith('.cam'))
     target = Shot(folder, name)
     others = [Shot(folder, n) for n in names if n != name]
+    others = [s for s in others if s.has_z] if target.has_z else []
     for s in [target] + others:
         if 'floor' in opts:
             s.floor = float(opts['floor'])
