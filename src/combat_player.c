@@ -45,6 +45,10 @@ i32 g_control_scheme      = 0;  /* dword_4B7494: 0 = sub_451BF9, 1 = sub_4342C7;
                                    toggled on the MENUPERS options page
                                    (sub_43F8C7 @ 0x440308), saved in gamedke.cfg
                                    (config_load_gamedke_cfg @ 0x45B06F). */
+/* Port: the gamepad layer (libsys/pad.c) asks whether the weapon is drawn,
+ * to send the right stick to strikes instead of the pointer. */
+i32 player_in_stance(void) { return g_player_entity && E32(g_player_entity, 0xD60) != 0; }
+
 /* Copies the scripts read: dword_505C50 / 505D68 / 505DD8 / 505DDC are
  * slots of the script state block dword_505C40. */
 #define g_held_weapon_id      (*lieu_state_slot(ST_PLAYER_WEAPON))  /* desc[0x97] */

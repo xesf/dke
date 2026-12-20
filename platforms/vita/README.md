@@ -21,15 +21,22 @@ This writes `build/vita/dke.vpk` (title ID `DKE000001`).
 Install the VPK with VitaShell, then copy the game folder (`DATAS`, `SC`,
 `BIGANIMS`, `DKE.CFG` and the rest of `bin/game`) to `ux0:data/dke`.
 
-## Controls (provisional)
+## Controls
 
-| Vita | Key |
+| Vita | Use |
 |---|---|
-| D-pad, left stick | Arrows |
-| Cross | Space and Enter (action, OK) |
-| Square, Triangle | Q, E |
-| Circle | C (draw or sheathe) |
-| L | Tab (special mode) |
-| R | I (inventory) |
-| Start | Esc (menu) |
-| Select | P (pause) |
+| Left stick | Walk and turn; pushed all the way forward, run |
+| D-pad | Walk and turn, menu selection |
+| Cross | Action, talk, OK |
+| Circle | Draw or sheathe the weapon; back in menus and screens |
+| Square | Light or Dark mode; in the inventory, objects or weapons page |
+| Triangle | Inventory |
+| L | Run, sidestep |
+| R | Attack, with a direction (Up strikes, Left/Right strike to the sides, Down parries) |
+| Right stick | Weapon drawn: strike in that direction (down parries). Otherwise the pointer |
+| Rear panel, upper left corner + Cross/Circle/Square/Triangle | Hotkey items 1 to 4 |
+| Rear panel, upper right corner + Cross/Circle/Square/Triangle | Hotkey items 5 to 8 |
+| Front touchscreen | Pointer: a tap clicks (Othello, brightness, menus) |
+| Start | Menu |
+| Select | Pause (on release) |
+| Select + Start | Debug panel |

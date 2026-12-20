@@ -34,7 +34,7 @@ target_compile_definitions(dke PRIVATE PLATFORM_VITA _DEFAULT_SOURCE)
 target_compile_options(dke PRIVATE -O3 -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard -fno-math-errno
                        -Wall -fwrapv -fsigned-char
                        -Wno-missing-braces -Wno-unused-function -Wno-unused-variable)
-target_link_libraries(dke SceDisplay_stub SceCtrl_stub SceAudio_stub
+target_link_libraries(dke SceDisplay_stub SceCtrl_stub SceTouch_stub SceAudio_stub
                       ScePower_stub SceSysmem_stub SceKernelThreadMgr_stub pthread m)
 
 vita_create_self(dke.self dke)

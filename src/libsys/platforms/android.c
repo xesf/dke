@@ -30,10 +30,10 @@
 
 #include "gamma.h"
 #include "envfx.h"
-extern int ui_back_is_esc(void);   /* pause.c: a menu or screen has the input */
 #include "../system.h"
 #include "../common.h"
 #include "../vclock.h"
+#include "../pad.h"
 #include "../audio/audio.h"
 
 #define LOG_TAG "dke"
@@ -188,8 +188,11 @@ static void audio_pause(int pause) {
 
 /* ---- lifecycle ------------------------------------------------------------ */
 
+static void pad_release(void);
+
 static void keys_release(void) {
     if (s_system) memset(s_system->actions, 0, sizeof(s_system->actions));
+    pad_release();
 }
 
 static void on_cmd(struct android_app *app, int32_t cmd) {
@@ -220,29 +223,24 @@ static void on_cmd(struct android_app *app, int32_t cmd) {
 
 /* ---- input ---------------------------------------------------------------- */
 
-/* The engine reads Windows virtual-key codes from system->actions[]. Pad
- * layout, as on the Vita:
- *   D-pad, left stick  arrows            A (south)   Space + Enter (action, OK)
- *   X (west)           Tab (walk set)    Y (north)   I (inventory)
- *   B (east)           C (draw / sheathe)
- *   L1                 Shift (run, sidestep)   R1    Ctrl (attack)
- *   L2, R2             F2, F3 (save, load)
- *   Start              Esc (menu)        Select      P (pause) */
-enum { PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_COUNT };
-static int s_hat[PAD_COUNT], s_stick[PAD_COUNT], s_dpad[PAD_COUNT];
-static int s_trig_l, s_trig_r, s_key_l2, s_key_r2;
-/* Right stick: the mouse pointer (moved every frame, as the stick only
- * reports changes); pressing it (R3) is the left button. */
-static float s_rx, s_ry, s_cur_x = -1, s_cur_y = -1;
-static u32 s_cur_ms;
+/* The engine reads Windows virtual-key codes from system->actions[]. A
+ * gamepad fills s_pad, which pad_update (libsys/pad.c, layout there) turns
+ * into keys once a frame; a keyboard sets its keys directly. */
+enum { DIR_UP, DIR_DOWN, DIR_LEFT, DIR_RIGHT, DIR_COUNT };
+static pad_t s_pad;
+static int s_hat[DIR_COUNT], s_dpad[DIR_COUNT];
+static int s_key_l2, s_key_r2, s_trig_l, s_trig_r;
+
+/* Focus lost: the releases will not arrive. */
+static void pad_release(void) {
+    memset(&s_pad, 0, sizeof(s_pad));
+    memset(s_hat, 0, sizeof(s_hat));
+    memset(s_dpad, 0, sizeof(s_dpad));
+    s_key_l2 = s_key_r2 = s_trig_l = s_trig_r = 0;
+}
 
 static void set_key(int vk, int down) {
     if (s_system && vk > 0 && vk < 256) s_system->actions[vk] = down ? 1 : 0;
-}
-
-static void update_arrows(void) {
-    static const int vk[PAD_COUNT] = { 38, 40, 37, 39 };
-    for (int i = 0; i < PAD_COUNT; i++) set_key(vk[i], s_hat[i] || s_stick[i] || s_dpad[i]);
 }
 
 /* Android key code to virtual key; 0 when the game has no use for it. */
@@ -260,13 +258,26 @@ static int key_to_vk(int32_t k) {
     case AKEYCODE_CTRL_LEFT: case AKEYCODE_CTRL_RIGHT: return 0x11;
     case AKEYCODE_PAGE_UP: return 33;
     case AKEYCODE_PAGE_DOWN: return 34;
-    case AKEYCODE_BUTTON_X: return 9;
-    case AKEYCODE_BUTTON_Y: return 105;
-    case AKEYCODE_BUTTON_L1: return 0x10;
-    case AKEYCODE_BUTTON_R1: return 0x11;
-    case AKEYCODE_BUTTON_START: return 27;
-    case AKEYCODE_BUTTON_SELECT: return 80;
+    case AKEYCODE_GRAVE: return 192;
     default: return 0;
+    }
+}
+
+/* Android key code to pad button; -1 when it is not one. Arrow keys of a
+ * keyboard arrive as D-pad codes too, which is the same thing here. */
+static int key_to_pad(int32_t k) {
+    switch (k) {
+    case AKEYCODE_BUTTON_A: case AKEYCODE_DPAD_CENTER: return PAD_SOUTH;   /* some pads send DPAD_CENTER (23) for A */
+    case AKEYCODE_BUTTON_B: return PAD_EAST;
+    case AKEYCODE_BUTTON_X: return PAD_WEST;
+    case AKEYCODE_BUTTON_Y: return PAD_NORTH;
+    case AKEYCODE_BUTTON_L1: return PAD_L1;
+    case AKEYCODE_BUTTON_R1: return PAD_R1;
+    case AKEYCODE_BUTTON_THUMBL: return PAD_L3;
+    case AKEYCODE_BUTTON_THUMBR: return PAD_R3;
+    case AKEYCODE_BUTTON_START: return PAD_START;
+    case AKEYCODE_BUTTON_SELECT: return PAD_SELECT;
+    default: return -1;
     }
 }
 
@@ -281,29 +292,16 @@ static int32_t on_key(const AInputEvent *e) {
     if (k == AKEYCODE_VOLUME_UP || k == AKEYCODE_VOLUME_DOWN || k == AKEYCODE_VOLUME_MUTE) return 0;
 
     switch (k) {
-    case AKEYCODE_DPAD_UP:    s_dpad[PAD_UP] = down;    update_arrows(); return 1;
-    case AKEYCODE_DPAD_DOWN:  s_dpad[PAD_DOWN] = down;  update_arrows(); return 1;
-    case AKEYCODE_DPAD_LEFT:  s_dpad[PAD_LEFT] = down;  update_arrows(); return 1;
-    case AKEYCODE_DPAD_RIGHT: s_dpad[PAD_RIGHT] = down; update_arrows(); return 1;
-    case AKEYCODE_BUTTON_B: {
-        /* Back (Esc) in menus and screens, draw / sheathe (C) in play. The
-         * key chosen at the press is the one released. */
-        static int held;
-        if (down && !held) held = ui_back_is_esc() ? 27 : 0x43;
-        if (held) set_key(held, down);
-        if (!down) held = 0;
-        return 1;
-    }
-    case AKEYCODE_BUTTON_A:
-    case AKEYCODE_DPAD_CENTER: set_key(32, down); set_key(13, down); return 1;   /* some pads send DPAD_CENTER (23) for it */
-    case AKEYCODE_BUTTON_THUMBL: set_key(192, down); return 1;   /* the debug panel */
-    case AKEYCODE_BUTTON_THUMBR:
-        if (s_system) s_system->mouse_left = down ? (s_system->mouse_left ? s_system->mouse_left : 2) : 0;
-        return 1;
-    case AKEYCODE_BUTTON_L2:  s_key_l2 = down; set_key(121, s_key_l2 || s_trig_l); return 1;
-    case AKEYCODE_BUTTON_R2:  s_key_r2 = down; set_key(122, s_key_r2 || s_trig_r); return 1;
+    case AKEYCODE_DPAD_UP:    s_dpad[DIR_UP] = down;    return 1;
+    case AKEYCODE_DPAD_DOWN:  s_dpad[DIR_DOWN] = down;  return 1;
+    case AKEYCODE_DPAD_LEFT:  s_dpad[DIR_LEFT] = down;  return 1;
+    case AKEYCODE_DPAD_RIGHT: s_dpad[DIR_RIGHT] = down; return 1;
+    case AKEYCODE_BUTTON_L2:  s_key_l2 = down; return 1;
+    case AKEYCODE_BUTTON_R2:  s_key_r2 = down; return 1;
     default: break;
     }
+    int b = key_to_pad(k);
+    if (b >= 0) { s_pad.b[b] = (u8)down; return 1; }
     int vk = key_to_vk(k);
     if (!vk) {
         /* Name each unknown button once in logcat, to tell what a pad sends. */
@@ -335,31 +333,25 @@ static int32_t on_motion(const AInputEvent *e) {
     int32_t action = AMotionEvent_getAction(e) & AMOTION_EVENT_ACTION_MASK;
 
     if ((source & AINPUT_SOURCE_JOYSTICK) == AINPUT_SOURCE_JOYSTICK) {
-        const float dead = 0.4f;
-        float lx = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_X, 0);
-        float ly = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_Y, 0);
+        s_pad.lx = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_X, 0);
+        s_pad.ly = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_Y, 0);
         float hx = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_HAT_X, 0);
         float hy = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_HAT_Y, 0);
-        s_stick[PAD_LEFT] = lx < -dead; s_stick[PAD_RIGHT] = lx > dead;
-        s_stick[PAD_UP] = ly < -dead;   s_stick[PAD_DOWN] = ly > dead;
-        s_hat[PAD_LEFT] = hx < -0.5f;   s_hat[PAD_RIGHT] = hx > 0.5f;
-        s_hat[PAD_UP] = hy < -0.5f;     s_hat[PAD_DOWN] = hy > 0.5f;
-        update_arrows();
+        s_hat[DIR_LEFT] = hx < -0.5f;   s_hat[DIR_RIGHT] = hx > 0.5f;
+        s_hat[DIR_UP] = hy < -0.5f;     s_hat[DIR_DOWN] = hy > 0.5f;
         /* Most pads put the right stick on Z / RZ, some on RX / RY. */
         float rx = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_Z, 0);
         float ry = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_RZ, 0);
         float ax = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_RX, 0);
         float ay = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_RY, 0);
         if (ax * ax + ay * ay > rx * rx + ry * ry) { rx = ax; ry = ay; }
-        s_rx = rx; s_ry = ry;
+        s_pad.rx = rx; s_pad.ry = ry;
         float lt = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_LTRIGGER, 0);
         float rt = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_RTRIGGER, 0);
         float brake = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_BRAKE, 0);
         float gas = AMotionEvent_getAxisValue(e, AMOTION_EVENT_AXIS_GAS, 0);
         s_trig_l = (lt > brake ? lt : brake) > 0.5f;
         s_trig_r = (rt > gas ? rt : gas) > 0.5f;
-        set_key(121, s_key_l2 || s_trig_l);   /* F2 / F3 as the scene reads them */
-        set_key(122, s_key_r2 || s_trig_r);
         return 1;
     }
 
@@ -420,27 +412,10 @@ void ls_update_events(system_t *system) {
     /* The press edge (2) lasts one frame, then the button is held (1). */
     if (system->mouse_left == 2) system->mouse_left = 1;
     drain_events();
-    /* Right stick -> pointer: up to 640 px/s, with a dead zone and a
-     * squared response for fine aiming. */
-    u32 now = ls_tick();
-    u32 dt = s_cur_ms ? now - s_cur_ms : 0;
-    s_cur_ms = now;
-    if (dt > 100) dt = 100;
-    const float dead = 0.15f;
-    if (dt && (s_rx * s_rx + s_ry * s_ry) > dead * dead) {
-        if (s_cur_x < 0) { s_cur_x = (float)system->motion_x; s_cur_y = (float)system->motion_y; }
-        float sx = s_rx * (s_rx < 0 ? -s_rx : s_rx), sy = s_ry * (s_ry < 0 ? -s_ry : s_ry);
-        s_cur_x += sx * 0.64f * (float)dt;
-        s_cur_y += sy * 0.64f * (float)dt;
-        if (s_cur_x < 0) s_cur_x = 0;
-        if (s_cur_y < 0) s_cur_y = 0;
-        if (s_cur_x > system->width - 1) s_cur_x = (float)(system->width - 1);
-        if (s_cur_y > system->height - 1) s_cur_y = (float)(system->height - 1);
-        system->motion_x = (i32)s_cur_x;
-        system->motion_y = (i32)s_cur_y;
-    } else {
-        s_cur_x = -1;                     /* follow the touch pointer when the stick rests */
-    }
+    for (int i = 0; i < DIR_COUNT; i++) s_pad.b[PAD_UP + i] = (u8)(s_dpad[i] || s_hat[i]);
+    s_pad.b[PAD_L2] = (u8)(s_key_l2 || s_trig_l);
+    s_pad.b[PAD_R2] = (u8)(s_key_r2 || s_trig_r);
+    pad_update(system, &s_pad, ls_tick());
 }
 
 u32 ls_tick(void) {

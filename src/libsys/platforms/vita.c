@@ -3,7 +3,8 @@
  *
  *   video  the 640x480 frame stretched 4:3 into a 960x544 framebuffer in
  *          CDRAM, by the CPU (725 x 544 centred)
- *   input  buttons and the left stick become the keys the engine reads
+ *   input  buttons, sticks and both touch panels go through the shared pad
+ *          layout (libsys/pad.c); the front panel is also the mouse
  *   sound  a ring buffer drained by an audio thread into one BGM port
  *
  * The game reads its data from ux0:data/dke (see ls_get_base_path).
@@ -16,6 +17,7 @@
 #include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/power.h>
+#include <psp2/touch.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +26,7 @@
 #include "envfx.h"
 #include "../system.h"
 #include "../common.h"
+#include "../pad.h"
 #include "../audio/audio.h"
 
 /* Newlib heap: the engine keeps the level data, 32-bit buffers and sounds. */
@@ -77,40 +80,83 @@ i32 ls_init_instance(system_t *system, i32 width, i32 height, i32 bpp) {
     s_back = 1;
     workers_start();
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG);
+    sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START);
+    sceTouchSetSamplingState(SCE_TOUCH_PORT_BACK, SCE_TOUCH_SAMPLING_STATE_START);
     return 1;
 }
 
 /* ---- input --------------------------------------------------------------- */
 
-/* Provisional layout (the keys are the PC ones, as process_input_command and
- * the player code read them):
- *   d-pad, left stick  arrows            Cross     Space + Enter (action, OK)
- *   Square             Q                 Triangle  E
- *   Circle             C (draw / sheathe)
- *   L                  Tab (special)     R         I (inventory)
- *   Start              Esc (menu)        Select    P (pause) */
-static void set_key(system_t *s, int vk, int down) { s->actions[vk] = down; }
+/* The Vita has one pair of shoulder buttons: L and R take the L2 / R2 part
+ * of the layout (run and attack, as on the keyboard's Shift and Ctrl). The
+ * rear panel gives L1 / R1 (the hotkey items), only in its upper outer
+ * corners, so the fingers holding the Vita do not press them. The rear panel
+ * reports x 0..1919 and y 108..889. */
+static int rear_zone(const SceTouchData *t, int left) {
+    for (unsigned i = 0; i < t->reportNum; i++) {
+        int x = t->report[i].x, y = t->report[i].y;
+        if (y < 450 && (left ? x < 640 : x >= 1280)) return 1;
+    }
+    return 0;
+}
+
+/* Front panel (1920 x 1088, twice the screen) to the game frame, which is
+ * drawn 4:3 in the middle of the screen. */
+static void front_touch(system_t *s, const SceTouchData *t) {
+    static int was;
+    int down = t->reportNum > 0;
+    if (down) {
+        const int out_w = SCREEN_H * s->width / s->height;
+        const int out_x = (SCREEN_W - out_w) / 2;
+        int gx = (t->report[0].x / 2 - out_x) * s->width / out_w;
+        int gy = (t->report[0].y / 2) * s->height / SCREEN_H;
+        if (gx < 0) gx = 0;
+        if (gy < 0) gy = 0;
+        if (gx >= s->width) gx = s->width - 1;
+        if (gy >= s->height) gy = s->height - 1;
+        s->motion_x = gx;
+        s->motion_y = gy;
+    }
+    if (down && !was) s->mouse_left = 2;
+    if (!down && was) s->mouse_left = 0;
+    was = down;
+}
 
 void ls_update_events(system_t *system) {
+    /* The press edge (2) lasts one frame, then the button is held (1). */
+    if (system->mouse_left == 2) system->mouse_left = 1;
     SceCtrlData d;
     memset(&d, 0, sizeof(d));
     sceCtrlPeekBufferPositive(0, &d, 1);
+    SceTouchData front, back;
+    memset(&front, 0, sizeof(front));
+    memset(&back, 0, sizeof(back));
+    sceTouchPeek(SCE_TOUCH_PORT_FRONT, &front, 1);
+    sceTouchPeek(SCE_TOUCH_PORT_BACK, &back, 1);
+    front_touch(system, &front);
+
     unsigned b = d.buttons;
-    int lx = (int)d.lx - 128, ly = (int)d.ly - 128;
-    const int dead = 48;
-    set_key(system, 37, (b & SCE_CTRL_LEFT)  || lx < -dead);
-    set_key(system, 39, (b & SCE_CTRL_RIGHT) || lx >  dead);
-    set_key(system, 38, (b & SCE_CTRL_UP)    || ly < -dead);
-    set_key(system, 40, (b & SCE_CTRL_DOWN)  || ly >  dead);
-    set_key(system, 32, (b & SCE_CTRL_CROSS) != 0);
-    set_key(system, 13, (b & SCE_CTRL_CROSS) != 0);
-    set_key(system, 9, (b & SCE_CTRL_SQUARE) != 0);         /* Tab: walk set */
-    set_key(system, 105, (b & SCE_CTRL_TRIANGLE) != 0);     /* i: inventory */
-    set_key(system, 0x43, (b & SCE_CTRL_CIRCLE) != 0);      /* C: draw / sheathe */
-    set_key(system, 0x10, (b & SCE_CTRL_LTRIGGER) != 0);    /* Shift: run, sidestep */
-    set_key(system, 0x11, (b & SCE_CTRL_RTRIGGER) != 0);    /* Ctrl: attack (+ D-pad) */
-    set_key(system, 27, (b & SCE_CTRL_START) != 0);         /* Esc */
-    set_key(system, 80, (b & SCE_CTRL_SELECT) != 0);        /* P */
+    pad_t p;
+    memset(&p, 0, sizeof(p));
+    p.b[PAD_SOUTH]  = (b & SCE_CTRL_CROSS) != 0;
+    p.b[PAD_EAST]   = (b & SCE_CTRL_CIRCLE) != 0;
+    p.b[PAD_WEST]   = (b & SCE_CTRL_SQUARE) != 0;
+    p.b[PAD_NORTH]  = (b & SCE_CTRL_TRIANGLE) != 0;
+    p.b[PAD_L2]     = (b & SCE_CTRL_LTRIGGER) != 0;
+    p.b[PAD_R2]     = (b & SCE_CTRL_RTRIGGER) != 0;
+    p.b[PAD_L1]     = (u8)rear_zone(&back, 1);
+    p.b[PAD_R1]     = (u8)rear_zone(&back, 0);
+    p.b[PAD_START]  = (b & SCE_CTRL_START) != 0;
+    p.b[PAD_SELECT] = (b & SCE_CTRL_SELECT) != 0;
+    p.b[PAD_UP]     = (b & SCE_CTRL_UP) != 0;
+    p.b[PAD_DOWN]   = (b & SCE_CTRL_DOWN) != 0;
+    p.b[PAD_LEFT]   = (b & SCE_CTRL_LEFT) != 0;
+    p.b[PAD_RIGHT]  = (b & SCE_CTRL_RIGHT) != 0;
+    p.lx = ((int)d.lx - 128) / 128.0f;
+    p.ly = ((int)d.ly - 128) / 128.0f;
+    p.rx = ((int)d.rx - 128) / 128.0f;
+    p.ry = ((int)d.ry - 128) / 128.0f;
+    pad_update(system, &p, ls_tick());
 }
 
 u32 ls_tick(void) {
