@@ -130,3 +130,474 @@ L10NC6 left: at night, a riveted brass arch, dark brick wall, dark hexagonal sto
 L10NC6 right: at night, a riveted brass arch, dark gothic buildings, dark hexagonal stone paving
 L10NC7 left: at night, dark sea far below, a dark stone harbour wall, wooden boats
 L10NC7 right: at night, a dark stone cliff, iron cables and pulleys, a dark gothic building
+
+# Room 11: rocky plaza before a gothic glass and iron tower, golden glass tent
+L11LC0 left: grey stone square, iron railing, distant brick buildings with arched windows, stormy grey cloudy sky, pale flagstones, desaturated
+L11LC0 right: huge rough grey rock outcrop, tall brass pole with ladder, stormy grey sky, dim daylight
+L11LC1 left: tall gothic tower of dark grey brick with arched stained glass windows, grey rock, stormy grey clouds
+L11LC1 right: tall rough grey rock pillar, a brass pipe and lantern, bright stormy cloudy sky, hexagonal grey paving
+L11NC0 left: grey stone square at night, dark brick buildings with arched windows, brass ladder, hexagonal paving, dark night clouds, very dark
+L11NC0 right: glowing golden glass tent panels, grey rock, hexagonal grey paving, at night, warm orange light, dark
+L11NC1 left: tall dark gothic tower with iron framed windows, glowing golden glass panel, grey rock, at night, dark cloudy sky
+L11NC1 right: rough grey rock pillar, a brass ladder pole, dark night clouds, orange glow on rock, very dark
+L11NC2 both: gothic tower facade at night, dark grey brick and iron grid, slanted brass poles, grey rock outcrops, dark night sky, warm orange glow
+L11NC3 both: inside a tent of golden glass panels with brass ribs, glowing yellow light, dark wooden floor, brass lamps, dim
+# Room 12: round brass-tree chamber with workbenches
+L12LC0 left: round chamber, rough ochre plaster wall, brass framed desk and papers, worn flagstone floor, curved brass branches overhead, dim warm light
+L12LC0 right: round chamber, rough ochre plaster wall, brass bars and spiky brass sculpture, worn flagstone floor, dim warm light
+L12LC1 left: round chamber, dark ochre plaster wall, brass workbench and curved brass branches, flagstone floor, dim amber light
+L12LC1 right: round chamber, dark ochre plaster wall, arched stained glass window, brass railing, flagstone floor, dim amber light
+L12LC2 left: round chamber, dark ochre plaster wall, brass bar sculpture, curved brass branches, flagstone floor, dim amber light
+L12LC2 right: round chamber, dark ochre plaster wall, brass workbench, curved brass branches, flagstone floor, dim amber light
+L12LC3 left: round chamber, rough ochre plaster wall, tall brass bars, dark flagstone floor, dim warm light
+L12LC3 right: round chamber, rough ochre plaster wall, low grey stone block counter with brass railing, flagstone floor, dim warm light
+L12LC4 left: round chamber, dark ochre plaster wall, curved brass branches, arched stained glass window, flagstone floor, dim light
+L12LC4 right: round chamber, dark ochre plaster wall, tall brass bars, flagstone floor, dim warm light
+# Room 13: dark bunker labs with glass capsules
+L13LC0 left: dark bunker, grey concrete block wall, steel hatch door, black metal floor, cold blue light
+L13LC0 right: dark bunker, dark red painted metal wall, broken metal panels and pipes, metal floor, blue and red light
+L13LC1 both: cramped dark bunker room, dark red painted metal wall, cables and pipes, very dark, deep red light
+L13LC2 left: dark bunker, grey concrete wall, metal console and cables, dark metal floor, cold blue light
+L13LC2 right: dark bunker, grey concrete wall, glass capsule beds, dark metal floor, cold blue light
+L13LC3 left: dark bunker, grey concrete block wall, glowing glass capsule, metal floor, cold blue light
+L13LC3 right: dark bunker, grey concrete wall, glowing glass capsule, pipes, very dark, cold blue light
+# Room 14: shanty town at the foot of rock cliffs
+L14LC0 left: shanty town under rock cliff, rusty iron crane and wooden scaffolding, brown dirt ground, grey rock, dim daylight
+L14LC0 right: shanty town under rock cliff, wooden plank shack with rusty tin roof, iron wheel, brown dirt ground, dim daylight
+L14LC1 left: shanty town, grey rock cliff, wooden shacks with rusty tin roofs, brown dirt ground, stormy grey cloudy sky
+L14LC1 right: shanty town, rusty tin shacks and wooden stalls, tall grey rock cliff, brown dirt ground, stormy grey sky
+L14LC2 left: shanty town, curved rusty tin hut, tall grey rock cliff, brown dirt ground, stormy grey sky
+L14LC2 right: shanty town, rusty wooden plank shack, grey rock cliff, brown dirt ground, hanging cables, dim daylight
+L14LC3 left: shanty town, rusty wooden shacks, pipes, brown dirt ground, stormy grey striped clouds, desaturated
+L14LC3 right: shanty town, wooden boardwalk on stilts, distant towers and cranes, stormy grey cloudy sky, desaturated
+L14LC4 left: shanty town, wooden plank barn with tin roof, iron chimney stacks, stormy grey cloudy sky
+L14LC4 right: shanty town, grey stone block wall, dark iron tank, distant towers, stormy grey cloudy sky
+L14LC5 left: shanty town lane, mossy dark stone wall with wooden door, rusty planks, brown dirt ground, stormy grey sky
+L14LC5 right: shanty town lane, wooden shack with thatched slanted roof, wooden stilts, brown dirt ground, stormy grey sky
+L14LC6 left: shanty town, rusty corrugated tin roof shelter, wooden posts, brown dirt ground, stormy grey cloudy sky
+L14LC6 right: shanty town, tall mossy dark stone wall, grey rock cliff, brown dirt ground, misty grey light
+L14NC0 left: shanty town at night, rusty iron crane and wooden scaffolding, grey rock, brown dirt ground, very dark
+L14NC0 right: shanty town at night, wooden plank shack with rusty tin roof, iron cage, brown dirt ground, very dark
+L14NC2 left: shanty town at night, curved rusty tin hut, dark rock cliff, brown dirt ground, very dark
+L14NC2 right: shanty town at night, rusty wooden plank shack, dark rock cliff, dim lamp light, very dark
+L14NC5 left: shanty town lane at night, mossy dark stone wall, wooden door, rusty planks, a dim lamp, very dark
+L14NC5 right: shanty town lane at night, wooden shack with slanted roof, grey stone blocks, dark night clouds, dark
+# Room 15: cluttered rock workshop with stairs and wooden scaffold
+L15LC2 left: cluttered workshop, dark wooden beams and iron stair railing, rough brown rock wall, dim light
+L15LC2 right: cluttered workshop, rough brown rock wall, dark wooden beams, dim reddish light
+L15LC3 left: cluttered workshop, rough brown rock wall, old machinery and a brass wheel, dusty earth floor, dim amber light
+L15LC3 right: cluttered workshop, rough brown rock wall, dark wooden beams, piles of brass junk, dusty floor, dim amber light
+L15NC2 left: cluttered workshop at night, dark wooden beams and iron stair railing, rough brown rock wall, very dark
+L15NC2 right: cluttered workshop at night, rough brown rock wall, dark wooden beams, very dark
+L15NC3 left: cluttered workshop at night, rough brown rock wall, old machinery and a brass wheel, dusty floor, dark
+L15NC3 right: cluttered workshop at night, rough brown rock wall, dark wooden beams, piles of brass junk, dark
+# Room 16: tavern with brass bar and red-curtained back room
+L16LC0 left: tavern, arched wooden window frame, ochre plaster wall, dark wooden beams overhead, grey stone tile floor, warm light
+L16LC0 right: tavern, brass shelves and rails, red curtain, bright lit window, grey stone tile floor, warm light
+L16LC1 left: tavern, stone fireplace with fire, wooden barrels, iron beams overhead, rough rock wall, warm firelight
+L16LC1 right: tavern, corrugated metal bar counter, brass lamps, rough ochre plaster wall, iron beams, warm light
+L16LC2 left: tavern, brass hanging lamps, shelves with jugs, dark wooden wall, warm dim light
+L16LC2 right: tavern, corrugated metal bar, brass stools, rough ochre plaster wall, red curtain, warm light
+L16LC3 left: tavern, rough ochre plaster wall, brass rail, iron floor grate, stone floor, warm light
+L16LC3 right: tavern, rough rock wall, brass brazier, stone steps, worn stone floor, warm firelight
+L16LC4 left: dark back room, rough black rock wall, red velvet drapes, very dark
+L16LC4 right: dark back room, red velvet drapes, green curtain, worn rug, very dark, warm lamp glow
+L16LC5 left: dark back room, red velvet drapes, rough dark rock wall, worn rug, very dark
+L16LC5 right: dark back room, red velvet drapes, dark rock wall, brass trim, very dark
+# Room 18: riveted brass workshop with iron grating floor
+L18LC0 left: workshop, rough ochre plaster wall, brass pipes along ceiling, iron grating floor, dim amber light
+L18LC0 right: workshop, riveted brass panels, wooden counter, iron grating floor, brass pipes, dim amber light
+L18LC1 left: dark workshop, riveted brass wall panels, wooden shelf with flasks, iron grating floor, very dark
+L18LC1 right: dark workshop, riveted brass wall, wooden barrel, iron grating floor, very dark
+L18LC2 left: dark workshop, riveted brass wall, wooden barrels, iron grating floor, hanging chains, dim light
+L18LC2 right: dark workshop, riveted brass wall, metal tank, iron grating floor, dim light
+# Room 19: wooden walkways over water, stone courtyard with spiked fence
+L19LC0 left: dark wooden shed, plank walkway, rusty water wheel, mossy rock, dim grey light
+L19LC0 right: wooden walkways and rope railings, mossy grey rock, wooden ladder, stormy grey sky
+L19LC1 left: wooden walkway over dark water, rope and brass railing, wooden barrels, shed with thatched roof, stormy grey sky
+L19LC1 right: wooden plank walkway, dark grey stone tower, mossy rock, stormy grey cloudy sky
+L19LC3 left: courtyard, grey stone block wall, iron spiked fence, wooden barrel, cobblestone ground, dim grey light
+L19LC3 right: courtyard, grey stone block wall, dark wooden beams, iron spiked fence, cobblestone ground, dim light
+L19LC4 left: dark passage, mossy grey rock wall, wooden pole, cobblestone ground, dim grey light
+L19LC4 right: dark passage, rough dark rock wall, wooden bridge with railing, stormy grey cloudy sky
+L19NC1 left: wooden walkway over dark water at night, brass railing, wooden barrels, very dark
+L19NC1 right: wooden plank walkway at night, dark stone tower, dark night clouds, very dark
+L19NC3 left: courtyard at night, grey stone block wall, iron spiked fence, cobblestone ground, dark
+L19NC3 right: courtyard at night, grey stone block wall, dark wooden beams, iron spiked fence, dark
+L19NC4 left: dark passage at night, mossy dark stone wall, cobblestone ground, very dark
+L19NC4 right: dark passage at night, rough dark rock wall, wooden pillar, very dark
+# Room 20: gothic observatory hall with brass telescope
+L20LC0 left: gothic hall, dark grey stone block wall, tall gothic windows, curved brass arch, grey star patterned floor, grey light
+L20LC0 right: gothic hall, dark grey stone block wall, brass ribs, wooden door, grey patterned tile floor, grey light
+L20LC1 both: gothic hall under tall gothic windows, dark grey stone block wall, brass ribs and gears, grey patterned tile floor, pale light beams
+L20LC2 left: gothic hall, brass curved arm, dark grey stone block wall, gothic window, grey patterned tile floor
+L20LC2 right: gothic hall, dark grey stone block wall, brass ribs, wooden door, grey patterned tile floor, grey light
+L20LC3 left: gothic hall, dark grey stone block wall, brass spike, grey patterned tile floor, grey light
+L20LC3 right: gothic hall, dark grey stone block wall, brass ribs, wooden door, grey patterned tile floor, grey light
+L20LC4 left: gothic hall, dark grey stone block wall, tall gothic windows, brass ribs, grey tile floor, pale light beams
+L20LC4 right: gothic hall, dark grey stone block wall, brass ribs, grey tile floor, pale light beams
+L20LC5 left: gothic hall, dark grey stone block wall, brass ribs, grey patterned tile floor, pale light beams
+L20LC5 right: gothic hall, dark grey stone block wall, iron gothic window tracery, brass ribs, grey patterned tile floor
+L20LC6 left: gothic hall, dark grey stone block wall, brass ribs, grey patterned tile floor, dim grey light
+L20LC6 right: gothic hall, dark grey stone block wall, brass pillar, grey patterned tile floor, dim grey light
+L20LC7 both: gothic hall seen from above, brass telescopes and rails, grey star patterned tile floor, dark stone block wall
+
+# Room 20: observatory tower at night, brass telescopes and orrery machinery, dark stone block walls
+L20NC0 left: tall dark observatory at night, brass telescope arm and gears, grey stone block wall with copper ribs, very dark
+L20NC0 right: tall dark observatory at night, brass telescope tube, iron grille panels, grey stone block wall with copper ribs, very dark
+L20NC1 left: tall round observatory at night, grey stone block wall, brass ribs and iron grille panels, dark tiled floor, very dark
+L20NC1 right: tall round observatory at night, curved brass telescope tubes and gears, grey stone block wall with iron grilles, dark
+L20NC2 left: tall observatory at night, curved brass machine arm with gears, dark stone block wall, dark tiled floor, very dark
+L20NC2 right: tall observatory at night, grey stone block wall, copper pilasters and iron grille panels, dark tiled floor, dim amber light
+L20NC3 left: tall observatory at night, brass telescope barrel and pointed bronze vane, dark stone block wall, dark tiled floor, very dark
+L20NC3 right: tall observatory at night, grey stone block wall, copper pilasters, iron grille panels, dark tiled floor, dim amber light
+L20NC4 left: round observatory at night, grey stone block wall with copper ribs, iron grilles, dark tiled floor, hazy, very dark
+L20NC4 right: round observatory at night, brass telescope tubes and gears, grey stone block wall with copper ribs, dark tiled floor
+L20NC5 left: tall observatory at night, grey stone block wall, copper pilasters, dark tiled floor, hazy dim amber light
+L20NC5 right: tall observatory at night, iron grille panels on grey stone block wall, copper ribs, large brass gear wheel, dark
+
+# Room 21: temple hall of green-grey stone blocks under glass and iron arches, stairs and banners
+L21LC0 left: temple hall under curved iron and glass arches, stormy grey sky through glass, mossy stone steps, pale stone tile floor
+L21LC0 right: temple hall under curved iron and glass arches, stormy grey sky through glass, mossy stone steps, iron railing, pale tile floor
+L21LC1 left: temple hall, dark grey stone block wall, gothic arched doorway, pale stone tile floor with dark stripes, grey daylight
+L21LC1 right: temple hall, wide mossy stone staircase, iron railing, glass wall with stormy grey cloudy sky, pale tile floor
+L21LC4 both: round temple sanctum, curved tiered stone benches, dark stone pillars with bronze flame bowls, large glass window, cracked flagstone floor
+L21LC5 left: temple hall, dark grey stone block wall, gothic arched door, pale stone tile floor with dark stripes, grey daylight
+L21LC5 right: temple hall, mossy stone staircase, iron railing, glass wall with grey cloudy sky, pale stone tile floor
+L21LC6 left: temple undercroft, pale stone balcony floor, dark stone wall with patterned plaster, wooden hull beams above, dim light
+L21LC6 right: temple undercroft, large mottled grey granite block wall, dark stone pillar, dim torchlight
+L21LC7 left: temple undercroft, pale stone balcony floor, dark stone wall with patterned plaster, wooden hull beams above, dim light
+L21LC7 right: temple undercroft, large mottled grey granite block wall, dark stone pillar, dim torchlight
+L21NC1 left: temple hall at night, dark stone block wall, gothic arched doorway, brown tile floor, warm dim amber light, dark
+L21NC1 right: temple hall at night, mossy stone staircase, iron railing, glass wall with dark night clouds, brown tile floor, dark
+L21NC2 left: temple hall at night, mossy stone steps, dark stone block wall, brown patterned tile floor, dim amber light
+L21NC2 right: temple hall at night, dark stone wall, curved iron rib, deep shadow, brown tile floor, very dark
+L21NC3 both: long temple hall at night under curved iron and glass arches, rows of tiered stone benches, brown tile floor, dark
+L21NC4 both: round temple sanctum at night, curved tiered stone benches, stone pillars with flame bowls, dark glass window, brown flagstone floor
+
+# Room 22: undercroft with torches, rock tunnel, and light well platform
+L22LC0 left: temple undercroft, pale stone balcony floor, dark stone wall with patterned plaster, wooden hull beams above, dim light
+L22LC0 right: temple undercroft, large mottled grey granite block wall, dark stone pillar, dim torchlight
+L22LC1 left: dark rock tunnel, rough brown brick wall in shadow, cobblestone floor, very dark
+L22LC1 right: dark rock tunnel, rough brown rock wall, cobblestone floor, faint pale light from an opening, very dark
+L22LC3 left: deep shaft, rough dark rock wall, iron railing, pale misty light from below, wooden beams
+L22LC3 right: deep shaft, rough dark rock wall, ornate iron railing with spikes, round wooden platform, pale misty light
+L22NC0 left: temple undercroft at night, pale stone balcony floor, dark stone wall with patterned plaster, wooden hull beams, dark
+L22NC0 right: temple undercroft at night, large mottled grey granite block wall, dark stone pillar, dim torchlight
+L22NC1 left: dark rock tunnel at night, rough brown brick wall in shadow, cobblestone floor, very dark
+L22NC1 right: dark rock tunnel at night, rough brown rock wall, cobblestone floor, faint pale light from an opening, very dark
+L22NC3 left: deep shaft at night, rough dark rock wall, iron railing, pale misty light from below, wooden beams, dark
+L22NC3 right: deep shaft at night, rough dark rock wall, ornate iron railing with spikes, round wooden platform, dark
+
+# Room 23: cavern courtyard with brass fountain, rock walls and ochre house fronts
+L23LC0 left: dark cavern courtyard, large grey rock boulders, rough rock wall, irregular grey flagstone floor, dim light
+L23LC0 right: dark cavern courtyard, rough grey rock pillar, brass fountain basin rim, irregular grey flagstone floor, dim light
+L23LC1 left: dark cavern courtyard, rough ochre plaster house wall, overhanging rock ledge, irregular grey flagstone floor, dim light
+L23LC1 right: dark cavern courtyard, brass fountain basin with curved arms, dark rock boulders, irregular flagstone floor
+L23LC2 left: cavern courtyard, rough grey rock boulder, ornate house front with gothic windows and mosaic, grey flagstone floor
+L23LC2 right: cavern courtyard, rough ochre plaster wall, dark rock overhang, irregular grey flagstone floor, dim light
+L23NC0 left: dark cavern courtyard at night, large rock boulders, rough rock wall, grey flagstone floor, very dark
+L23NC0 right: dark cavern courtyard at night, rough rock pillar, brass fountain basin rim, grey flagstone floor, very dark
+L23NC1 left: dark cavern courtyard at night, rough ochre plaster house wall, wall torch, grey flagstone floor, dark
+L23NC1 right: dark cavern courtyard at night, brass fountain basin with curved arms, dark rock boulders, flagstone floor, very dark
+L23NC2 left: cavern courtyard at night, dark rock boulder, ornate house front with lit gothic windows, grey flagstone floor, dark
+L23NC2 right: cavern courtyard at night, rough ochre plaster wall, wall lamp, dark rock overhang, grey flagstone floor, dark
+
+# Room 24: infirmary with rough plaster vault, brass bed frames, laboratory
+L24LC0 left: infirmary, rough beige plaster vaulted wall, brass bed frame, pale stone tile floor, warm lamplight
+L24LC0 right: infirmary, tall curved brass arches and window frame, dark glass, pale stone tile floor, sunlight patches
+L24LC1 left: round laboratory, rough brown plaster wall, iron ribs, terracotta tile floor, warm dim light
+L24LC1 right: round laboratory, curved workbench with glass flasks, rough brown plaster wall, iron pipe, terracotta tile floor
+L24LC2 left: infirmary, rough brown plaster wall, brass pipe, brass bed frame, grey stone tile floor, warm lamplight
+L24LC2 right: infirmary, grey stone tile floor, pale stone block wall, shadowed doorway, warm light
+
+# Room 25: scholar's round room under iron truss beams, circular mosaic floor
+L25LC0 left: round study, dark iron grille screen, rough brown plaster wall, iron truss beam above, circular mosaic stone floor
+L25LC0 right: round study, wooden shelves with clutter, rough brown plaster wall, iron truss beam above, circular mosaic floor
+L25LC1 left: round study, wooden bookshelves with books and instruments, iron truss beams above, mosaic stone floor, warm light
+L25LC1 right: round study, iron grille cage, rough brown plaster wall, iron truss beams, circular mosaic stone floor
+L25LC2 left: round study, rough dark plaster wall, iron truss beam above, circular mosaic stone floor, dim light
+L25LC2 right: round study, grey hanging curtain, rough dark plaster wall, iron truss beam above, mosaic stone floor
+
+# Room 26: cluttered dark workshop with wooden scaffolding and cobwebs
+L26LC0 left: dark workshop, dark wooden scaffold posts, wooden workbench, rough brown wall, dirty orange stone floor
+L26LC0 right: dark workshop, dark wooden scaffold posts and beams, wooden shelves with books, cobwebs, dirty orange stone floor
+L26LC1 left: dark workshop, wooden scaffold posts and beams, cobwebs, wooden workbench, dirty orange stone floor, dim light
+L26LC1 right: dark workshop, thick dark wooden scaffold post, wooden shelves with books, cobwebs, dirty orange stone floor
+
+# Room 27: council hall with stone block walls, brass panels, stained glass, red chairs
+L27LC0 left: council hall, grey stone block wall, carved stone relief panels in brass frames, dark iron ribs, stone tile floor
+L27LC0 right: council hall, grey stone block wall, dark iron ribs, brass framed panels, carved stone tile floor, light shafts
+L27LC1 left: council hall, grey stone block wall, tall blue stained glass window, dark iron ribs, carved stone tile floor
+L27LC1 right: council hall, grey stone block wall, tall stained glass window, dark iron ribs, brass railing, stone tile floor
+L27LC2 left: council hall, carved stone relief panels in brass frames, grey stone block wall, red chair, stone tile floor
+L27LC2 right: council hall, dark stone block wall, dark iron rib, deep shadow, carved stone tile floor
+L27LC3 left: council hall, stone staircase with iron railing, grey stone block wall, blue stained glass above, stone tile floor
+L27LC3 right: council hall, carved stone relief panels with brass lamps, blue stained glass window above, dark iron ribs, tile floor
+L27LC4 left: council hall, worn stone staircase, ornate iron stair railing, grey stone block wall
+L27LC4 right: council hall, carved stone relief panel in brass frame, grey stone block wall, dark iron rib, stone tile floor
+L27LC5 left: council hall, grey stone block wall, dark iron rib, carved panel in brass frame, stone tile floor
+L27LC5 right: council hall, grey stone block wall, dark iron ribs, red chair with brass back, stone tile floor
+L27LC6 left: council hall, carved stone relief panel in brass frame, brass hanging lamp, grey stone block wall, stone tile floor
+L27LC6 right: council hall, worn stone staircase, ornate iron stair railing, grey stone block wall
+L27NC0 left: council hall at night, grey stone block wall, carved panels in brass frames, dark iron ribs, stone tile floor, dark
+L27NC0 right: council hall at night, grey stone block wall, dark iron ribs, brass framed panels, carved stone tile floor, dark
+L27NC2 left: council hall at night, carved stone relief panels in brass frames, grey stone block wall, stone tile floor, dark
+L27NC2 right: council hall at night, dark stone block wall, dark iron rib, deep shadow, carved stone tile floor, very dark
+L27NC4 left: council hall at night, worn stone staircase, ornate iron stair railing, dark stone block wall, dark
+L27NC4 right: council hall at night, carved stone relief panel in brass frame, grey stone block wall, dark iron rib, dark
+L27NC5 left: council hall at night, grey stone block wall, dark iron rib, carved panel in brass frame, stone tile floor, dark
+L27NC5 right: council hall at night, dark wooden panelled wall, red drapery, stone tile floor, warm dim light
+L27NC6 left: council hall at night, carved stone relief panel in brass frame, brass hanging lamp, grey stone block wall, dark
+L27NC6 right: council hall at night, worn stone staircase, ornate iron stair railing, glowing brass lamp, dark
+
+# Room 28: wooden library with bookshelves and parquet floor
+L28LC0 left: old library, tall wooden bookshelves with books, wooden ladder, rough brown plaster wall, parquet floor, warm dim light
+L28LC0 right: old library, rough brown plaster wall, iron stove, curved iron rib, wooden parquet floor, warm dim light
+L28LC1 left: vaulted library, wooden bookshelves with books, dark wooden reading desk, parquet floor, warm dim light
+L28LC1 right: vaulted library, tall wooden bookshelves with books, wooden ladder, long wooden bench, parquet floor
+L28LC2 left: old library, wooden bookshelves with books, long dark wooden reading desk, warm dim light
+L28LC2 right: old library, wooden bookshelves with books, brass reading stand, polished wooden desk, warm dim light
+
+# Room 29: dark attic room with brown plaster walls and slanted iron beams
+L29LC1 left: dark attic room, rough red-brown plaster wall, wooden cabinet, straw-covered floor, very dim warm light
+L29LC1 right: dark attic room, slanted dark iron and wooden roof beams, rough brown plaster wall, straw floor, dim light
+
+# Room 30: flooded green cave with stalagmites, pipes and iron walkways
+L30LC0 left: misty green cave, rough mossy rock wall, old metal pipes along the rock, pale stalagmites, green water, dim greenish fog
+L30LC0 right: misty green cave, dark rough rock wall, broken iron railing, mossy rock ledge, green water mist, dim light
+L30LC1 left: misty green cave, rough grey-green rock wall, thick metal pipes bundled along the rock, pale stalagmites, green fog
+L30LC1 right: dark green cave, rough mossy rock wall in deep shadow, green water and mist below, very dim light
+L30LC2 left: misty green cave, rough mossy rock wall, tall pale stalagmites rising from green water, soft green fog
+L30LC2 right: misty green cave, rough mossy rock wall, a metal pipe high on the rock, pale stalagmites, green water
+L30LC3 left: dim green cave, rough mossy rock wall, a hanging cable, bent iron railing, mossy rock floor, green fog
+L30LC3 right: dim green cave, rough mossy rock wall, broken iron railings, a dark stalagmite, mossy ground, green mist
+L30LC4 left: dark cave, rough grey rock wall, a small oil lamp glowing on the rock, iron stairway railing, misty water below
+L30LC4 right: dark cave, rough grey rock wall, a glowing oil lamp, curved black iron pipes, misty green water below
+L30LC5 left: brown cave, rough rock wall, tall wooden posts and beams, iron chain, rusty walkway over green water
+L30LC5 right: dark brown cave, rough shadowed rock wall, iron stair railing, wooden plank walkway, dim warm lamp light
+
+# Room 31: underground cave dwelling with wooden pillars, lanterns, barrels and green pool
+L31LC0 left: warm-lit cave, rough ochre rock wall, a thick wooden pillar, hanging lantern, cracked earthen floor
+L31LC0 right: warm-lit cave, rough ochre rock wall, stacked barrels, wooden planks, cracked earthen floor, dim amber light
+L31LC1 left: cave with green pool, rough ochre rock wall, rusty plank walkway, wooden pillar, green water, amber lamp light
+L31LC1 right: cave with green pool, rough ochre rock wall, a thick twisted wooden pillar, hanging chain, rope railing, green water
+L31LC2 left: cave with green pool, rough ochre rock wall, rope and post railing, rusty planks, green water, dim amber light
+L31LC2 right: cave with green pool, rough ochre rock wall, rusty barrels, tall wooden poles, green water, lamp on a post
+L31LC3 left: warm-lit cave, rough ochre rock wall, thick wooden pillar, metal pipes, green water edge, barrels
+L31LC3 right: warm-lit cave, rough ochre rock wall, curved wooden beam, stacked barrels, cracked earthen floor, amber light
+L31LC4 left: warm-lit cave, rough ochre rock wall, a thick wooden trunk pillar, rusty barrel, cracked earthen floor
+L31LC4 right: warm-lit cave, rough ochre rock wall, a thick wooden trunk pillar, hanging chain, barrels, cracked earthen floor
+
+# Room 32: domed prison cellar with cages, chains and lanterns
+L32LC0 left: dark domed cave, rough grey rock wall, curved wooden ribs overhead, tall iron bar cages, dirt floor, dim lamp light
+L32LC0 right: dark domed cave, rough grey rock wall, dark archway, woven wicker baskets, dirt floor, dim light
+L32LC1 left: dark domed cellar, grey plaster wall, tall brass bar cages, curved wooden ribs, gravel floor, dim light
+L32LC1 right: dark domed cellar, grey plaster wall, tall curved brass bar cage, gravel floor, dim amber light
+L32LC2 left: dark round dungeon, grey stone block wall, hanging iron chains with shackles, curved wooden ribs, dark stone floor
+L32LC2 right: dark round dungeon, grey stone block wall, curved wooden ribs, hanging iron chain, barred shadows on the floor
+L32LC3 left: dark round dungeon, grey stone block wall, a hanging iron chain, glowing lantern, curved ribs, dark stone floor
+L32LC3 right: dark round dungeon, grey stone block wall, hanging chains, round porthole window, curved wooden ribs, dark floor
+
+# Room 34: round rusty throne chamber under barbed wire web
+L34LC0 left: round chamber, dark brown stone block wall, rusty riveted iron floor, tangled barbed wire overhead, dim red light
+L34LC0 right: round chamber, dark stone block wall, barbed wire mesh overhead, rusty riveted iron floor, wooden barrels
+L34LC1 left: round chamber, dark brown stone block wall, rusty pipes, wooden barrels, tangled barbed wire overhead, riveted iron floor
+L34LC1 right: round chamber, dark brown stone block wall, rusty pipes, barrels and crates, barbed wire overhead, riveted iron floor
+
+# Room 35: sunken greenish cavern with rusted wreckage, chains and arched iron frames
+L35LC0 left: murky green cavern, rough grey-green rock wall, a hanging iron chain, sandy floor, dim green haze
+L35LC0 right: murky green cavern, rough green rock wall, tall rusty pipes, iron chains, sandy floor with debris, dim haze
+L35LC1 left: murky green cavern, rough mossy rock wall close up, dark shadow, sandy floor, dim green haze
+L35LC1 right: murky green cavern, large rough rock boulder, a rusty barrel on a chain, sandy floor, green haze
+L35LC2 left: murky green cavern, rusty iron poles and beams, broken wreckage, sandy floor, dim green haze
+L35LC2 right: murky green cavern, broken rusty iron stairway, wicker baskets, scattered wreckage, sandy floor, green haze
+L35LC3 left: murky green cavern, heavy iron chain, rusty wheel frames, debris on sandy ground, dim green haze
+L35LC3 right: murky green cavern, rusty iron lattice tower, girders, sandy floor, dim green haze
+L35LC5 left: dark green tunnel, rough rock wall, curved rusty iron ribs, broken wicker baskets, sandy floor, dim haze
+L35LC5 right: dark green tunnel, rough rock wall, a heavy hanging iron chain, curved rusty ribs, sandy floor, very dim
+L35LC6 left: dark green tunnel, rough rippled rock wall, curved rusty iron arch ribs, sandy floor, dim green haze
+L35LC6 right: dark green tunnel, rough rippled rock wall, curved rusty iron ribs, wicker baskets, sandy floor, dim haze
+L35LC7 left: dark green tunnel, rough rock wall in shadow, curved rusty iron ribs, sandy floor, dim green haze
+L35LC7 right: dark green tunnel, rough rock wall, curved rusty iron ribs, broken wicker basket, sandy floor, dim haze
+
+# Room 36: brick tower top with giant gear wheels above a grey sea and dead forest
+L36LC0 left: dark brick tower room, gothic arched windows, grey stormy daylight outside, iron stair railing, very dark shadow
+L36LC0 right: dark brick tower room, round window with giant iron gear wheel, grey stormy sky, iron railing, plank floor
+L36LC1 left: tower top, huge rusty toothed gear wheel, iron girders, dark brick parapet, grey sea, grey cloudy sky
+L36LC1 right: tower top, huge rusty toothed gear wheel, grey sea below, dark rocky cliffs, grey cloudy sky, brick parapet
+L36LC2 left: tower top, spiked rusty iron wheel, iron girder walkway, grey cloudy sky, dark brick walls below
+L36LC2 right: tower top, dark brick tower wall, rusty iron girders, grey sea and rocky cliffs far below, grey sky
+L36LC3 left: tower top, dark brick tower wall, rusty iron lattice, spiked iron wheel, grey cloudy sky
+L36LC3 right: tower top, rusty iron gear and heavy chains, dead forest far below, misty grey hills, dark cloudy sky
+L36LC4 left: tower top, dark brick parapet, rusty iron girders, steep drop, grey misty sky
+L36LC4 right: tower top, huge rusty toothed gear wheel, broken wooden beams, distant machinery, grey cloudy sky
+L36LC6 left: dark brick tower room, gothic arched windows with grey light, round dark iron frame, grey stone tile floor
+L36LC6 right: dark brick tower room, round iron frame, barred round doorway, dark wooden ceiling beams, grey stone tile floor
+L36LC7 left: tower top, rusty iron lattice framework, spiked iron wheel, grey stormy sea, white and grey stormy clouds
+L36LC7 right: tower top, curved rusty iron arch, brick parapet, grey sea, bright stormy grey clouds
+L36NC0 left: brick tower room at night, gothic arched windows, dark night sky, wooden stairs, warm amber lamp light
+L36NC0 right: brick tower room at night, round window with giant iron gear wheel, iron railing, dark sky, warm dim light
+L36NC1 left: tower top at night, huge rusty gear wheel, iron girders, dark brick parapet, dark sea, very dark
+L36NC1 right: tower top at night, huge rusty toothed gear wheel, dark grey sea, rocky cliffs, dark night clouds
+L36NC2 left: tower top at night, spiked rusty iron wheel, iron girder walkway, dark night sky, very dark
+L36NC2 right: tower top at night, dark brick tower wall, rusty iron girders, dark sea far below, very dark
+L36NC3 left: tower top at night, dark brick tower wall, rusty iron lattice, dark night clouds, very dark
+L36NC3 right: tower top at night, rusty iron gear with heavy chains, dead forest far below, dark misty hills, very dark
+L36NC6 left: brick tower room at night, gothic arched windows, round dark iron frame, warm amber light, stone tile floor
+L36NC6 right: brick tower room at night, round dark iron frame, wall torch, dark wooden ceiling beams, stone tile floor
+L36NC7 left: tower top at night, rusty iron lattice framework, spiked iron wheel, dark stormy clouds, very dark
+L36NC7 right: tower top at night, curved rusty iron arch, brick parapet, dark sea, dark grey night clouds
+
+# Room 37: dark cave lake with giant rib bones
+L37LC0 left: dark cave lake, rough black rock wall, dark still water with reflections, very dim grey light
+L37LC0 right: dark cave lake, rough black rock wall, dead twisted roots, dark still water, very dim grey light
+
+# Room 38: jungle with giant trees, vines, ferns and rope bridges
+L38LC0 left: cave mouth, rough grey rock wall, large boulders, pale gravel floor, soft grey daylight
+L38LC0 right: cave mouth, rough grey rock wall, large mossy boulders, pale gravel floor, soft grey daylight
+L38LC1 left: dense jungle, broad green leaves, curling brown root, hanging vines, ferns, misty green light
+L38LC1 right: dense jungle, hanging vines, green leafy branches, ferns, dark tree trunks, misty sunlight
+L38LC2 left: dense jungle, twisted brown roots and vines, dark green palm leaves, ferns, misty green light
+L38LC2 right: dense jungle, long dark palm fronds, hanging vines, ferns, twisted roots, misty green light
+L38LC3 left: dense jungle, striped brown tree trunk, hanging vines, ferns, warm misty light
+L38LC3 right: dense jungle, thick gnarled tree trunk, mossy boulder, ferns, leafy canopy, warm misty light
+L38LC4 left: dense jungle, thick green leafy foliage, hanging vines, misty green light
+L38LC4 right: dense jungle, large curved tree trunk, hanging vines, leaves, misty green light
+L38LC5 left: dense jungle, broad dark green leaves, hanging vines, mossy ground, misty light
+L38LC5 right: dense jungle, broken dead tree trunk, ferns, misty sunbeams, green haze
+L38LC6 left: misty jungle, hanging vines, green leaves, ferns, misty water, soft green light
+L38LC6 right: misty jungle, tall pale rock column, hanging vines, rocks in shallow water, misty light
+L38LC7 left: misty jungle, overhanging leafy branches, a wooden rope bridge, giant tree, ferns, misty green light
+L38LC7 right: misty jungle, long dark palm fronds, wooden rope bridge, ferns, misty green light
+
+# Room 39: hollow giant tree dwelling and jungle bridges
+L39LC0 left: inside a hollow tree, rough brown bark wall, round openings onto green jungle, dim warm light
+L39LC0 right: inside a hollow tree, rough brown bark wall, shaft of light, clay pots, dim warm light
+L39LC1 left: inside a hollow tree, rough brown bark wall, pale wooden poles, wooden plank ramp, dim warm light
+L39LC1 right: inside a hollow tree, rough brown bark wall, wooden spikes jutting out, dim warm light
+L39LC2 left: misty jungle, green leaves, ferns, wooden plank rope bridge, hanging vines, misty teal light
+L39LC2 right: misty jungle, twisted striped tree trunk, hanging vines, ferns, misty teal light
+
+# Room 40: dark burnt hall with fallen beams and glowing embers
+L40NC0 left: dark ruined hall at night, scorched dark wall, charred wooden posts, grey smoke, very dark
+L40NC0 right: dark ruined hall at night, scorched dark wall, charred beam, pale grey smoky light, very dark
+L40NC2 left: dark ruined hall at night, charred wall, shafts of grey smoky light, broken beams, very dark
+L40NC2 right: dark ruined hall at night, huge charred wooden beam, glowing orange embers, smoke, very dark
+L40NC3 left: dark ruined hall at night, grey cracked stone floor, charred wooden beams, rubble, very dark
+L40NC3 right: dark ruined hall at night, scorched rock, glowing orange embers and sparks, charred debris, very dark
+L40NC4 left: dark ruined hall at night, grey cracked stone floor, charred wall, smoky light, very dark
+L40NC4 right: dark ruined hall at night, grey cracked stone floor, charred rubble, dim light from a small window, very dark
+
+# Room 41: dark temple of carved bronze slabs over glowing lava
+L41LC0 left: dark underground temple, carved bronze wall with a round engraved disc, angled bronze pillars, warm orange glow, very dark
+L41LC0 right: dark underground temple, tilted carved bronze slabs with engraved glyphs, glowing red lava cracks, dark rock, orange light
+L41LC1 left: dark underground temple, tall carved bronze slab with engraved glyphs, bronze cone, dark rock wall, orange lava glow
+L41LC1 right: dark underground temple, glowing molten lava pool, tilted bronze slab, dark brown rock wall, warm orange light
+# Room 42: dark stone ruins below a tower on a volcanic peak
+L42LC0 left: dark ruined hall, tall weathered grey stone pillar, cracked grey stone wall, dark rubble floor, dim greenish light
+L42LC0 right: dark ruined hall, weathered grey stone pillar, dark red wall hanging, cracked stone floor, dim light, very dark
+L42LC3 left: dark volcanic peak, jagged grey rock slope, billowing grey smoke clouds, black sky, faint red glow
+L42LC3 right: dark volcanic peak, jagged grey rock slope, billowing grey smoke clouds, black sky, ruined tower walls
+L42LC5 left: dark ruined hall, broken carved stone blocks, cracked grey stone wall, dark dusty stone floor, dim light
+L42LC5 right: dark ruined hall, broken carved stone blocks with glowing orange glyphs, cracked grey stone wall, dark dusty floor
+# Room 43: glowing carved stone gate crackling with white energy, at night
+L43NC0 left: dark stone passage at night, crackling white energy arcs, jagged grey rock wall, cracked stone floor, bright white glow
+L43NC0 right: dark stone passage at night, crackling white energy arcs, tall stone pillar, glowing white lightning, cracked stone floor
+L43NC4 left: carved pale stone wall with engraved circuit-like patterns, crackling white energy, dusty rock floor, bright white glow
+L43NC4 right: carved pale stone wall with engraved patterns, crackling white energy, dusty rock floor with small stones, bright glow
+# Room 44: bronze maze with red glowing channels in a lava cavern, at night
+L44NC0 left: dark lava cavern at night, dark carved bronze slab, glowing orange molten rock wall, very dark red light
+L44NC0 right: dark lava cavern at night, carved bronze wall, glowing orange molten rock wall, bronze cone, red light
+L44NC1 left: dark lava cavern at night, low bronze maze walls with glowing red channels, glowing orange rock wall, red light
+L44NC1 right: dark lava cavern at night, low bronze maze walls with glowing red channels, carved bronze slab, brown rock floor
+L44NC2 left: dark lava cavern at night, curved bronze maze walls with glowing red edges, glowing orange molten rock wall, red light
+L44NC2 right: dark lava cavern at night, curved bronze maze walls with glowing red edges, molten rock wall, brown rock floor
+L44NC3 left: dark lava cavern at night, bronze maze walls with glowing red edges, glowing orange lava stream, molten rock wall
+L44NC3 right: dark lava cavern at night, bronze maze walls with glowing red edges, glowing orange molten rock wall, brown rock boulder
+L44NC4 left: dark lava cavern at night, glowing orange lava stream, bronze maze walls with red edges, molten rock wall
+L44NC4 right: dark lava cavern at night, curved bronze maze walls with glowing red edges, glowing orange molten rock wall, red light
+L44NC5 left: dark lava cavern at night, carved bronze wall with a round engraved disc, bronze cone, dark red light
+L44NC5 right: dark lava cavern at night, tilted carved bronze slab with glyphs, glowing orange molten rock wall, red light
+# Room 45: alchemist workshop with a brass winch, rough plaster walls and iron stairs
+L45LC0 left: dim stone workshop, iron stair railing, rough grey plaster wall, iron girder ceiling, dark cobbled floor, dim yellow light
+L45LC0 right: dim stone workshop, rough grey plaster wall, wooden shelves with glass flasks and jars, iron girder ceiling, dark cobbled floor
+L45LC1 left: dim stone workshop, wooden shelves with glass flasks and bottles, rough grey plaster wall, dark cobbled floor, dim yellow light
+L45LC1 right: dim stone workshop, iron staircase with railing, rough grey plaster wall, iron girder ceiling, dark cobbled floor
+# Room 46: rusty iron stairways and gratings in a deep rock shaft
+L46LC0 left: deep dark shaft, dark grey stone block wall, rusty iron pipes and hanging cables, rusty wooden platform, dim light
+L46LC0 right: deep dark shaft, rough dark grey rock wall, hanging rusty cables, rusty iron stairway, dim light
+L46LC1 left: deep dark rock shaft, rough grey rock wall, rusty wooden stairway with railing, dark chasm, dim light
+L46LC1 right: deep dark rock shaft, rough grey rock wall, rusty iron stairway, hanging rusty cables, dim light
+L46LC2 left: deep dark rock shaft, rough grey rock wall, rusty iron walkway with metal railing, dim light
+L46LC2 right: deep dark rock shaft, rusty wooden stairway with metal handrail, rough grey rock wall, dim light
+L46LC3 left: deep dark rock shaft, rusty iron scaffold girders and mesh, rough grey rock wall, dim light
+L46LC3 right: deep dark rock shaft, rusty iron stairway with railing, rough grey rock boulders, hanging chain, dim light
+L46LC4 left: narrow dark rock crevice, rough grey rock wall, hanging rusty cable, dim light
+L46LC4 right: narrow dark rock crevice, rough grey rock wall, hanging rusty cables, dim light
+L46LC5 left: dark rock cave, rough brown rock wall, rusty chain, rusty iron grating floor, dim light
+L46LC5 right: dark rock cave, rough brown rock wall, hanging rusty chains, rusty iron grating floor, dim light
+L46LC6 both: dark rock cave, rough grey lumpy rock walls and boulders, deep shadow, dim light
+L46LC7 left: deep dark shaft, dark grey stone block wall, hanging rusty pipes and cables, rough rock below, dim light
+L46LC7 right: deep dark shaft, dark grey stone block wall, rusty iron ladder, rusty wooden stairway, dim light
+L46NC0 left: deep shaft at night, dark grey stone block wall, rusty pipes and hanging cables, very dark
+L46NC0 right: deep shaft at night, rough dark rock wall, hanging rusty cables, rusty wooden stairway, very dark
+L46NC1 left: deep rock shaft at night, rough dark rock wall, rusty wooden stairway, very dark
+L46NC1 right: deep rock shaft at night, rough dark rock wall, rusty iron stairway with railing, very dark
+L46NC3 left: deep rock shaft at night, rusty iron scaffold girders and mesh, rough dark rock wall, very dark
+L46NC3 right: deep rock shaft at night, rusty iron stairway with railing, rough dark rock, deep shadow, very dark
+L46NC4 left: narrow rock crevice at night, rough dark brown rock wall, hanging rusty cable, very dark
+L46NC4 right: narrow rock crevice at night, rough dark brown rock wall, hanging rusty cables, very dark
+L46NC5 left: rock cave at night, rough dark brown rock wall, rusty chain, rusty iron grating floor, very dark
+L46NC5 right: rock cave at night, rough dark brown rock wall, hanging rusty chains, iron wall lamp, rusty grating floor, dark
+L46NC6 both: rock cave at night, rough dark brown lumpy rock walls and boulders, deep shadow, very dark
+L46NC7 left: deep shaft at night, dark grey stone block wall, hanging rusty pipes and cables, rough rock below, very dark
+L46NC7 right: deep shaft at night, dark grey stone block wall, rusty iron ladder, rusty wooden stairway, very dark
+# Room 48: harbour quay with brass railings, timber-framed walls and moored ships
+L48LC0 left: harbour quay, weathered stone wall, brass railing, wooden boardwalk, stormy grey cloudy sky, desaturated
+L48LC0 right: harbour quay, timber-framed weathered stone wall with dark beams, wooden deck, stormy grey sky, desaturated
+L48LC1 left: harbour, weathered stone walls, wooden jetty with brass railing, dark green water, stormy grey sky
+L48LC1 right: harbour, tall timber-framed weathered stone wall, dark iron pillar, dark green water, overcast light
+L48LC2 left: harbour at dusk, ship masts and rigging, distant dark stone buildings, dark water, stormy grey clouds
+L48LC2 right: harbour, wooden pier with brass railing, dark stone wall, distant brass cranes, stormy grey clouds
+L48LC3 left: harbour quay, brass hanging scales, wooden barrels, brass railing, stormy grey sky over the sea
+L48LC3 right: harbour quay, dark riveted ship hull, brass porthole, wooden boardwalk, dark water, overcast light
+L48NC1 left: harbour at night, weathered stone walls, wooden jetty with brass railing, dark green water, very dark
+L48NC1 right: harbour at night, tall timber-framed dark stone wall, dark iron pillar, dark water, very dark
+L48NC2 left: harbour at night, ship masts and rigging, distant dark buildings with lanterns, dark water, dark night clouds
+L48NC2 right: harbour at night, wooden pier with brass railing, dark stone wall, warm lanterns, dark night clouds
+L48NC3 left: harbour quay at night, brass hanging scales, wooden barrels, brass railing, dark water, very dark
+L48NC3 right: harbour quay at night, dark riveted ship hull, brass porthole, wooden boardwalk, dark water, warm lamp glow
+# Room 49: cobbled street between dark stone houses and a tower, under a cliff
+L49LC0 left: cobbled street, dark stone block wall, timber doorway beams, rough grey rock, dim light
+L49LC0 right: cobbled street, grey stone block house with tiled roof, distant grey cliff, cloudy sky, desaturated
+L49LC1 left: cobbled square, weathered stone house with wooden door, stone steps, stormy grey cloudy sky, desaturated
+L49LC1 right: cobbled square, dark jagged rock cliff, grey rubble stones, stormy grey clouds, desaturated
+L49LC2 left: narrow cobbled alley, dark stone block wall, wooden beams, brass-trimmed wooden cabinet, dim light
+L49LC2 right: narrow cobbled alley, weathered plastered stone house wall, wooden door, cobblestone floor, dim light
+L49LC3 left: narrow street, tall dark stone block wall with iron beams, rough ochre plaster, flagstone floor, dark
+L49LC3 right: narrow street, tall dark stone block wall, iron beams, flagstone floor, deep shadow, dark
+L49NC1 left: cobbled square at night, dark stone house with wooden door, wooden fence, dark night clouds, very dark
+L49NC1 right: cobbled square at night, dark rock cliff, rubble stones, flickering torch, dark night clouds
+L49NC3 left: narrow street at night, rough ochre plaster wall, dark stone block wall with iron beams, very dark
+L49NC3 right: narrow street at night, tall dark stone block wall, iron pipes on the ground, very dark
+L49NC5 left: dark street at night, dark stone block wall, iron beams overhead, wooden post with a skull, very dark
+L49NC5 right: dark street at night, dark stone block wall, rough rock, cobblestone floor, very dark
+# Room 51: ruined stone terraces around a glowing red pit, at night
+L51NC2 left: ruined stone terraces at night, cracked grey stone slabs, glowing red pit edge, dark night sky, very dark
+L51NC2 right: ruined stone terraces at night, cracked grey stone slabs, twisted dark iron railings, broken arches, very dark
+L51NC4 left: ruined stone terraces at night, cracked grey stone slabs, glowing red pit, stone stairs, very dark
+L51NC4 right: ruined stone terraces at night, dark stone block wall, cracked stone slabs, very dark
+L51NC6 left: overgrown ruins at night, dark mossy stone, tangled roots, cracked stone floor, very dark
+L51NC6 right: overgrown ruins at night, mossy rock, glowing yellow window, tangled roots, very dark
+# Room 52: candlelit sorcerer's den, rough ochre plaster walls and framed parchments
+L52LC0 left: dim vaulted room, rough ochre plaster wall, hanging iron chain, tall bronze lamp stand, cracked flagstone floor, warm light
+L52LC0 right: dim vaulted room, rough ochre plaster wall, iron-banded wooden chest, cracked flagstone floor, warm candlelight
+L52LC1 left: dim vaulted room, rough ochre plaster wall, iron pipes, brass pots and urns, cracked flagstone floor, warm light
+L52LC1 right: dim vaulted room, rough ochre plaster wall, hanging heavy iron chain, cracked flagstone floor, warm candlelight
+L52LC3 left: dim vaulted room, rough ochre plaster wall, iron wall sconce with candle, cracked flagstone floor, warm light
+L52LC3 right: dim vaulted room, rough ochre plaster wall, brass oil lamp, scattered papers, cracked flagstone floor, warm light
+L52LC4 left: dim vaulted room, rough grey plaster wall, hanging iron chain, cracked flagstone floor, dim warm light
+L52LC4 right: dim vaulted room, rough grey plaster wall, brass buckets, hanging iron chain, cracked flagstone floor, warm light
+L52LC5 left: dim vaulted room, rough ochre plaster wall, brass cylinders and bottles, cracked flagstone floor, warm light
+L52LC5 right: dim vaulted room, rough ochre plaster wall, brass oil lamp, wooden crate, cracked flagstone floor, warm candlelight

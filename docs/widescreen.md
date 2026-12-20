@@ -120,7 +120,10 @@ $PY tools/extension_build.py tools/extension_recipes.txt /tmp/ext bin/game/exten
   `DKE_NIGHT`, `DKE_EXTSHOTS`), and puts back `DKEGAME.CFG` after.
 - `run` finds each room's floor height (`--findfloor` below), then
   reprojects and inpaints each shot with seeds 1, 2 and 3, or only seed 1
-  when other cameras rebuild 90% of its bands. It runs as a macOS
+  when other cameras rebuild 90% of its bands. A shot they rebuild less
+  than 10% of is drawn at strength 1.0 from its own prompts (see
+  "Invented bands" below), and skipped while it has none; the others use
+  the shared prompt at 0.6. It runs as a macOS
   background task (`taskpolicy -b`; `nice 19` elsewhere) with numpy and
   torch on 2 threads; `--fast` runs at normal priority.
 - CLIP (`openai/clip-vit-large-patch14`) puts each shot's seeds in order:
@@ -265,14 +268,59 @@ with Z 0:
 Six of the bedroom's seven shots are under 50% (camera 6 has no depth).
 So about half the shots are like the bedroom, where reprojection does
 most of the work. The other half are like room 10: their bands would be
-SDXL's alone, and need at least a prompt of their own (outdoors, the
-city, the sewers) to be worth showing. A shot left out of the pack shows
+SDXL's alone, and need a prompt of their own to be worth showing (see
+"Invented bands" below). A shot left out of the pack shows
 black bands, so the pack can hold only the shots that hold up.
 
 Time: a shot with three SDXL seeds takes about 125 s at normal priority
 and 220 s as a background task, on an Apple M-series Mac (CPU 20% on
 average; the GPU does the work). The whole game is about 12 hours at
 normal priority, or 20 hours in the background.
+
+### Invented bands: a prompt per shot
+
+The first full run used one prompt for every shot (`PROMPT` in
+`tools/inpaint.py`: "dark fantasy interior, rough plastered stone
+walls ...") at strength 0.6. Where nothing is rebuilt, every band came out
+as the same vertical slab of rough stone, whatever the room held: at 0.6
+SDXL keeps the shape of LaMa's smear and only changes its surface, and
+the words give it nothing but stone. Sanitarium avoided this by writing
+the words for each of its 28 shots, often for each side.
+
+`tools/extension_prompts.txt` does the same here. One line per side:
+
+```
+L09LC0 left: dark cellar, rough mossy rock wall, an iron wall lamp, worn flagstone floor, dim greenish light
+L09LC0 right: dark cellar, rough mossy rock wall, a brass oil lamp, a wooden chest with iron bands, worn flagstone floor
+```
+
+A shot with lines there has each band redrawn on its own: a crop of the
+band and 256 original columns, with that side's words. Tested on eight
+shots of rooms 2 to 10:
+
+- At 0.6 and 0.8 the words barely show: the slab stays.
+- At 1.0 the bands carry the room on: the banners of `L07LC2`, the chest
+  of `L09LC0`, a building and the brass arch on either side of `L10LC0`.
+  Each shot has at least one seed of the three that holds up.
+- At 1.0 on a shot that is 40% rebuilt (`L08LC0`), SDXL fills the gaps
+  between rebuilt parts in patches of its own colours. Mixed shots keep
+  the shared prompt at 0.6 (`--shared-prompt`).
+- The words are taken literally. "Stone wall" gives stone blocks, and
+  "stained glass" gave a decorative border, so the words name the surface
+  that is there: rough ochre plaster, mossy rock.
+
+Three fixes at the join came with it:
+
+- The mask takes in 24 original columns, so SDXL draws across the join
+  instead of starting a new panel at it; only the band is kept.
+- A large hole stops a few columns short of the join, and those kept
+  LaMa's fill, which the colour match then pulled almost black. The 20
+  band columns next to the join are redrawn too, in rows with a large hole.
+- The detail step saw SDXL's copy of the original columns, not the
+  original, and put a bright line at the join. It now sees the original.
+
+Of the 331 shots, 267 rebuild less than 10% and need words: 57 in rooms 1
+to 10, 210 in rooms 11 to 52.
 
 Three pictures have no camera to go with them (`L08LC6`, `L15LC4`,
 `L15NC4`): `capture` saves the picture but no `.cam`, and `run` skips
