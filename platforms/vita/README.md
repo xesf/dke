@@ -42,3 +42,5 @@ Install the VPK with VitaShell, then copy the game folder (`DATAS`, `SC`,
 | Select + Start | Debug panel |
 
 In the Othello game (level 18 inn) the D-pad moves from square to square and Cross plays; on the brightness screen Up/Down pick a slider and Left/Right move it. The touchscreen works on both too.
+
+A new install starts with the alternate combat scheme (R alone turns to the nearest enemy and picks the move); the PERSOS menu switches back to the classic one, where R plus a direction picks the strike.

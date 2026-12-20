@@ -41,10 +41,16 @@
 /* ------------------------------------------------------------------------
  * Globals the original keeps next to the player (see notes for owners)
  * ------------------------------------------------------------------------ */
-i32 g_control_scheme      = 0;  /* dword_4B7494: 0 = sub_451BF9, 1 = sub_4342C7;
-                                   toggled on the MENUPERS options page
-                                   (sub_43F8C7 @ 0x440308), saved in gamedke.cfg
-                                   (config_load_gamedke_cfg @ 0x45B06F). */
+/* dword_4B7494: 0 = sub_451BF9, 1 = sub_4342C7; toggled on the MENUPERS
+ * options page (sub_43F8C7 @ 0x440308), saved in gamedke.cfg
+ * (config_load_gamedke_cfg @ 0x45B06F). Port: on the gamepad platforms a
+ * new install starts with 1, the attack button alone fighting the nearest
+ * enemy; a saved choice still wins. */
+#if defined(__ANDROID__) || defined(__vita__)
+i32 g_control_scheme      = 1;
+#else
+i32 g_control_scheme      = 0;
+#endif
 /* Port: the gamepad layer (libsys/pad.c) asks whether the weapon is drawn,
  * to send the right stick to strikes instead of the pointer. */
 i32 player_in_stance(void) { return g_player_entity && E32(g_player_entity, 0xD60) != 0; }
