@@ -112,7 +112,8 @@ time, and can be stopped and run again at any point:
 ```sh
 python3 tools/extension_batch.py capture bin/game /tmp/ext          # every room's cameras, about 1.5 min
 $PY tools/extension_batch.py run /tmp/ext L10L L26L --until=07:00   # rooms (or shots); all when none
-$PY tools/extension_batch.py pick /tmp/ext tools/extension_recipes.txt
+$PY tools/extension_batch.py review /tmp/ext                       # /tmp/ext/review/index.html
+$PY tools/extension_batch.py pick /tmp/ext tools/extension_recipes.txt /tmp/picks.txt
 $PY tools/extension_build.py tools/extension_recipes.txt /tmp/ext bin/game/extension.pak
 ```
 
@@ -131,7 +132,13 @@ $PY tools/extension_build.py tools/extension_recipes.txt /tmp/ext bin/game/exten
   first sort and nothing more. On the bedroom, the seed picked by eye came
   first or second in 3 of 6 shots.
   `/tmp/ext/review/NAME.png` shows the seeds' bands, first-sorted on the left.
-- `pick` adds a recipe line with the first-sorted seed for each new shot.
+- `review` writes a page with each done shot's seeds whole, side by side.
+  Click the best one, or "none" to leave the shot's bands black; the page
+  keeps the picks in the browser and lists them as `NAME SEED` lines to
+  save as a picks file.
+- `pick` adds a recipe line for each new shot: with a picks file, only the
+  shots in it, with the picked seed ("none" adds a comment that keeps the
+  shot out); without one, the first-sorted seed for every shot.
   Change the seeds you disagree with. `extension_build.py` then uses the
   pictures `run` made instead of making them again.
 

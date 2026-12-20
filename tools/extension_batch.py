@@ -3,7 +3,8 @@
 
     python tools/extension_batch.py capture GAME SHOTS [ROOM ...]
     python tools/extension_batch.py run SHOTS [ROOM|SHOT ...] [--seeds=1,2,3] [--until=HH:MM] [--fast]
-    python tools/extension_batch.py pick SHOTS RECIPES
+    python tools/extension_batch.py review SHOTS [ROOM|SHOT ...]
+    python tools/extension_batch.py pick SHOTS RECIPES [PICKS]
 
     GAME   the game folder (bin/game): ./dke there saves the cameras
     SHOTS  the folder the cameras go to and the art is made in
@@ -30,8 +31,12 @@ run      for each shot not done yet: the room's floor height (found once
              SHOTS/NAME.batch.json          options, seeds in order
          Stop it any time (Ctrl-C): the shot under way is done again
          next run. --until stops before starting a shot after HH:MM.
+review   writes SHOTS/review/index.html: each done shot's seeds whole, to
+         click the best one (or "none"); the page lists the picks as
+         "NAME SEED" lines to save as a PICKS file.
 pick     adds a recipe line for each done shot that RECIPES does not have
-         yet, with the first-sorted seed. Look at SHOTS/review and change
+         yet, with the first-sorted seed. With PICKS, only the shots in it,
+         with the picked seed; "none" leaves the shot out. Look at SHOTS/review and change
          the seeds you disagree with; then tools/extension_build.py.
 
 run is gentle unless --fast: on macOS it runs as a background task
@@ -277,10 +282,19 @@ def run(shots, only, opts):
 
 # ---------------------------------------------------------------- pick
 
-def pick(shots, recipes):
+def pick(shots, recipes, picks=None):
+    chosen = {}
+    if picks:
+        for line in open(picks):
+            line = line.split()
+            if len(line) == 2:
+                chosen[line[0]] = line[1]
     have = set()
     if os.path.exists(recipes):
         for line in open(recipes):
+            if line.startswith("# L") and "no seed held up" in line:
+                have.add(line[2:].split(":")[0])        # left out on purpose
+                continue
             line = line.split("#", 1)[0].split()
             if line:
                 have.add(line[0])
@@ -292,12 +306,75 @@ def pick(shots, recipes):
         if name in have:
             continue
         r = json.load(open(os.path.join(shots, f)))
-        lines.append("%-8s %-22s |  %s --seed=%d   # first-sorted %s" % (
-            name, " ".join(r["reproject"]), " ".join(r["inpaint"]), r["order"][0], ",".join(map(str, r["order"]))))
+        if picks and name not in chosen:
+            continue                    # not looked at yet
+        if chosen.get(name) == "none":
+            lines.append("# %s: no seed held up; its bands stay black" % name)
+            continue
+        seed = int(chosen.get(name, r["order"][0]))
+        lines.append("%-8s %-22s |  %s --seed=%d   # %s %s" % (
+            name, " ".join(r["reproject"]), " ".join(r["inpaint"]), seed,
+            "picked from" if name in chosen else "first-sorted", ",".join(map(str, r["order"]))))
     if lines:
         with open(recipes, "a") as f:
             f.write("\n# Added by tools/extension_batch.py pick: look at SHOTS/review.\n" + "\n".join(lines) + "\n")
     print("%d recipe lines added to %s" % (len(lines), recipes))
+    return 0
+
+
+REVIEW_PAGE = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Extension art review</title><style>
+body{background:#1b1b1b;color:#ddd;font:14px sans-serif;margin:16px}
+h2{font-size:15px;margin:22px 0 6px}.seeds{display:flex;gap:6px;flex-wrap:wrap}
+.seed{border:3px solid transparent;cursor:pointer;position:relative}
+.seed img{display:block;width:427px}.seed span{position:absolute;left:4px;top:2px;background:#000a;padding:0 4px}
+.seed.on{border-color:#4c4}.none{align-self:center;padding:8px 12px;border:3px solid #555;cursor:pointer}
+.none.on{border-color:#c44}#out{position:fixed;right:12px;bottom:12px;width:300px;height:180px;background:#000;color:#cfc}
+</style></head><body>
+<p>Click the best seed of each shot, or "none" to leave its bands black. Your picks stay in this
+browser. Copy the box at the bottom right into tools/extension_batch.py pick (a picks file).
+Red lines in each picture mark the original's edges.</p>
+%s
+<textarea id="out" readonly></textarea>
+<script>
+const key="dke-ext-picks";let picks=JSON.parse(localStorage.getItem(key)||"{}");
+function show(){document.querySelectorAll("[data-shot]").forEach(e=>e.classList.toggle("on",picks[e.dataset.shot]==e.dataset.seed));
+ document.getElementById("out").value=Object.keys(picks).sort().map(k=>k+" "+picks[k]).join("\\n");}
+document.querySelectorAll("[data-shot]").forEach(e=>e.onclick=()=>{picks[e.dataset.shot]=e.dataset.seed;
+ localStorage.setItem(key,JSON.stringify(picks));show();});show();
+</script></body></html>
+"""
+
+
+def review(shots, only):
+    """SHOTS/review/index.html: every done shot's seeds whole, to click."""
+    from PIL import Image, ImageDraw
+    sys.path.insert(0, HERE)
+    import inpaint
+    out = os.path.join(shots, "review")
+    os.makedirs(out, exist_ok=True)
+    blocks = []
+    for name in shot_list(shots, only):
+        path = os.path.join(shots, name + ".batch.json")
+        if not os.path.exists(path):
+            continue
+        r = json.load(open(path))
+        cells = []
+        for s in r["order"]:
+            im = Image.fromarray(inpaint.read_pnm(os.path.join(shots, "%s.wide.s%d.ppm" % (name, s))))
+            ox = (im.size[0] - inpaint.W0) // 2
+            d = ImageDraw.Draw(im)
+            for x in (ox - 1, ox + inpaint.W0):
+                d.line([(x, 0), (x, im.size[1])], fill=(200, 0, 0))
+            im.save(os.path.join(out, "%s.s%d.jpg" % (name, s)), quality=88)
+            cells.append('<div class="seed" data-shot="%s" data-seed="%d"><img src="%s.s%d.jpg" loading="lazy">'
+                         '<span>seed %d</span></div>' % (name, s, name, s, s))
+        cells.append('<div class="none" data-shot="%s" data-seed="none">none</div>' % name)
+        blocks.append('<h2>%s <small>(rebuilt %d%%, %s)</small></h2><div class="seeds">%s</div>'
+                      % (name, r["rebuilt"] * 100, " ".join(r["inpaint"]), "".join(cells)))
+    with open(os.path.join(out, "index.html"), "w") as f:
+        f.write(REVIEW_PAGE % "\n".join(blocks))
+    print("%d shots in %s" % (len(blocks), os.path.join(out, "index.html")))
     return 0
 
 
@@ -309,8 +386,10 @@ def main(argv):
     if len(args) >= 2 and args[0] == "run":
         gentle(argv)
         return run(args[1], set(args[2:]), opts)
-    if len(args) == 3 and args[0] == "pick":
-        return pick(args[1], args[2])
+    if len(args) in (3, 4) and args[0] == "pick":
+        return pick(args[1], args[2], args[3] if len(args) == 4 else None)
+    if len(args) >= 2 and args[0] == "review":
+        return review(args[1], set(args[2:]))
     print(__doc__)
     return 2
 
