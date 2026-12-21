@@ -19,6 +19,8 @@ enum { VK_TAB = 9, VK_ENTER = 13, VK_SHIFT = 0x10, VK_CTRL = 0x11, VK_ESC = 27, 
 
 #define STICK_DEAD   0.4f    /* left stick: a direction */
 #define STICK_RUN    0.9f    /* left stick pushed forward this far: run */
+#define STICK_KEEP   0.75f   /* once running (or walking), steering keeps it
+                                down to this push (run) / any forward (walk) */
 #define FLICK        0.6f    /* right stick: a strike */
 #define POINTER_DEAD 0.15f
 
@@ -28,6 +30,7 @@ static i32 s_latch[PAD_BUTTONS][2];   /* keys a button chose at its press */
 static i32 s_select_chord;            /* Start was pressed while Select was held */
 static float s_cur_x = -1, s_cur_y;
 static u32 s_last_ms;
+static i32 s_run, s_fwd;              /* the stick ran / walked forward last frame */
 
 /* The keys a face button sends, chosen at the press: with L1 or R1 held it
  * is a hotkey item (L1: 1-4, R1: 5-8), else its own key. */
@@ -108,23 +111,31 @@ void pad_update(system_t *s, const pad_t *p, u32 now_ms) {
      * all the way runs (Shift), out of combat and menus.
      * Screen-relative (stick_move): out of combat and menus the stick goes
      * to player_stick_steer, which says whether to walk or turn. */
+    const float m2 = p->lx * p->lx + p->ly * p->ly;
+    const i32 full = m2 > (s_run ? STICK_KEEP * STICK_KEEP : STICK_RUN * STICK_RUN);
     i32 sl = p->lx < -STICK_DEAD, sr = p->lx > STICK_DEAD;
-    i32 su = p->ly < -STICK_DEAD, sd = p->ly > STICK_DEAD;
+    i32 su = p->ly < -STICK_DEAD || (s_fwd && p->ly < -0.15f), sd = p->ly > STICK_DEAD;
+    i32 run = 0;
     if (g_gamecfg.stick_move && !menu && !stance) {
-        const float m2 = p->lx * p->lx + p->ly * p->ly;
         const i32 r = player_stick_steer(m2 > STICK_DEAD * STICK_DEAD ? p->lx : 0,
                                          m2 > STICK_DEAD * STICK_DEAD ? p->ly : 0);
         sl = r == 2; sr = r == 3; sd = 0;
         su = r == 1;
-        if (r == 1 && m2 > STICK_RUN * STICK_RUN) out[VK_SHIFT] = 1;
+        run = r == 1 && full;
     } else {
         player_stick_steer(0, 0);
+        /* Tank: a full push that points forward runs, and the run (or
+         * walk) carries on while the stick swings to the side to turn. */
+        run = !g_gamecfg.stick_move && !menu && !stance && su && full &&
+              (s_run || (!sl && !sr));
     }
+    s_fwd = su && !menu && !stance;
+    s_run = run;
+    if (run) out[VK_SHIFT] = 1;
     if (p->b[PAD_LEFT] || sl)  out[VK_LEFT] = 1;
     if (p->b[PAD_RIGHT] || sr) out[VK_RIGHT] = 1;
     if (p->b[PAD_UP] || su)    out[VK_UP] = 1;
     if (p->b[PAD_DOWN] || sd)  out[VK_DOWN] = 1;
-    if (!g_gamecfg.stick_move && !menu && !stance && p->ly < -STICK_RUN && !sl && !sr) out[VK_SHIFT] = 1;
 
     /* Right stick: strikes with the weapon drawn, else the pointer. */
     if (stance) {
