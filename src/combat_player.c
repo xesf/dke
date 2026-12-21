@@ -241,12 +241,13 @@ i32 player_stick_steer(float sx, float sy) {
     static f64 up[2], right[2];
     static float hx, hy;
     static u32 last;
+    static i32 moving;          /* the last call sent Up: the hero walks */
     entity_t *p = g_player_entity;
     u32 now = now_ms();
     u32 dt = last ? now - last : 0;
     last = now;
     if (dt > 50) dt = 50;
-    if (!p || (sx == 0 && sy == 0)) { held = 0; return 0; }
+    if (!p || (sx == 0 && sy == 0)) { held = 0; moving = 0; return 0; }
     float len = sqrtf(sx * sx + sy * sy);
     float ux = sx / len, uy = sy / len;
     if (!held || ux * hx + uy * hy < 0.7071f) {
@@ -258,9 +259,13 @@ i32 player_stick_steer(float sx, float sy) {
     i32 d = target - body_heading(p);
     if (d > 0x8000) d -= 0x10000;
     if (d < -0x8000) d += 0x10000;
-    if (d > 0x2000) return 3;
-    if (d < -0x2000) return 2;
-    i32 step = (i32)dt * 32;
+    /* From a standstill a big turn plays the turn-on-the-spot clips; once
+     * walking or running the hero keeps going and curves round instead,
+     * faster the further off the stick points. */
+    if (!moving && d > 0x2000) return 3;
+    if (!moving && d < -0x2000) return 2;
+    moving = 1;
+    i32 step = (i32)dt * (abs(d) > 0x2000 ? 64 : 32);
     EROOT(p)->rot[2] += d > step ? step : d < -step ? -step : d;   /* unmasked, as turn_tail */
     return 1;
 }
