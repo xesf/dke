@@ -2,6 +2,28 @@
 ## A Dark Earth engine changes
 - List of all changes during public version releases
 
+## Unreleased
+
+### Gameplay
+- fix: loading a save brings back the room's objects (doors, props, items), its ambience and script animations, the walls a script opened or closed, the camera, and the companions' stance. They were missing until the room was entered again. Saves made with 0.4.2 or earlier do not hold them: leave the room and come back once
+- fix: the intro and the cinema screen show their subtitles, and movie subtitles use the game font
+- fix: a click in the inventory, options, dialogue or cinema screens could be missed
+- fix: Arkhan keeps his weapon in hand while he changes form
+- fix: underwater bubbles come at the original's times
+- PrintScreen (F12 on macOS) saves a screenshot, SCnnnnn.PCX, in the game folder
+
+### Controls
+- one gamepad layout on every platform (see the README), with gamepads on macOS, Windows and Linux
+- optional screen-relative movement on the left stick (L3 switches it)
+- the stick turns the hero while he walks or runs
+- the inn's board game and the brightness screen can be played with the arrows
+
+### Platforms
+- Linux and Windows: sound, the full keyboard, mouse buttons and the right colours. Before, they were silent, read almost no keys and showed red and blue swapped
+- Linux: finds the game files whatever their capitals, and runs on the Steam Deck
+- fix: some sounds crashed the game on Windows and the PS Vita
+- Vita and Android: a new install starts with the auto-target combat scheme
+
 ## 0.4.2 - 2026-12-17
 
 ### Tools

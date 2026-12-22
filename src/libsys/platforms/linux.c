@@ -168,6 +168,7 @@ DIR *__wrap_opendir(const char *path) {
 #define MAX_PADS 4
 static struct {
     int fd;
+    b8 by_position;      /* what 0x133 / 0x134 mean, see pad_event */
     pad_t pad;
     struct input_absinfo abs[ABS_CNT];
 } s_pads[MAX_PADS];
@@ -191,6 +192,9 @@ static void pad_open(void) {
         if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(keys)), keys) >= 0 && BIT_SET(keys, BTN_SOUTH)) {
             memset(&s_pads[s_npads], 0, sizeof(s_pads[0]));
             s_pads[s_npads].fd = fd;
+            struct input_id id;
+            if (ioctl(fd, EVIOCGID, &id) >= 0)
+                s_pads[s_npads].by_position = id.vendor == 0x054C || id.vendor == 0x057E;   /* Sony, Nintendo */
             for (int a = 0; a < ABS_CNT; a++)
                 if (ioctl(fd, EVIOCGABS(a), &s_pads[s_npads].abs[a]) < 0)
                     memset(&s_pads[s_npads].abs[a], 0, sizeof(s_pads[0].abs[0]));
@@ -209,14 +213,17 @@ static float pad_axis(const struct input_absinfo *i, int v) {
     return i->minimum < 0 ? t * 2 - 1 : t;
 }
 
-static void pad_event(pad_t *pd, const struct input_absinfo *abs, const struct input_event *ev) {
+/* 0x133 is both BTN_NORTH and BTN_X, 0x134 both BTN_WEST and BTN_Y. The Sony
+ * and Nintendo drivers mean the position; xpad (and Steam's virtual pad) and
+ * hid-steam mean the letter, and X sits on the left of those pads. */
+static void pad_event(pad_t *pd, b8 by_position, const struct input_absinfo *abs, const struct input_event *ev) {
     if (ev->type == EV_KEY) {
         int b = -1;
         switch (ev->code) {
         case BTN_SOUTH:  b = PAD_SOUTH; break;
         case BTN_EAST:   b = PAD_EAST; break;
-        case BTN_NORTH:  b = PAD_NORTH; break;
-        case BTN_WEST:   b = PAD_WEST; break;
+        case BTN_NORTH:  b = by_position ? PAD_NORTH : PAD_WEST; break;    /* = BTN_X */
+        case BTN_WEST:   b = by_position ? PAD_WEST : PAD_NORTH; break;    /* = BTN_Y */
         case BTN_TL:     b = PAD_L1; break;
         case BTN_TR:     b = PAD_R1; break;
         case BTN_TL2:    b = PAD_L2; break;
@@ -259,7 +266,7 @@ static void pad_poll(system_t *system) {
         struct input_event ev[64];
         ssize_t n;
         while ((n = read(s_pads[k].fd, ev, sizeof(ev))) > 0)
-            for (ssize_t i = 0; i < n / (ssize_t)sizeof(ev[0]); i++) pad_event(&s_pads[k].pad, s_pads[k].abs, &ev[i]);
+            for (ssize_t i = 0; i < n / (ssize_t)sizeof(ev[0]); i++) pad_event(&s_pads[k].pad, s_pads[k].by_position, s_pads[k].abs, &ev[i]);
         if (n < 0 && errno != EAGAIN) {          /* unplugged: drop it, look again later */
             close(s_pads[k].fd);
             s_pads[k] = s_pads[--s_npads];

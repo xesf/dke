@@ -91,7 +91,9 @@ b8 wav_load(wav_t *out, const c8 *path) {
         u32 chunk_size = read_u32_le(buf + pos + 4);
         i32 payload_start = pos + 8;
 
-        if ((long)(payload_start + chunk_size) > file_size) {
+        /* Unsigned: garbage after the last chunk can read as a size over 2 GB,
+         * which a 32-bit long (Windows, the Vita) took for a negative end. */
+        if (chunk_size > (u32)file_size - (u32)payload_start) {
             /* Clamp to avoid overread — tolerate trailing garbage */
             chunk_size = (u32)(file_size - payload_start);
         }

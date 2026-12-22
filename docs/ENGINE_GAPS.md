@@ -43,7 +43,7 @@ address in a comment.
 ### 1. Pause (P key)
 
 - Done (`src/pause.c`): the PAUSEDn screen with the cheat codes, sound pause / resume, and the clock shift
-  around modal screens. Left out: the PrintScreen PCX capture.
+  around modal screens. PrintScreen (`src/screenshot.c`) writes SCnnnnn.PCX, 24-bit because the port's frame is.
 
 ### 2. Gamma and colour settings
 
@@ -63,7 +63,7 @@ address in a comment.
   ring of waves when it stops (0042B63D, 0042B0A6). Both are in `shadow.c`. `clipzvague` is read by the original but
   never used.
 - Underwater mode (level 35): warp 0042FADF in `envfx.c` and bubbles 00430081 in `fx.c` are in. The bubble spawn period
-  uses time since level start, not the player timer at +0xD5C. `g_render_mode_flag` takes the DAT's `underwater`
+  counts from the player timer at +0xD5C. `g_render_mode_flag` takes the DAT's `underwater`
   value (sub_457DD0) and becomes 2 on a camera with a flash colour (can_do_32k), until the next level.
 
 ### 4. Combat effects
@@ -81,9 +81,9 @@ address in a comment.
   (0042EE82: old = mix(old, black, m), out = mix(new, old, 64 - m)). The camera turns toward a point 30000 above
   the hero in 300 ms with the focal going to 10240 / tan(0.5431), then moves along its axis to 180000 from it. At
   the end the player becomes the new form in the last pose of its clip, and the camera and companions come back.
-  The port runs the steps one frame at a time instead of a blocking loop, mixes in RGB instead of the 6-bit
-  palette (`color_lookup`), and does not give the new form the old one's weapon while it plays. The 16-bit
-  path 0042EA19 is not needed (the port always takes the 8-bit one). `DKE_TRANSFORM=<frame>` runs it headless.
+  The port runs the steps one frame at a time instead of a blocking loop, and mixes in RGB instead of the 6-bit
+  palette (`color_lookup`). The 16-bit
+  path 0042EA19 is not needed (the port always takes the 8-bit one). Both forms hold the weapon while it plays. `DKE_TRANSFORM=<frame>` runs it headless.
 - Done (`src/cjr.c`): the CJR big-animation player for LIEU op 17. CJR files are Autodesk FLC. Frame 0 (palette, BYTE_RUN and
   stamp chunks) is never applied, by the original either: the animation plays over the room's backdrop, and every later
   frame of the four files is one DELTA_FLC chunk. So the other chunk decoders (004552A0 to 00455840) need no port.
@@ -93,7 +93,8 @@ address in a comment.
 ### 6. Movies
 
 - Done: subtitles (`DATAS>SBT>SC<nn>_<lang>.TXT`, drawn with the game font at y = 452), the `_nnn` end fade (ms, 0x4330DD; it is not a start frame), and the OVER
-  card after movies 16, 21, 22 and 23 (`movie.c`, `scene.c`). Not run against a real movie yet.
+  card after movies 16, 21, 22 and 23 (`movie.c`, `scene.c`). Every movie shows its subtitles (the intro, the cinema
+  screen and the scripts' ones), flat white and centred on the font's widths (sub_415CC0). Checked on SC01.
 - Done: colour correction (`movie.c`, 00431D38, 004327B2, 00432A3B, 00432BE1, 00432D7D). Each movie caller passes the
   DKEGAME.CFG sliders as brightness, contrast / 2 and saturation / 2. At the default sliders (all 0) the saturation is
   still scaled by 0.8, so movies show a little less colour than the raw decode. The port builds the 555 table of the
@@ -105,8 +106,12 @@ address in a comment.
   20, 22 (save screen), 25 (give / take item), 27 (end of game), 28 (blood spray at a bone; `play_sound_at_position`
   is misnamed), 33 (credits page), 35 (cut the voice), 46 (Space held). Ops 13, 36 and 47 are used by no level.
 - Done: save games hold the inventory, its saved copy, the hot keys, weapon charges, `word_509B40`, the score and
-  `byte_4DCCC0`; a new game clears them. Not saved: dropped-item positions and object timers (the scripts re-place
-  objects), effect records.
+  `byte_4DCCC0`; a new game clears them. A loaded room skips its INIT, so the save also holds what INIT and the scripts
+  set up, in the original's fields (sub_43AB20): objects and item positions (`object_save`), timers, queues, zones,
+  effect records, script animations, the ambience, wall and floor flags, the movement and camera locks, the camera, and
+  the companions' stance, walk and linked object. Beyond the original: a turned door keeps its angle and an animation
+  its mode, in bytes the exe does not read. Saves up to 0.4.2 hold no objects: enter the room again once.
+  Not saved: `byte_4DE3C0`, `byte_4F60E0` (work buffers) and the block at 543BEC..543C40 (not traced).
 - Done: ranged shots take ammo (sub_475990) and stop at walls (get_distance_between_points); sabres and axes wear
   and break into their 'Q' copy (consume_action_resource, execute_counter_attack). The broken blade becomes the
   projectile (process_counter_attack, a3 = 0, mode -16384): it has no ground speed, so it drops from the hand and
@@ -115,7 +120,7 @@ address in a comment.
 ### 8. Objects across levels
 
 - Done: LIEU LinkObjet (`LA_LINKOBJET`, 0x44B... case 0x20) now takes and releases the object for real: `weapon_link`
-  (sub_47404E, palm bone from the script, word_509B40 row updated) and `weapon_unlink` (sub_474462). Not run in a level yet.
+  (sub_47404E, palm bone from the script, word_509B40 row updated) and `weapon_unlink` (sub_474462). Checked in room 5 (Bogdaran's vial).
 - Not needed: 0047306E and 00476E86 only keep a dropped item's position until the level is released, which the port's
   per-level object reset already does. 0047347E is the debug object editor.
 
@@ -130,7 +135,7 @@ address in a comment.
   0x490C5E) and 0 (the `box` atoms in the low-detail slot, used only for shadow shapes). No face has the +0x2C flag
   0x400 that sends 0x490C5E to its table variant 0x4954B0.
 - Done: colour-key texels. Material flag 0x200 (only P28 "CHEVEUX2" in the data) skips texels equal to the low flag byte (0x495B56).
-- Done: faces crossing the near plane are cut at cz = -32768 (0x49A790) in the in-game batch path, with shade and texel interpolated. The older single-model paths still drop them.
+- Done: faces crossing the near plane are cut at cz = -32768 (0x49A790) in the in-game batch path, with shade and texel interpolated. The only other path draws the debug cube.
 - Done: matrix pose blend for CAN flag 0x800 (sub_415021, 0041553F, 0041560C, 00492AC0 to 00492F30, snapshot at
   0x465E65). The outgoing clip's pose is kept as per-bone matrices at entity +0x240, and each frame the bone turns
   from it toward the new pose by the blend fraction along the shortest rotation. Only one clip in the 5857 of the
@@ -140,9 +145,9 @@ address in a comment.
   direction, or full atoms cast from the light point. The setting `dword_4B7240` defaults to 4 as in the exe, which takes
   the actor's +0x94 (2 for the heroes). The light point is `600 * (lightx, lighty, -lightz)` of the camera, including the
   single-light DATs (no `multilights` key) that the port did not read before. The port fills a mask with its own
-  rasteriser instead of 00417E40 / 00418300 / 00418470, and darkens through the GRD ramp. Not ported: the
-  `byte_4DD9C0` choice between the two blit callbacks (the port treats them as one), and the dirty-rectangle
-  bookkeeping at entity +0x78..+0x84. `DKE_NOSHADOW=1` turns them off.
+  rasteriser instead of 00417E40 / 00418300 / 00418470, and darkens through the GRD ramp. Not needed: the
+  `byte_4DD9C0` choice between the two blit callbacks (a 20x20 tile map of the backdrop's depth: where it is all 0 the
+  faster callback gives the same pixels), and the dirty-rectangle bookkeeping at entity +0x78..+0x84. `DKE_NOSHADOW=1` turns them off.
 - Not needed: per-axis model scale `sub_48FCD0` (node +0x6C/+0x70/+0x74, 8.8 fixed point). Every node of the 223
   loadable `.OME` files holds 256, and the only runtime writer (effect types 3 to 6) writes 0x100.
 - Not needed: the "alpha and shaded 2D blits" are the renderer's blit callbacks, installed for 8-bit mode by
@@ -168,6 +173,13 @@ address in a comment.
   vertices (sub_42DDED), and sub_42D81F moves them by the loudness of the playing voice. It runs from sub_4193CC only
   while entity +0xD88 != 0, and no code in the exe sets +0xD88: it is only cleared, by sub_4193CC and by the window
   focus callback 00461AF6. So the shipped game never moves the mouths, and 00461AF6 has nothing to reset.
+
+### 10. Level 55
+
+- Not needed: `LIEU55.DLL` cannot be loaded. The file on the disc copy at hand is 81920 bytes where its section table asks
+  for 182272. No script moves to room 55 (the CHANGEPIECE targets end at 52) and there is no room data for it.
+- Not needed: sub_491470 (node bounding radius and the bit 0x100 at +0x18) after a model loads. The exe reads neither;
+  INVENT.DLL uses the radius, and `inventory.c` works it out itself.
 
 ## Skip
 
