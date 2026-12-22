@@ -427,7 +427,7 @@ void menu_dial_run(void) {
             else          blit_sub(fb, fw, fh, curs, cpal, 0, 0, 0x1D, 0x20, mx, my, 1);
         }
         shot();
-        fx_present();
+        fx_show();
         ls_delay(10);
     }
     #undef EDGE

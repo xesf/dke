@@ -3,6 +3,10 @@
 #include "envfx.h"
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/XKBlib.h>
+#include <X11/keysym.h>
+#include <dlfcn.h>
+#include <pthread.h>
 #include <dirent.h>
 #include <strings.h>
 #include <sys/stat.h>
@@ -19,6 +23,7 @@
 #include "../system.h"
 #include "../common.h"
 #include "../pad.h"
+#include "../keys.h"
 #include "../audio/audio.h"
 
 static Display    *display = NULL;
@@ -26,6 +31,9 @@ static Window      xwindow = 0;
 static GC          gc;
 static XImage     *ximage  = NULL;
 static u8         *surface = NULL;
+static b8          s_swap_rb;          /* the visual keeps blue in the low byte */
+static Atom        s_wm_delete;
+static keys_t      s_keys;
 
 i32 ls_init_instance(system_t *system, i32 width, i32 height, i32 bpp) {
     system->quit   = false;
@@ -44,7 +52,20 @@ i32 ls_init_instance(system_t *system, i32 width, i32 height, i32 bpp) {
     XStoreName(display, xwindow, system->title ? system->title : "DKE");
     XSelectInput(display, xwindow,
                  ExposureMask | KeyPressMask | KeyReleaseMask |
-                 PointerMotionMask | ButtonPressMask | ButtonReleaseMask);
+                 PointerMotionMask | ButtonPressMask | ButtonReleaseMask | FocusChangeMask);
+    s_wm_delete = XInternAtom(display, "WM_DELETE_WINDOW", False);
+    XSetWMProtocols(display, xwindow, &s_wm_delete, 1);      /* the close button asks */
+    XkbSetDetectableAutoRepeat(display, True, NULL);         /* a held key sends no releases */
+    {   /* The picture is not scaled: keep the window at its size. */
+        XSizeHints *h = XAllocSizeHints();
+        if (h) {
+            h->flags = PMinSize | PMaxSize;
+            h->min_width = h->max_width = width;
+            h->min_height = h->max_height = height;
+            XSetWMNormalHints(display, xwindow, h);
+            XFree(h);
+        }
+    }
     {   /* The game draws its own pointer (WinMain: ShowCursor(0)): a blank X cursor. */
         static const char blank[8] = {0};
         XColor black = {0};
@@ -68,6 +89,8 @@ i32 ls_init_instance(system_t *system, i32 width, i32 height, i32 bpp) {
                           (u32)DefaultDepth(display, screen), ZPixmap, 0,
                           (char *)surface, (u32)width, (u32)height,
                           32, width * bpp);
+    if (!ximage) return 0;
+    s_swap_rb = ximage->red_mask == 0xFF0000;
     return 1;
 }
 
@@ -251,27 +274,82 @@ static void pad_poll(system_t *system) {
     pad_update(system, &m, now);
 }
 
+/* X key symbol (unshifted) -> Windows virtual key, 0 for keys the game has no use for. */
+static i32 vk_of(KeySym k) {
+    if (k >= XK_a && k <= XK_z) return (i32)(k - XK_a) + 'A';
+    if (k >= XK_A && k <= XK_Z) return (i32)(k - XK_A) + 'A';
+    if (k >= XK_0 && k <= XK_9) return (i32)(k - XK_0) + '0';
+    if (k >= XK_F1 && k <= XK_F12) return (i32)(k - XK_F1) + 112;
+    switch (k) {
+        case XK_Return: case XK_KP_Enter:          return 13;
+        case XK_Escape:                            return 27;
+        case XK_space:                             return 32;
+        case XK_BackSpace:                         return 8;
+        case XK_Tab: case XK_ISO_Left_Tab:         return 9;
+        case XK_Shift_L: case XK_Shift_R:          return 16;
+        case XK_Control_L: case XK_Control_R:      return 17;
+        case XK_Alt_L: case XK_Alt_R: case XK_ISO_Level3_Shift: return 18;
+        case XK_Prior: case XK_KP_Prior:           return 33;
+        case XK_Next: case XK_KP_Next:             return 34;
+        case XK_Left: case XK_KP_Left:             return 37;
+        case XK_Up: case XK_KP_Up:                 return 38;
+        case XK_Right: case XK_KP_Right:           return 39;
+        case XK_Down: case XK_KP_Down:             return 40;
+        case XK_Print:                             return 44;
+        case XK_grave:                             return 192;
+        case XK_bracketleft:                       return 219;
+        case XK_bracketright:                      return 221;
+        case XK_less:                              return 226;
+        default:                                   return 0;
+    }
+}
+
+/* The digit row by position: AZERTY puts other symbols on it unshifted. */
+static i32 vk_of_event(XKeyEvent *e) {
+    i32 vk = vk_of(XLookupKeysym(e, 0));
+    if (!vk) {
+        KeySym s1 = XLookupKeysym(e, 1);
+        if (s1 >= XK_0 && s1 <= XK_9) vk = vk_of(s1);
+    }
+    return vk;
+}
+
 void ls_update_events(system_t *system) {
-    pad_poll(system);
-    if (!display) return;
-    while (XPending(display)) {
+    keys_frame(system, &s_keys);
+    while (display && XPending(display)) {
         XEvent ev;
         XNextEvent(display, &ev);
         switch (ev.type) {
             case KeyPress:
-                if (XLookupKeysym(&ev.xkey, 0) == 'q') system->quit = true;
+            case KeyRelease: {
+                i32 vk = vk_of_event(&ev.xkey);
+                if (vk) keys_event(system, &s_keys, vk, ev.type == KeyPress);
+                break;
+            }
+            case FocusOut:
+                keys_release_all(system, &s_keys);
                 break;
             case ClientMessage:
-                system->quit = true;
+                if ((Atom)ev.xclient.data.l[0] == s_wm_delete) system->quit = true;
                 break;
             case MotionNotify:
                 system->motion_x = ev.xmotion.x;
                 system->motion_y = ev.xmotion.y;
                 break;
+            case ButtonPress:
+            case ButtonRelease: {
+                u32 b = ev.xbutton.button;             /* 4.. are the wheel */
+                system->motion_x = ev.xbutton.x;
+                system->motion_y = ev.xbutton.y;
+                if (b >= 1 && b <= 3)
+                    keys_mouse(system, &s_keys, b == 1 ? 0 : b == 3 ? 1 : 2, ev.type == ButtonPress);
+                break;
+            }
             default:
                 break;
         }
     }
+    pad_poll(system);
 }
 
 u32 ls_tick(void) {
@@ -300,6 +378,7 @@ void ls_blit(system_t *system, u32 *front_buffer) {
            (size_t)(system->width * system->height * system->bpp));
     envfx_apply_pixels((u32 *)surface, system->width * system->height);   /* envfx.h */
     gamma_apply_pixels((u32 *)surface, system->width * system->height);   /* gamma.h */
+    if (s_swap_rb) pixels_swap_rb((u32 *)surface, system->width * system->height);
 }
 
 void ls_flip(system_t *system) {
@@ -316,8 +395,138 @@ void ls_release(system_t *system) {
     if (display) { XCloseDisplay(display); display = NULL; }
 }
 
-/* Audio platform stubs — ALSA not implemented */
-b8   ls_platform_audio_open(i32 sr, i32 ch, i32 bd)   { (void)sr; (void)ch; (void)bd; return true; }
-i32  ls_platform_audio_push(const i16 *p, i32 n)      { (void)p; return n; }
-i32  ls_platform_audio_queued(void)                   { return -1; }
-void ls_platform_audio_close(void)                    { }
+/* ---- audio: ALSA ----------------------------------------------------------
+ * libasound is opened at run time, so building needs no headers and a system
+ * without it runs silent. PipeWire and PulseAudio both answer as its default
+ * device. Pushes go to a ring buffer that a thread feeds to the device. */
+#define RING_BYTES   (1 << 20)               /* 11 s of 22050 Hz stereo: a movie pushes ahead */
+#define ALSA_FRAMES  256
+#define ALSA_LATENCY 46000                   /* us, half of the mixer's lead */
+
+typedef struct snd_pcm snd_pcm_t;
+static struct {
+    int  (*open)(snd_pcm_t **, const char *, int, int);
+    int  (*set_params)(snd_pcm_t *, int, int, unsigned, unsigned, int, unsigned);
+    long (*writei)(snd_pcm_t *, const void *, unsigned long);
+    int  (*recover)(snd_pcm_t *, int, int);
+    int  (*delay)(snd_pcm_t *, long *);
+    int  (*drop)(snd_pcm_t *);
+    int  (*close)(snd_pcm_t *);
+} s_snd;
+
+static snd_pcm_t      *s_pcm;
+static pthread_t       s_audio_thread;
+static pthread_mutex_t s_audio_mu = PTHREAD_MUTEX_INITIALIZER;
+static u8              s_ring[RING_BYTES];
+static u32             s_ring_r, s_ring_w;   /* free-running; the size is a power of two */
+static i32             s_audio_run, s_frame_bytes, s_dev_bytes;
+
+static b8 alsa_load(void) {
+    static void *lib;
+    if (lib) return true;
+    lib = dlopen("libasound.so.2", RTLD_NOW);
+    if (!lib) return false;
+    const struct { void *fn; const char *name; } sym[] = {
+        { &s_snd.open, "snd_pcm_open" }, { &s_snd.set_params, "snd_pcm_set_params" },
+        { &s_snd.writei, "snd_pcm_writei" }, { &s_snd.recover, "snd_pcm_recover" },
+        { &s_snd.delay, "snd_pcm_delay" }, { &s_snd.drop, "snd_pcm_drop" },
+        { &s_snd.close, "snd_pcm_close" },
+    };
+    for (size_t i = 0; i < sizeof(sym) / sizeof(sym[0]); i++) {
+        void *p = dlsym(lib, sym[i].name);
+        if (!p) { dlclose(lib); lib = NULL; return false; }
+        memcpy(sym[i].fn, &p, sizeof(p));
+    }
+    return true;
+}
+
+static void *audio_thread(void *arg) {
+    (void)arg;
+    u8 buf[ALSA_FRAMES * 4];
+    const u32 need = (u32)(ALSA_FRAMES * s_frame_bytes);
+    for (;;) {
+        pthread_mutex_lock(&s_audio_mu);
+        i32 run = s_audio_run;
+        u32 n = s_ring_w - s_ring_r;
+        if (n > need) n = need;
+        for (u32 i = 0; i < n; i++) buf[i] = s_ring[(s_ring_r + i) & (RING_BYTES - 1)];
+        s_ring_r += n;
+        pthread_mutex_unlock(&s_audio_mu);
+        if (!run) return NULL;
+        memset(buf + n, 0, need - n);        /* nothing to play: silence keeps the device going */
+        const u8 *p = buf;
+        for (unsigned long left = ALSA_FRAMES; left > 0;) {
+            long k = s_snd.writei(s_pcm, p, left);
+            if (k < 0) k = s_snd.recover(s_pcm, (int)k, 1);
+            if (k < 0) { usleep(10000); break; }
+            p += k * s_frame_bytes;
+            left -= (unsigned long)k;
+        }
+        long d = 0;
+        if (s_snd.delay(s_pcm, &d) < 0 || d < 0) d = 0;
+        pthread_mutex_lock(&s_audio_mu);
+        s_dev_bytes = (i32)d * s_frame_bytes;
+        pthread_mutex_unlock(&s_audio_mu);
+    }
+}
+
+b8 ls_platform_audio_open(i32 sample_rate, i32 channels, i32 bit_depth) {
+    if (s_pcm) return true;
+    if (bit_depth != 16 || channels < 1 || channels > 2) return true;
+    if (!alsa_load()) { print("audio: libasound.so.2 not found, no sound\n"); return true; }
+    if (s_snd.open(&s_pcm, "default", 0 /* playback */, 0) < 0) {
+        print("audio: no ALSA device, no sound\n");
+        s_pcm = NULL;
+        return true;                         /* without a device the game runs silent */
+    }
+    s_frame_bytes = channels * 2;
+    if (s_snd.set_params(s_pcm, 2 /* S16_LE */, 3 /* RW_INTERLEAVED */, (unsigned)channels,
+                         (unsigned)sample_rate, 1, ALSA_LATENCY) < 0) {
+        print("audio: ALSA refused %d Hz, no sound\n", sample_rate);
+        s_snd.close(s_pcm);
+        s_pcm = NULL;
+        return true;
+    }
+    s_ring_r = s_ring_w = 0;
+    s_dev_bytes = 0;
+    s_audio_run = 1;
+    if (pthread_create(&s_audio_thread, NULL, audio_thread, NULL) != 0) {
+        s_snd.close(s_pcm);
+        s_pcm = NULL;
+        return true;
+    }
+    print("audio: ALSA, %d Hz, %d ch\n", sample_rate, channels);
+    return true;
+}
+
+i32 ls_platform_audio_push(const i16 *pcm, i32 bytes) {
+    if (!s_pcm) return bytes;
+    if (!pcm || bytes <= 0) return 0;
+    const u8 *src = (const u8 *)pcm;
+    pthread_mutex_lock(&s_audio_mu);
+    u32 room = RING_BYTES - (s_ring_w - s_ring_r);
+    if ((u32)bytes > room) bytes = (i32)(room - room % (u32)s_frame_bytes);
+    for (i32 i = 0; i < bytes; i++) s_ring[(s_ring_w + (u32)i) & (RING_BYTES - 1)] = src[i];
+    s_ring_w += (u32)bytes;
+    pthread_mutex_unlock(&s_audio_mu);
+    return bytes;
+}
+
+i32 ls_platform_audio_queued(void) {
+    if (!s_pcm) return -1;
+    pthread_mutex_lock(&s_audio_mu);
+    i32 n = (i32)(s_ring_w - s_ring_r) + s_dev_bytes;
+    pthread_mutex_unlock(&s_audio_mu);
+    return n;
+}
+
+void ls_platform_audio_close(void) {
+    if (!s_pcm) return;
+    pthread_mutex_lock(&s_audio_mu);
+    s_audio_run = 0;
+    pthread_mutex_unlock(&s_audio_mu);
+    pthread_join(s_audio_thread, NULL);
+    s_snd.drop(s_pcm);
+    s_snd.close(s_pcm);
+    s_pcm = NULL;
+}

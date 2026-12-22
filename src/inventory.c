@@ -970,7 +970,7 @@ static void inv_show_book(void) {
         memcpy(prev, sys->actions, sizeof(prev));
         if ((getenv("DKE_INVAUTO") || getenv("DKE_FRAMES")) && ls_tick() - t0 > 1000) hit = 1;
         blit_bmap_to_framebuffer(state->graphic.front_buffer, fw, fh, img, img->palette, 0, 0);
-        fx_present();
+        fx_show();
         if (hit) break;
         ls_delay(10);
     }
@@ -1778,7 +1778,7 @@ void inventory_screen_run(void) {
                 fclose(f);
             }
         }
-        fx_present();
+        fx_show();
         ls_delay(10);
     }
     for (i32 k = 1; k <= 4; k++) inv_model_free(&g_win_model[k]);

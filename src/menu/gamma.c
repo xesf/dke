@@ -199,7 +199,7 @@ void menu_gamma_run(void) {
         for (i32 y = 0; y < PANEL_H; y++)
             memcpy(fb + (PANEL_Y + y) * fw + PANEL_X, panel + y * PANEL_W, PANEL_W * sizeof(u32));
         shot();
-        fx_present();
+        fx_show();
         ls_delay(10);
     }
 

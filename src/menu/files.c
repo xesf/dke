@@ -879,7 +879,7 @@ static i32 confirm_overwrite(void) {
             bit_move(fb, fw, fh, S->curs, S->pal, sx, 0, sx + 0x1D, 0x20, mx, my, 1);
         }
         shot();
-        fx_present();
+        fx_show();
         ls_delay(10);
     }
     #undef EDGE
@@ -1010,7 +1010,7 @@ reopen:
 
         draw_screen(fb, fw, fh, save_mode, result ? result : hover, mx, my);
         shot();
-        fx_present();
+        fx_show();
         ls_delay(10);
         if (result) break;
     }

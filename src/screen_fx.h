@@ -12,5 +12,6 @@ void screen_dissolve(i32 duration_ms);
 
 /* Present the front buffer now (blit + flip + event pump). */
 void fx_present(void);
+void fx_show(void);        /* the same without reading the events */
 
 #endif /* DKE_SCREEN_FX_H */

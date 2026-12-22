@@ -13,6 +13,7 @@
 #include "../system.h"
 #include "../common.h"
 #include "../pad.h"
+#include "../keys.h"
 #include "../audio/audio.h"
 // #include "platform.h"
 
@@ -169,6 +170,7 @@ static NSAutoreleasePool *pool = NULL;
 /* Ctrl+arrows are Mission Control / Spaces shortcuts on macOS and never reach
  * the game, so X works as a second Ctrl (the attack key). */
 static int s_ctrl_flag, s_x_down;
+static keys_t s_keys;           /* the mouse buttons (keys.h) */
 static void handle_events(system_t *system, i32 type, i32 key) {
     // Letters also set their VK code (actions['A'..'Z'], what process_input_command
     // tests); 'P' = actions[80] is the pause key and the cheat words typed on the
@@ -396,33 +398,32 @@ static void handle_mouse_events(system_t *system, i32 type, i32 x, i32 y) {
     NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
     system->motion_x = (i32)point.x;
     system->motion_y = system->height - (i32)point.y;
-    /* Edge = 2 (pressed this frame); ls_update_events downgrades to 1 next tick. */
-    system->mouse_left = 2;
+    keys_mouse(system, &s_keys, 0, 1);      /* 2 this frame, then 1 */
 }
 
 - (void)mouseUp:(NSEvent *)event {
     (void)event;
-    system->mouse_left = 0;
+    keys_mouse(system, &s_keys, 0, 0);
 }
 
 - (void)rightMouseDown:(NSEvent *)event {
     (void)event;
-    system->mouse_right = 2;
+    keys_mouse(system, &s_keys, 1, 1);
 }
 
 - (void)rightMouseUp:(NSEvent *)event {
     (void)event;
-    system->mouse_right = 0;
+    keys_mouse(system, &s_keys, 1, 0);
 }
 
 - (void)otherMouseDown:(NSEvent *)event {
     (void)event;
-    system->mouse_middle = 2;
+    keys_mouse(system, &s_keys, 2, 1);
 }
 
 - (void)otherMouseUp:(NSEvent *)event {
     (void)event;
-    system->mouse_middle = 0;
+    keys_mouse(system, &s_keys, 2, 0);
 }
 
 - (void)scrollWheel:(NSEvent *)event {
@@ -579,11 +580,7 @@ static void pad_poll(system_t *system) {
 }
 
 void ls_update_events(system_t *system) {
-    /* Downgrade pressed-edge (2) → held (1) so consumers can distinguish
-     * a click frame from subsequent held frames. */
-    if (system->mouse_left   == 2) system->mouse_left   = 1;
-    if (system->mouse_right  == 2) system->mouse_right  = 1;
-    if (system->mouse_middle == 2) system->mouse_middle = 1;
+    keys_frame(system, &s_keys);
 
     NSEvent* ev;
     do {

@@ -322,7 +322,7 @@ static void display_pause_screen(void) {
             write_ppm(getenv("DKE_PAUSE_SHOT"), fb, w, h);
             shot_done = 1;
         }
-        fx_present();
+        fx_show();
         ls_delay(10);
         i32 p_now = sys->actions[80] != 0;
         i32 headless = getenv("DKE_PAUSE") &&
