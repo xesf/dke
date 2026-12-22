@@ -290,6 +290,7 @@ static i32 g_player_blocked = 0;   /* player_movement_enabled @ 0x4FF080 */
 static i32 g_pile_actor[3];        /* dword_4B53F0: last ANIMATION actor per pile */
 static i32 g_dlg_pile = 0;         /* dword_4FF09C: pile that queued the line  */
 i32 lieu_player_blocked(void) { return g_player_blocked; }
+void lieu_set_player_blocked(i32 on) { g_player_blocked = on != 0; }   /* a loaded game (sub_43B9ED) */
 
 /* -------------------------------------------------------------------------
  * State toggle layers (3 independent dialogue/scripting queues).
@@ -1061,8 +1062,8 @@ static c8  g_byte_507260[0x10];  /* op 40: "s" + clip name                */
  *      the next 300 ms. Ends when either clip ends.
  *   3  free the new form, the player becomes it (POSPERSO to) in the last
  *      pose of its clip, then idle 59 / -5; camera, companions and HUD back.
- * Not ported: the new form holding the old one's weapon while it plays
- * (get_entity_character, companion +0x168).
+ * The new form holds the old one's weapon while it plays: both palms (+0x168)
+ * carry the same tree.
  */
 static struct {
     entity_t *comp[2];
@@ -1083,6 +1084,8 @@ static void xf_finish(void) {
         i32 nf = r ? CAN_NFRAMES(r) : 0;
         if (nf > 0 && r->frame[nf - 1]) { memcpy(last, r->frame[nf - 1], sizeof(last)); have_last = 1; }
         ny = EROOT(c)->pos[1];
+        if (EBONE(c, 27)) EBONE(c, 27)->child = NULL;        /* the weapon is not this actor's to free */
+        EPTR(c, 0xD64) = NULL; EPTR(c, 0x178) = NULL;
         lieu_zone_detach(c);
         g_companion_entity = NULL;
         actor_free(c);                                       /* sub_4663E3 + sub_4658D4 */
@@ -1126,6 +1129,12 @@ static i32 lieu_hero_transform(lieu_action_t *n) {
         obc_node_t *g = EROOT(p);
         snprintf(clip, sizeof(clip), "p%02dtrans", g_xf.to);
         entity_t *c = actor_pos_perso(-g_xf.to, g->pos[0], g->pos[2], g->rot[2], 1, clip, -1, 0);
+        game_object_t *w0 = (game_object_t *)EPTR(p, 0xD64);
+        if (c && w0 && w0->root && EBONE(c, 27)) {           /* the palm's child (+0x7C) */
+            EBONE(c, 27)->child = w0->root;
+            EPTR(c, 0xD64) = w0;
+            EPTR(c, 0x178) = w0->root;
+        }
         snprintf(clip, sizeof(clip), "p%02dtrans", g_xf.from);
         actor_play_named(p, clip);
         const can_rec_t *r = (const can_rec_t *)EPTR(p, 0xD50);

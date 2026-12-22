@@ -66,7 +66,7 @@ typedef struct {
     i32 dead;
 } bubble_t;
 static bubble_t g_bubble[FX_BUBBLES];
-static i32 g_bub_last, g_bub_snd, g_bub_t0;   /* dword_4B4540 / dword_4B4544 / period origin */
+static i32 g_bub_last, g_bub_snd;   /* dword_4B4540 / dword_4B4544 */
 
 static particle_t g_blood[FX_BLOOD_N];
 static particle_t g_burst[FX_BURST_N];
@@ -93,7 +93,7 @@ void fx_reset(void) {
     memset(&g_spark, 0, sizeof(g_spark));
     memset(g_puff, 0, sizeof(g_puff));
     memset(g_bubble, 0, sizeof(g_bubble));
-    g_bub_last = g_bub_snd = g_bub_t0 = 0;
+    g_bub_last = g_bub_snd = 0;
     g_blood_on = 0;
     g_burst_on = 0;
 }
@@ -334,11 +334,9 @@ static void burst_draw(u32 *fb, i32 fw, i32 fh, const bmap_t *zimg, const u8 *pa
 static const u8 k_bubble_frame[16] = { 0, 1, 2, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3 };   /* byte_4B4530 */
 
 // 00430081
-void fx_bubbles_tick(i32 now, const i32 *player) {
-    if (!g_bub_t0) g_bub_t0 = now;
-    /* The original keys the 6 s period on a player timer (+0xD5C); the port uses
-     * the time since the level started. */
-    i32 v9 = (i32)((double)(now - g_bub_t0) * 0.001) % 6;
+/* `since`: the player timer +0xD5C the 6 s period counts from. */
+void fx_bubbles_tick(i32 now, i32 since, const i32 *player) {
+    i32 v9 = (i32)((double)(now - since) * 0.001) % 6;
     i32 v18 = (now - g_bub_last) / 16;
     for (i32 i = 0; i < FX_BUBBLES; i++) {
         bubble_t *b = &g_bubble[i];

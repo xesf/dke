@@ -22,4 +22,8 @@ i32 subtitle_wrap(const c8 *text, i32 width,
 i32 subtitle_draw(u32 *fb, i32 fb_w, i32 fb_h, const c8 *text, i32 kind,
                   const u8 *pal, const u8 *grd);
 
+/* sub_415CC0 @ 0x415CC0: a movie line, flat white, centred. 0 when the font
+ * is not loaded. */
+i32 subtitle_draw_movie(u32 *fb, i32 fb_w, i32 fb_h, const c8 *text, i32 y);
+
 #endif

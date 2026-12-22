@@ -29,6 +29,7 @@
 #include "gamecfg.h"
 #include "gamma.h"
 #include "scene.h"
+#include "screenshot.h"
 #include "pause.h"
 #include "libsys/graphics/graphic.h"
 
@@ -303,6 +304,7 @@ i32 ls_main(system_t *system, c8 **argv) {
         ls_play_movie("HDISK:>EARTH>sc>EADKE.CRH");
         if (first_run) {
             gamma_set_movie_correction();
+            scene_movie_subtitles();
             ls_play_movie("HDISK:>EARTH>sc>SC01.CRH");
             gamecfg_save();
         }
@@ -400,6 +402,7 @@ i32 ls_main(system_t *system, c8 **argv) {
             }
         }
 
+        screenshot_tick();
         ls_blit(system, state->graphic.front_buffer);
         ls_flip(system);
 

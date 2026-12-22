@@ -84,7 +84,7 @@ void object_world_remove(const c8 *name);
 /* Footprint centre (+0xD8 / +0xDC) of a loaded object, for JoindreObj. */
 i32 object_pos_xz(const c8 *name, i32 *x, i32 *z);
 
-/* The savegame's object blocks, in the exe's layout (sub_43AB20 / 0x43BE2D).
+/* The savegame's object blocks, in the exe's layout (sub_43AB20 / sub_43B9ED).
  * A loaded room's INIT places nothing: its objects come from here. */
 #define OBJ_SAVE_SLOT   0x10C
 #define OBJ_SAVE_ITEMS  35                /* item rows of 6 instances */

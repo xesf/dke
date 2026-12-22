@@ -72,6 +72,13 @@ void anim2d_set_frame(i32 slot, i32 frame, i32 hold);
 void anim2d_set_mode(i32 slot, i32 mode);   /* +0x934 */
 void anim2d_free_named(i32 n);              /* sub_4432D7 FreeAnim; -10 = all */
 
+/* Savegame: the named list and its slots (byte_505AA0 as 10 x 20 bytes, then
+ * +0x940 loop, +0x93C enabled, +0x91C frame). The exe restarts them in mode 0;
+ * the port keeps the mode in the spare end of each name. */
+#define ANIM2D_SAVE_BYTES (0xC8 + 3 * 0x28)
+void anim2d_save(u8 *out);
+void anim2d_load(i32 level, const u8 *in);
+
 /* sub_413857 @ 0x413857: advance (by the clip's fps against now_ms) and
  * blit every enabled slot onto the 32-bit framebuffer. */
 void anim2d_draw(u32 *fb, i32 fb_w, i32 fb_h, const u8 *pal, u32 now_ms);

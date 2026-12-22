@@ -38,6 +38,7 @@ b8   sfx_get_reverse_stereo(void);
 void sfx_divers_event(i32 a, i32 b);
 /* Bruitage action (case 0x0B): x, z in script units. */
 void sfx_bruitage(const c8 *name, i32 x, i32 z);
+b8   sfx_ambience(c8 name[32], i32 pos[3]);   /* the loop playing (byte_4FC090, dword_4FB34C); 0 = none */
 /* sub_44E57B: voice / one-shot / ambience; returns a voice's length (ms). */
 u32  sfx_voice_play(const entity_t *e, const c8 *name, i32 x, i32 z);
 b8   sfx_voice_busy(void);

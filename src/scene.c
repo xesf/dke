@@ -2515,10 +2515,15 @@ static i32 scene_autowalk_on(void) {
 
 /* sub_415CC0 as the movie subtitle callback: the line is centred at y = 452. */
 static void movie_subtitle(const c8 *text, u32 *fb, i32 w, i32 h) {
-    (void)fb; (void)h;
     if (!g_gamecfg.subtitles) return;                       /* byte_4B60AC */
-    i32 tw = (i32)strlen(text) * 8;                         /* same width estimate as the dialogue bar */
+    if (subtitle_draw_movie(fb, w, h, text, 452)) return;
+    i32 tw = (i32)strlen(text) * 8;                         /* no FONTE11: debug font */
     draw_text_at(font_handle, (w - tw) / 2, 452, text, 0xFFFFFFFFu);
+}
+
+/* Every movie shows its lines (init_decompress 0x431675 reads the file). */
+void scene_movie_subtitles(void) {
+    ls_set_movie_subtitles(movie_subtitle, dlg_lang_code(state ? state->language_id : 0));
 }
 
 /* sub_444B10: the OVER card after the ending movies (16, 21, 22, 23): OVER.CIF
@@ -2895,7 +2900,7 @@ i32 scene_render(system_t *sys) {
             else {                                                      /* sub_444BF7 */
                 music_stop(0);
                 gamma_set_movie_correction();
-                ls_set_movie_subtitles(movie_subtitle, dlg_lang_code(state ? state->language_id : 0));
+                scene_movie_subtitles();
                 ls_set_movie_fade(lieu_movie_start());
                 i32 mnum = atoi(mv + 2);
                 if (mnum == 16 || mnum == 21 || mnum == 22 || mnum == 23)
@@ -3348,7 +3353,7 @@ i32 scene_render(system_t *sys) {
             combat_projectile_tick();
             fx_tick(state ? (i32)state->current_game_time : 0);
             if (envfx_underwater() && g_player_entity && EROOT(g_player_entity))
-                fx_bubbles_tick(state ? (i32)state->current_game_time : 0, EROOT(g_player_entity)->pos);   /* 0x430081 */
+                fx_bubbles_tick(state ? (i32)state->current_game_time : 0, E32(g_player_entity, 0xD5C), EROOT(g_player_entity)->pos);   /* 0x430081 */
             {
                 effect_draw_t pd;
                 if (combat_projectile_draw(&pd)) {

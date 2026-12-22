@@ -847,3 +847,11 @@ void sfx_play_anims(const c8 *name) {
     sfx_play_anims_impl(name);
     audio_unlock();
 }
+
+b8 sfx_ambience(c8 name[32], i32 pos[3]) {
+    audio_lock();
+    b8 on = g_inst_used[SFX_INST_AMB] && g_amb_name[0];
+    if (on) { memcpy(name, g_amb_name, 32); memcpy(pos, g_amb_pos, sizeof(g_amb_pos)); }
+    audio_unlock();
+    return on;
+}

@@ -425,7 +425,7 @@ void model_render(const model_t *m, system_t *sys,
 }
 
 /* -------------------------------------------------------------------------
- * model_render_world — real in-game camera pipeline (dkev sub_420D80).
+ * model_render_batch — real in-game camera pipeline (dkev sub_420D80).
  * ------------------------------------------------------------------------- */
 #define MRW_MAX_VERTS 2048
 #define MRW_MAX_FACES 2048
@@ -434,7 +434,7 @@ void model_render(const model_t *m, system_t *sys,
 typedef struct { i32 sx, sy; i64 cx, cy, cz; i32 vis; i32 shade; } mrw_vert_t;
 
 /* Shade and fill one projected face (back-face cull, key-light shade, GRD
- * ramp lookup). Shared by model_render_world and model_render_batch. */
+ * ramp lookup). Used by model_render_batch. */
 static void mrw_draw_face(const model_face_t *face, const mrw_vert_t *a,
                           const mrw_vert_t *b, const mrw_vert_t *c,
                           u32 *fb, i32 fb_w, i32 fb_h,
@@ -629,133 +629,6 @@ static i32 mrw_clip_near(const model_face_t *face, const mrw_vert_t *in[3],
     return n;
 }
 
-void model_render_world(const model_t *m,
-                        const i32 *cam_r, const i32 *cam_t, i32 gscale,
-                        i32 obj_wx, i32 obj_wy, i32 obj_wz, i32 facing,
-                        i32 vshift, i32 flip_y,
-                        i32 atom_tx, i32 atom_ty, i32 atom_tz,
-                        const i32 *bone_rot,
-                        const bmap_t *l_bmap, const bmap_t *z_bmap,
-                        const u8 *pal, const u8 *grd,
-                        float lx, float ly, float lz) {
-    if (!m || !state) return;
-    /* Key light direction (camera space). Fall back to a fixed upper-front
-     * light when the caller passes none. */
-    double Lx = lx, Ly = ly, Lz = lz;
-    { double ln = Lx*Lx + Ly*Ly + Lz*Lz;
-      if (ln < 1e-6) { Lx = 0.30; Ly = 0.55; Lz = -0.78; }
-      else { ln = 1.0/sqrt(ln); Lx*=ln; Ly*=ln; Lz*=ln; } }
-    u32 *fb   = state->graphic.front_buffer;
-    i32  fb_w = state->graphic.width;
-    i32  fb_h = state->graphic.height;
-    if (!fb) return;
-    if (m->vertex_count <= 0 || m->vertex_count > MRW_MAX_VERTS) return;
-    if (m->face_count   <= 0 || m->face_count   > MRW_MAX_FACES) return;
-
-    i32 cyf = cosine_table[facing & 0xFFF];
-    i32 syf = cosine_table[(facing + 1024) & 0xFFF];
-
-    /* Scale bone translation to the same world units as the vertices. OBJC
-     * bone coords are raw OME; model_t vertices are OME<<1, so lift the bone
-     * to model units (<<1) then apply the same vshift. */
-    #define MRW_SCALE(v)  (vshift >= 0 ? ((v) >> vshift) : ((v) << (-vshift)))
-    i32 sax = MRW_SCALE(atom_tx << 1);
-    i32 say = MRW_SCALE(atom_ty << 1);
-    i32 saz = MRW_SCALE(atom_tz << 1);
-
-    static mrw_vert_t P[MRW_MAX_VERTS];
-    for (i32 i = 0; i < m->vertex_count; i++) {
-        /* model_t vertices are OME_raw<<1 (Q16.16-ish). vshift brings them to
-         * world units (vshift=1 => OME units == world units 1:1). */
-        i32 ox, oy, oz;
-        if (vshift >= 0) {
-            ox = m->vertices[i].x >> vshift;
-            oy = m->vertices[i].y >> vshift;
-            oz = m->vertices[i].z >> vshift;
-        } else {
-            ox = m->vertices[i].x << (-vshift);
-            oy = m->vertices[i].y << (-vshift);
-            oz = m->vertices[i].z << (-vshift);
-        }
-
-        /* Skeletal pose: rotate the atom's vertices by the bone's accumulated
-         * world rotation (Q14 row-major), so the limb geometry follows the
-         * animation, not just its pivot. Then offset to the bone world pos. */
-        if (bone_rot) {
-            i32 bx = (i32)(( (i64)bone_rot[0]*ox + (i64)bone_rot[1]*oy + (i64)bone_rot[2]*oz) >> 14);
-            i32 by = (i32)(( (i64)bone_rot[3]*ox + (i64)bone_rot[4]*oy + (i64)bone_rot[5]*oz) >> 14);
-            i32 bz = (i32)(( (i64)bone_rot[6]*ox + (i64)bone_rot[7]*oy + (i64)bone_rot[8]*oz) >> 14);
-            ox = bx; oy = by; oz = bz;
-        }
-        /* Character-local posed vertex (bone pivot in the same local frame). */
-        i32 lx0 = ox + sax, ly0 = oy + say, lz0 = oz + saz;
-        if (flip_y) ly0 = -ly0;
-
-        /* Character facing (yaw about world Y). */
-        i32 rx = (i32)(( (i64)lx0 * cyf + (i64)lz0 * syf) >> 14);
-        i32 rz = (i32)((-(i64)lx0 * syf + (i64)lz0 * cyf) >> 14);
-        i32 ry = ly0;
-
-        /* Object -> world. */
-        i32 wx = obj_wx + rx, wy = obj_wy + ry, wz = obj_wz + rz;
-
-        /* World -> camera (Q14), R(row,col)=cam_r[row+col*3]; T added直接. */
-        i64 cx = (( (i64)wx*cam_r[0] + (i64)wy*cam_r[3] + (i64)wz*cam_r[6] ) >> 14) + cam_t[0];
-        i64 cy = (( (i64)wx*cam_r[1] + (i64)wy*cam_r[4] + (i64)wz*cam_r[7] ) >> 14) + cam_t[1];
-        i64 cz = (( (i64)wx*cam_r[2] + (i64)wy*cam_r[5] + (i64)wz*cam_r[8] ) >> 14) + cam_t[2];
-
-        i32 vis = (cz < -32768) ? 1 : 0;
-        i64 czc = (cz < -32768) ? cz : -32768;
-        i32 d = (i32)((-czc) >> 9); if (d < 1) d = 1;
-        double s = ((double)gscale / 16384.0) / (double)d;
-        P[i].sx = 320 + (i32)(cx * s + (cx < 0 ? -0.5 : 0.5));
-        P[i].sy = 240 - (i32)(cy * s + (cy < 0 ? -0.5 : 0.5));
-        P[i].cx = cx; P[i].cy = cy; P[i].cz = cz;
-        P[i].vis = vis;
-    }
-
-    /* Painter's order: face key = sum of vertex camera depths (cz, negative =
-     * far). Draw most-negative first (back-to-front). Simple insertion sort. */
-    static i32 order[MRW_MAX_FACES];
-    static i64 key[MRW_MAX_FACES];
-    i32 nf = 0;
-    for (i32 f = 0; f < m->face_count; f++) {
-        const model_face_t *face = &m->faces[f];
-        key[nf]   = P[face->i0].cz + P[face->i1].cz + P[face->i2].cz;
-        order[nf] = f;
-        i32 j = nf - 1;
-        while (j >= 0 && key[j] > key[j+1]) {           /* ascending: far first */
-            i64 tk = key[j]; key[j] = key[j+1]; key[j+1] = tk;
-            i32 to = order[j]; order[j] = order[j+1]; order[j+1] = to;
-            j--;
-        }
-        nf++;
-    }
-
-    if (getenv("DKE_MESHDBG")) {
-        static i32 shown = 0;
-        if (shown < 8) {
-            shown++;
-            i32 minx = 99999, maxx = -99999, miny = 99999, maxy = -99999, nv = 0;
-            for (i32 i = 0; i < m->vertex_count; i++) {
-                if (P[i].sx < minx) minx = P[i].sx;
-                if (P[i].sx > maxx) maxx = P[i].sx;
-                if (P[i].sy < miny) miny = P[i].sy;
-                if (P[i].sy > maxy) maxy = P[i].sy;
-                if (P[i].vis) nv++;
-            }
-            print("mesh: verts=%d vis=%d faces=%d bbox x[%d..%d] y[%d..%d] (%dx%d px)\n",
-                  m->vertex_count, nv, m->face_count, minx, maxx, miny, maxy,
-                  maxx - minx, maxy - miny);
-        }
-    }
-
-    for (i32 oi = 0; oi < nf; oi++) {
-        const model_face_t *face = &m->faces[order[oi]];
-        mrw_draw_face(face, &P[face->i0], &P[face->i1], &P[face->i2],
-                      fb, fb_w, fb_h, l_bmap, z_bmap, pal, grd, Lx, Ly, Lz);
-    }
-}
 
 /* -------------------------------------------------------------------------
  * model_render_batch — draw several meshes, each with its own camera-space

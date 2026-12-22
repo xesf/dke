@@ -65,6 +65,8 @@
 #include "libsys/audio/wav.h"
 #include "checklist.h"
 #include "object.h"
+#include "anim2d.h"
+#include "combat.h"
 
 extern i32 g_combat_flags;
 extern void scene_hud_refresh(void);          /* debug_flags (combat_ai.c) */
@@ -73,6 +75,8 @@ extern void scene_hud_refresh(void);          /* debug_flags (combat_ai.c) */
 #define THUMB_H   0x10A             /* 266 */
 #define THUMB_X   0x57              /* window in MENUFICH */
 #define THUMB_Y   0x56
+#define SAVE_WALLS  0x40
+#define SAVE_FLOORS 0x6E
 #define SAVE_MAGIC 0xEA0            /* first dword = entity size */
 
 /* State that outlives the screen, like the original globals. */
@@ -427,8 +431,8 @@ static b8 game_save(i32 slot) {
     for (i32 i = 0; i < OBJ_SLOTS; i++)
         if (*(i32 *)(ob.slot + i * OBJ_SAVE_SLOT + 0x50)) wz(f, ob.node[i], sizeof(ob.node[i]));
     wz(f, NULL, 6 * 4);
-    put32(f, g_player_movement_locked);
-    put32(f, 0);                                   /* dword_4FF0A0 */
+    put32(f, lieu_player_blocked());               /* player_movement_enabled */
+    put32(f, g_cam_lock);                          /* dword_4FF0A0 */
     put32(f, g_special_mode_active);
     put32(f, scene_score_get()); put32(f, 0); put32(f, 0);   /* score, 4FF098, 4B2AB4 */
     wz(f, NULL, 0xE);
@@ -438,9 +442,18 @@ static b8 game_save(i32 slot) {
         wz(f, g_persona_desc[i].raw, PERSONA_DESC_SIZE);
     put32(f, 0); put32(f, lieu_room_state());      /* 4B7278, dword_4B52E0 */
     wz(f, lieu_tab509b40(), 0x620);                /* word_509B40 */
-    wz(f, NULL, 0xC8 + 3 * 0x28);
-    wz(f, NULL, 0x100 + 0x30);
-    wz(f, NULL, (0x40 + 0x6E) * 4);
+    u8 an[ANIM2D_SAVE_BYTES];
+    anim2d_save(an);
+    wz(f, an, sizeof(an));                         /* byte_505AA0 + the slots' state */
+    c8 amb[0x100] = {0};
+    i32 vox[12] = {0};                             /* dword_4FB340: [3..5] = the ambience's place */
+    sfx_ambience(amb, vox + 3);
+    wz(f, amb, sizeof(amb));                       /* byte_4FC090 */
+    wz(f, vox, sizeof(vox));
+    for (i32 i = 0; i < SAVE_WALLS; i++)           /* dword_4F5FB0: bit 0 = solid (VIRECOL) */
+        put32(f, i < g_world.num_collisions && g_world.collision_zones[i] ? (i32)g_world.collision_zones[i]->flags : 0);
+    for (i32 i = 0; i < SAVE_FLOORS; i++)          /* render_buffer_pool */
+        put32(f, i < g_world.num_stairs && g_world.stair_zones[i] ? (i32)g_world.stair_zones[i]->flags : 0);
     put32(f, 1);                                   /* byte_4B7280 */
     put32(f, 0);                                   /* dword_507254 */
     wz(f, NULL, 0xC);                              /* 4B53F0 */
@@ -487,11 +500,14 @@ typedef struct {
     i32 score;
     u8  hero[HERO_COUNT * HERO_DESC_SIZE];
     u8  persona[PERSONA_COUNT][PERSONA_DESC_SIZE];
-    i32 movement_locked, special_mode, skip_next, combat_flags, cinematic;
+    i32 movement_locked, cam_lock, special_mode, skip_next, combat_flags, cinematic;
     i32 timer[20][3], ntimers;          /* object_timers {elapsed, duration, id} */
     u8  piles[3 * 0x2EE0]; i32 pile_st[7];
     u8  zones[0x5C4];                   /* dword_506C80 */
     u8  light;                          /* byte_4B71F0 */
+    u8  anim[ANIM2D_SAVE_BYTES];        /* byte_505AA0 + state */
+    c8  amb[0x100]; i32 vox[12];        /* byte_4FC090, dword_4FB340 */
+    i32 poly[SAVE_WALLS + SAVE_FLOORS]; /* wall and floor polygon flags */
 } save_t;
 
 typedef struct { const u8 *p; size_t n, at; b8 bad; } rd_t;
@@ -559,7 +575,7 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
         if (*(i32 *)(s->obj.slot + i * OBJ_SAVE_SLOT + 0x50)) rdcpy(&r, s->obj.node[i], sizeof(s->obj.node[i]));
     rd(&r, 6 * 4);
     s->movement_locked = rd32(&r);
-    rd32(&r);                                      /* dword_4FF0A0 (var_528) */
+    s->cam_lock = rd32(&r);                        /* dword_4FF0A0 */
     s->special_mode = rd32(&r);
     s->score = rd32(&r);
     rd(&r, 2 * 4 + 0xE + 0x3000);
@@ -568,7 +584,11 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
     rd32(&r);                                      /* need_change_level_id_4B7278 */
     s->room_state = rd32(&r);                      /* dword_4B52E0 */
     rdcpy(&r, s->tab509, 0x620);
-    rd(&r, 0xC8 + 3 * 0x28 + 0x100 + 0x30 + (0x40 + 0x6E) * 4);
+    rdcpy(&r, s->anim, sizeof(s->anim));
+    rdcpy(&r, s->amb, sizeof(s->amb));
+    s->amb[sizeof(s->amb) - 1] = 0;
+    rdcpy(&r, s->vox, sizeof(s->vox));
+    for (i32 i = 0; i < SAVE_WALLS + SAVE_FLOORS; i++) s->poly[i] = rd32(&r);
     rd(&r, 4 + 4 + 0xC);
     { const u8 *lc = rd(&r, 1); s->light = lc ? *lc : 0; }   /* byte_4B71F0 (0x43C71E) */
     s->log_n = rd32(&r);
@@ -582,6 +602,24 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
     rd(&r, 8 + 4 + 4 + 8 + 0xC + 0xC + 8 + 8 + 8 + 4);
     rdcpy(&r, s->iv.hotkeys, 9 * 8);
     return !r.bad;
+}
+
+/* What the room's INIT and scripts had set up, INIT being skipped. */
+static void load_room_state(const save_t *s, i32 level) {
+    object_load(&s->obj);                                    /* the room's props and items */
+    anim2d_load(level, s->anim);
+    if (s->amb[0]) sfx_voice_play(NULL, s->amb, s->vox[3] / 600, s->vox[5] / 600);
+    lieu_set_player_blocked(s->movement_locked);
+    g_cam_lock = s->cam_lock;
+    /* Port saves up to 0.4.2 hold zeros here: keep the level file's flags. */
+    i32 any = 0;
+    for (i32 i = 0; i < SAVE_WALLS + SAVE_FLOORS; i++) any |= s->poly[i];
+    if (!any) return;
+    for (i32 i = 0; i < SAVE_WALLS && i < g_world.num_collisions; i++)
+        if (g_world.collision_zones[i]) g_world.collision_zones[i]->flags = (u32)s->poly[i];
+    for (i32 i = 0; i < SAVE_FLOORS && i < g_world.num_stairs; i++)
+        if (g_world.stair_zones[i]) g_world.stair_zones[i]->flags = (u32)s->poly[SAVE_WALLS + i];
+    scene_rebuild_nav();
 }
 
 /* scene_load_savegame_level_43B9ED, as far as the port's state goes. */
@@ -624,7 +662,6 @@ static b8 game_load(i32 slot) {
     g_cinematic_mode      = s->cinematic;
     g_combat_flags        = s->combat_flags;
     g_skip_next_animation = s->skip_next;
-    (void)s->movement_locked;                                /* read into var_230 only */
 
     /* 0x43D20A: scene_load_level_46DFEC(world_state), with dword_4B476C
      * set: the room's INIT is told it is a reload and arms nothing. */
@@ -652,7 +689,7 @@ static b8 game_load(i32 slot) {
         lieu_timers_load((const i32 (*)[3])s->timer, s->ntimers, now);
         lieu_piles_load(s->piles, s->pile_st);
     }
-    if (!legacy) object_load(&s->obj);                       /* the room's props and items */
+    if (!legacy) load_room_state(s, level);
     effect_load_records(s->fx);                              /* the labyrinth's blades */
     g_skip_next_animation = s->skip_next;                    /* dword_506BE0 kept too */
 
@@ -706,7 +743,21 @@ static b8 game_load(i32 slot) {
         anim[sizeof(anim) - 1] = 0;
         entity_t *ce = actor_pos_perso(id, s->pos[a][0], s->pos[a][2], s->head[a],
                                        vie, anim, 0, -1);
-        if (ce && EROOT(ce)) EROOT(ce)->pos[1] = s->pos[a][1];
+        if (!ce) continue;
+        if (EROOT(ce)) EROOT(ce)->pos[1] = s->pos[a][1];
+        /* Following (+0xCB4), a walk under way (+0xCC0.. target, heading), the
+         * turn, the fighting stance and the object linked to its hand. */
+        static const i32 keep[] = { 0xD14, 0xCB4, 0xCB8, 0xCC0, 0xCC4, 0xCC8, 0xD60, 0xE0 };
+        for (u32 k = 0; k < sizeof(keep) / sizeof(keep[0]); k++) E32(ce, keep[k]) = *(const i32 *)&e[keep[k]];
+        E32(ce, 0xCBC) = *(const i32 *)&e[0xCBC] ? 1 : 0;    /* port: plan the walk again */
+        E32(ce, 0x30) = s->d30[a]; E32(ce, 0x38) = s->d38[a]; E32(ce, 0x34) = s->d34[a];
+        E32(ce, 0x64) = s->d64[a];
+        E32(ce, 0xC0) = 0x7FFFFFFF;
+        c8 link[8];
+        memcpy(link, &e[0xD8], sizeof(link));
+        link[sizeof(link) - 1] = 0;
+        game_object_t *lo = link[0] ? object_get(link) : NULL;
+        if (lo) weapon_link(ce, lo, link, E32(ce, 0xE0));    /* sub_47404E */
     }
 
     /* The zones last: their actors must be back (0x43B19F). */

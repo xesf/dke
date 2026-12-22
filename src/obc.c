@@ -722,7 +722,9 @@ static obc_node_t *obc_parse_body(const u8 *base, i32 size, i32 chunk_off,
     free(nodes);
 
     /* 0x452E89 — proxy box atoms + weapon-chain checks. The original then
-     * calls sub_491470 @ 0x491470, still unported. */
+     * calls sub_491470: node bounding radii (+0x14) and a "small" bit (+0x18,
+     * 0x100). The exe reads neither; INVENT.DLL uses the radius, which
+     * inventory.c works out itself (node_radius). */
     obc_build_box_atoms(root);
 
     print("obc: '%s' — %d nodes, %d atom slots, root '%s'\n",

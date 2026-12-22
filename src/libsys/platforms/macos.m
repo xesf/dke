@@ -279,9 +279,9 @@ static void handle_events(system_t *system, i32 type, i32 key) {
         case 0x31:
             system->actions[32] = type;
             break;
-        // F12 (keyCode 111) → actions[111] for screenshot
+        // F12 (keyCode 111) → actions[44] (VK_SNAPSHOT: screenshot.c)
         case 0x6F:
-            system->actions[111] = type;
+            system->actions[44] = type;
             break;
         // [ (keyCode 0x21) → actions[91] : manual camera prev (debug)
         case 0x21:

@@ -14,9 +14,9 @@
  *   4  stamp         (0x171,0x73)  225x115                    play
  *
  * Keys: Up / Down = next / previous movie, Enter = play, Esc or the right
- * button leaves. Not ported: subtitles (DATAS>SBT>SCnn_<lang>.TXT, the
- * port's movie player has none), the CD/HDD path juggling (sub_469EE8 /
- * sub_469E34) and the debug "scan SC>SCnn.CRH" cheat at 0x442000.
+ * button leaves. Movies show their subtitles (libsys/movie.c). Not needed:
+ * the CD/HDD path juggling (sub_469EE8 / sub_469E34) and the debug
+ * "scan SC>SCnn.CRH" cheat at 0x442000.
  */
 
 #include <stdio.h>
@@ -28,6 +28,7 @@
 #include "game_init.h"
 #include "sfx.h"
 #include "screen_fx.h"
+#include "scene.h"
 #include "gamma.h"
 #include "lieu_cb.h"
 #include "libsys/common.h"
@@ -209,7 +210,8 @@ void menu_cine_run(void) {
             c8 path[64];
             snprintf(path, sizeof(path), "HDISK:>EARTH>sc>SC%02d.CRH", cur);   /* 0x44261C */
             gamma_set_movie_correction();
-            ls_play_movie(path);                             /* no subtitles in the port's player */
+            scene_movie_subtitles();
+            ls_play_movie(path);
             memcpy(prev, sys->actions, sizeof(prev));
         }
 

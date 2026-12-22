@@ -109,3 +109,16 @@ i32 subtitle_draw(u32 *fb, i32 fb_w, i32 fb_h, const c8 *text, i32 kind,
     }
     return 1;
 }
+
+i32 subtitle_draw_movie(u32 *fb, i32 fb_w, i32 fb_h, const c8 *text, i32 y) {
+    const i32 *g = game_init_font_glyphs();
+    if (!fb || !text || glyph_w(g, 'A') <= 0) return 0;
+    i32 w = 0;
+    for (const u8 *p = (const u8 *)text; *p; p++) w += glyph_w(g, *p);
+    i32 x = (fb_w - w) / 2;
+    for (const u8 *p = (const u8 *)text; *p; p++) {
+        draw_glyph(fb, fb_w, fb_h, *p, x, y, 0, NULL, NULL);   /* dword_4B2AB0: flat 0xFFFF */
+        x += glyph_w(g, *p);
+    }
+    return 1;
+}

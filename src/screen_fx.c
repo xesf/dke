@@ -11,6 +11,7 @@
 #include "state.h"
 #include "sfx.h"
 #include "screen_fx.h"
+#include "screenshot.h"
 
 /*
  * sub_42E0E0 @ 0x42E0E0 (ecx = duration ms). Blocking.
@@ -64,6 +65,7 @@ static u8 fx_mid4(i32 a, i32 b, i32 c, i32 d) { /* sub_42E060 */
 
 void fx_present(void) {
     if (!state) return;
+    screenshot_tick();
     ls_blit(&state->system, state->graphic.front_buffer);
     ls_flip(&state->system);
     ls_update_events(&state->system);
