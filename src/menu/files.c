@@ -64,6 +64,7 @@
 #include "libsys/graphics/graphic.h"
 #include "libsys/audio/wav.h"
 #include "checklist.h"
+#include "object.h"
 
 extern i32 g_combat_flags;
 extern void scene_hud_refresh(void);          /* debug_flags (combat_ai.c) */
@@ -414,12 +415,17 @@ static b8 game_save(i32 slot) {
     put32(f, 0);                                                                     /* dword_4B430C */
     put32(f, iv ? iv->category : 0);                                                 /* dword_4B3444 */
     { static u8 zb[0x5C4]; lieu_zones_save(zb); wz(f, zb, 0x5C4); }          /* dword_506C80 */
-    wz(f, NULL, 0x80 + 0x9D8 + 0x9D8);                                               /* 4DE3C0, 4DCDA0, 4DC2E0 */
-    wz(f, game_init_ability_bytes(), 0xD2);                                          /* byte_4DCCC0 */
+    static object_save_t ob;
+    memcpy(ob.bits, game_init_ability_bytes(), sizeof(ob.bits));
+    object_save(&ob);
+    wz(f, NULL, 0x80);                                                               /* byte_4DE3C0 */
+    wz(f, ob.pos, sizeof(ob.pos)); wz(f, ob.rot, sizeof(ob.rot));                    /* 4DCDA0, 4DC2E0 */
+    wz(f, ob.bits, sizeof(ob.bits));                                                 /* byte_4DCCC0 */
     wz(f, iv ? (const void *)iv->res : NULL, 0x2BC);                                 /* resource_table */
     wz(f, iv ? (const void *)iv->res_init : NULL, 0x2BC);                            /* word_4DC020 */
-    wz(f, NULL, 0x860);                                                              /* unk_4DAB60 */
-    /* unk_4DAB60 written as zeros: no 2 x 0xC records follow. */
+    wz(f, ob.slot, sizeof(ob.slot));                                                 /* unk_4DAB60 */
+    for (i32 i = 0; i < OBJ_SLOTS; i++)
+        if (*(i32 *)(ob.slot + i * OBJ_SAVE_SLOT + 0x50)) wz(f, ob.node[i], sizeof(ob.node[i]));
     wz(f, NULL, 6 * 4);
     put32(f, g_player_movement_locked);
     put32(f, 0);                                   /* dword_4FF0A0 */
@@ -473,7 +479,7 @@ typedef struct {
     i32 pos[3][3], d30[3], d38[3], d34[3], head[3], d64[3];
     u8  lieu[0xFA0];
     inv_save_t iv;
-    u8  ability[0xD2];
+    object_save_t obj;                  /* 4DAB60, 4DCDA0, 4DC2E0, byte_4DCCC0 */
     i32 room_state;
     u8  tab509[0x620];
     u8  log[0x8000]; i32 log_n;         /* dialogue log (byte_5492B0) */
@@ -542,15 +548,15 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
     rd32(&r);                                      /* dword_4B430C */
     s->iv.category = rd32(&r);
     rdcpy(&r, s->zones, 0x5C4);
-    rd(&r, 0x80 + 0x9D8 + 0x9D8);
-    rdcpy(&r, s->ability, 0xD2);
+    rd(&r, 0x80);
+    rdcpy(&r, s->obj.pos, sizeof(s->obj.pos));
+    rdcpy(&r, s->obj.rot, sizeof(s->obj.rot));
+    rdcpy(&r, s->obj.bits, sizeof(s->obj.bits));
     rdcpy(&r, s->iv.res, 0x2BC);
     rdcpy(&r, s->iv.res_init, 0x2BC);
-    const u8 *tab = rd(&r, 0x860);                 /* unk_4DAB60 copy */
-    for (i32 i = 0; tab && i < 8; i++) {
-        const u8 *q = tab + i * 0x10C + 0x50;
-        if (q[0] | q[1] | q[2] | q[3]) rd(&r, 2 * 0xC);
-    }
+    rdcpy(&r, s->obj.slot, sizeof(s->obj.slot));   /* unk_4DAB60 */
+    for (i32 i = 0; i < OBJ_SLOTS; i++)
+        if (*(i32 *)(s->obj.slot + i * OBJ_SAVE_SLOT + 0x50)) rdcpy(&r, s->obj.node[i], sizeof(s->obj.node[i]));
     rd(&r, 6 * 4);
     s->movement_locked = rd32(&r);
     rd32(&r);                                      /* dword_4FF0A0 (var_528) */
@@ -607,7 +613,7 @@ static b8 game_load(i32 slot) {
         memcpy(g_persona_desc[i].raw, s->persona[i], PERSONA_DESC_SIZE);
         memset(g_persona_desc[i].raw, 0, 4);                 /* 0x43CBF6: [i*0x220] = 0 */
     }
-    memcpy(game_init_ability_bytes(), s->ability, 0xD2);    /* byte_4DCCC0 */
+    memcpy(game_init_ability_bytes(), s->obj.bits, 0xD2);   /* byte_4DCCC0 */
     memcpy(lieu_tab509b40(), s->tab509, 0x620);              /* word_509B40 */
     lieu_set_room_state(s->room_state);                      /* dword_4B52E0 */
     menu_dial_log_load(s->log, s->log_n);                    /* byte_5492B0 */
@@ -646,6 +652,7 @@ static b8 game_load(i32 slot) {
         lieu_timers_load((const i32 (*)[3])s->timer, s->ntimers, now);
         lieu_piles_load(s->piles, s->pile_st);
     }
+    if (!legacy) object_load(&s->obj);                       /* the room's props and items */
     effect_load_records(s->fx);                              /* the labyrinth's blades */
     g_skip_next_animation = s->skip_next;                    /* dword_506BE0 kept too */
 
@@ -1001,11 +1008,19 @@ void files_selftest(void) {
     inv_add("OB05A", 2, 0);
     scene_score_set(321);
     lieu_timer_add(8, 120000, state ? state->current_game_time : 0);   /* a game-wide countdown */
+    static object_save_t oa, ob;
+    object_save(&oa);
     inv_save_t a; inv_save_state(&a);
     b8 sv = game_save(9);
     inv_new_game(); scene_score_set(0); checklist_reset();
     b8 ld = game_load(9);
     inv_save_t b; inv_save_state(&b);
+    object_save(&ob);
+    i32 no = 0, props = 0;
+    for (i32 i = 0; i < OBJ_SLOTS; i++) if (object_slot(i)) no++;
+    for (i32 i = 0; i < OBJ_SLOTS; i++) props += oa.slot[i * OBJ_SAVE_SLOT + 0xA8] != 0;
+    print("savetest: room %d objects %d -> %d %s\n", state ? state->current_level_id : 0, props, no,
+          memcmp(&oa, &ob, sizeof(oa)) ? "DIFF" : "same");
     print("savetest: save=%d load=%d count %d->%d table %s score %d timers %d global %d\n", sv, ld, a.count, b.count,
           memcmp(a.table, b.table, INV_BYTES) ? "DIFF" : "same", scene_score_get(),
           lieu_timer_count(), lieu_timers_global());

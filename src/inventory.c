@@ -104,7 +104,7 @@ static i16          g_obj_res[OBJ_RES_ROWS][OBJ_RES_COLS];      /* 0x4DB590 */
 static i16          g_obj_res_init[OBJ_RES_ROWS][OBJ_RES_COLS]; /* word_4DC020 */
 
 /* "%c%c%02d" -> object id (sub_47286D), 0 if not an OB/QB name. */
-static i32 inv_name_id(const c8 *name) {
+i32 inv_name_id(const c8 *name) {
     i32 id = 0;
     c8 a, b;
     if (!name || (name[0] != 'O' && name[0] != 'Q')) return 0;
@@ -1787,3 +1787,6 @@ void inventory_screen_run(void) {
 }
 
 u8 objets_flags(i32 id) { const obj_record_t *r = obj_rec(id); return r ? r->flags : 0; }
+
+/* sub_4728DF: the item's row in the world tables, 0 when it has none. */
+i32 objets_slot(i32 id) { const obj_record_t *r = obj_rec(id); return r && (r->flags & 1) ? r->slot : 0; }
