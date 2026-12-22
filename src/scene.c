@@ -2513,6 +2513,18 @@ static i32 scene_autowalk_on(void) {
     return t - t0 >= (u32)atoi(getenv("DKE_AUTOWALK"));
 }
 
+/* A loaded game: the camera it was saved with, and whether a script held it
+ * (ChangeCamera mode 2). */
+i32 scene_camera_forced(void) { return g_camera_forced; }
+void scene_restore_camera(i32 camera, i32 forced) {
+    if (camera >= 0 && camera <= g_scene_camera_max && camera != g_scene_camera &&
+        scene_load_camera_backdrop(g_scene_bg_level, camera)) {
+        scene_load_camera_anchor(g_scene_bg_level, g_scene_camera);
+        model_default_pitch = scene_load_inf_pitch(g_scene_bg_level, g_scene_camera);
+    }
+    g_camera_forced = forced != 0;
+}
+
 /* sub_415CC0 as the movie subtitle callback: the line is centred at y = 452. */
 static void movie_subtitle(const c8 *text, u32 *fb, i32 w, i32 h) {
     if (!g_gamecfg.subtitles) return;                       /* byte_4B60AC */

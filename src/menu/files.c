@@ -405,7 +405,7 @@ static b8 game_save(i32 slot) {
         for (i32 i = 0; i < 7; i++) put32(f, st[i]);
     }
     put32(f, 0);                                   /* rgb_brightness_slider_control */
-    put32(f, 0);                                   /* color_mode */
+    put32(f, *lieu_state_slot(0xF90));             /* color_mode: the camera */
     put32(f, state ? state->current_level_id : 1); /* world_state */
     save_actor(f, g_player_entity);
     save_actor(f, g_companion_entity);
@@ -454,7 +454,7 @@ static b8 game_save(i32 slot) {
         put32(f, i < g_world.num_collisions && g_world.collision_zones[i] ? (i32)g_world.collision_zones[i]->flags : 0);
     for (i32 i = 0; i < SAVE_FLOORS; i++)          /* render_buffer_pool */
         put32(f, i < g_world.num_stairs && g_world.stair_zones[i] ? (i32)g_world.stair_zones[i]->flags : 0);
-    put32(f, 1);                                   /* byte_4B7280 */
+    put32(f, scene_camera_forced() ? 2 : 1);       /* byte_4B7280: ChangeCamera's mode */
     put32(f, 0);                                   /* dword_507254 */
     wz(f, NULL, 0xC);                              /* 4B53F0 */
     fputc((u8)g_light_char, f);                    /* byte_4B71F0: 'L' day, 'N' night (0x43B739) */
@@ -500,7 +500,7 @@ typedef struct {
     i32 score;
     u8  hero[HERO_COUNT * HERO_DESC_SIZE];
     u8  persona[PERSONA_COUNT][PERSONA_DESC_SIZE];
-    i32 movement_locked, cam_lock, special_mode, skip_next, combat_flags, cinematic;
+    i32 movement_locked, cam_lock, cam_forced, special_mode, skip_next, combat_flags, cinematic;
     i32 timer[20][3], ntimers;          /* object_timers {elapsed, duration, id} */
     u8  piles[3 * 0x2EE0]; i32 pile_st[7];
     u8  zones[0x5C4];                   /* dword_506C80 */
@@ -589,7 +589,8 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
     s->amb[sizeof(s->amb) - 1] = 0;
     rdcpy(&r, s->vox, sizeof(s->vox));
     for (i32 i = 0; i < SAVE_WALLS + SAVE_FLOORS; i++) s->poly[i] = rd32(&r);
-    rd(&r, 4 + 4 + 0xC);
+    s->cam_forced = (rd32(&r) & 0xFF) == 2;        /* byte_4B7280 */
+    rd(&r, 4 + 0xC);
     { const u8 *lc = rd(&r, 1); s->light = lc ? *lc : 0; }   /* byte_4B71F0 (0x43C71E) */
     s->log_n = rd32(&r);
     rdcpy(&r, s->log, 0x8000);
@@ -606,6 +607,9 @@ static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
 
 /* What the room's INIT and scripts had set up, INIT being skipped. */
 static void load_room_state(const save_t *s, i32 level) {
+    /* The camera in use: a scene that locked it needs that view (the level
+     * load leaves camera 0). Script variable 0xF90 holds it (sub_46E883). */
+    scene_restore_camera(*(const i32 *)&s->lieu[0xF90], s->cam_forced);
     object_load(&s->obj);                                    /* the room's props and items */
     anim2d_load(level, s->anim);
     if (s->amb[0]) sfx_voice_play(NULL, s->amb, s->vox[3] / 600, s->vox[5] / 600);
