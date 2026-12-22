@@ -258,7 +258,8 @@ static atm_atom_t *atm_parse_chunk(const u8 *base, i32 size, i32 chunk_off,
                                    const c8 *dbg) {
     if (chunk_off < 0 || size - chunk_off <= 0x30) return NULL;
 
-    cursor_t c = { base, base + chunk_off, base + size };
+    cursor_t c;
+    c.base = base; c.p = base + chunk_off; c.end = base + size;
 
     /* 0x45342C — 0x30-byte header. The version digits are overwritten with
      * "----" before the compare so v1.x and v2.x both pass. */
@@ -571,7 +572,8 @@ static obc_node_t *obc_parse_body(const u8 *base, i32 size, i32 chunk_off,
                                   const c8 *dbg) {
     if (chunk_off < 0 || size - chunk_off <= 0x30) return NULL;
 
-    cursor_t c = { base, base + chunk_off, base + size };
+    cursor_t c;
+    c.base = base; c.p = base + chunk_off; c.end = base + size;
 
     /* 0x452B43 — 0x30-byte header, then three fields out of it. */
     u8 hdr[0x30];
@@ -784,7 +786,9 @@ obc_node_t *obc_load(const c8 *obc_vpath, const c8 *base_dir,
     u8 *raw = slurp(obc_vpath, game_path, &size, resolved, (i32)sizeof(resolved));
     if (!raw) return NULL;
 
-    atm_file_ctx_t fc = { base_dir, game_path };
+    atm_file_ctx_t fc;
+    fc.base_dir = base_dir;
+    fc.game_path = game_path;
     obc_node_t *root = obc_parse_body(raw, size, 0, resolve_atom_file, &fc,
                                       resolved);
     free(raw);
@@ -843,7 +847,10 @@ obc_node_t *obc_load_ome(const c8 *ome_vpath, const c8 *game_path) {
 
     /* Index the chunks. Chunk spans are not stored anywhere, so locate each
      * signature rather than trying to walk the file sequentially. */
-    ome_atom_index_t ix = { raw, size, { 0 }, { { 0 } }, 0 };
+    ome_atom_index_t ix;
+    memset(&ix, 0, sizeof(ix));
+    ix.base = raw;
+    ix.size = size;
     i32 objc_off = -1;
     for (i32 i = body; i + 0x44 <= size; i++) {
         if (memcmp(raw + i, "3DITOR", 6) != 0) continue;
@@ -1023,26 +1030,33 @@ i32 obc_node_type(const c8 *name) { /* get_node_type @ 0x41DE03 */
  */
 typedef struct { i32 count; f64 scale; } cp_spec_t;
 
+static cp_spec_t cp_spec(i32 count, f64 scale) {
+    cp_spec_t s;
+    s.count = count;
+    s.scale = scale;
+    return s;
+}
+
 static cp_spec_t cp_spec_for_type(i32 type) {
     switch (type - 1) {
-    case 0:  return (cp_spec_t){ 1, 0.7 };  /* basdos — lower spine   */
-    case 1:  return (cp_spec_t){ 1, 0.3 };  /* hangau — left hip      */
-    case 2:  return (cp_spec_t){ 1, 0.3 };  /* handro — right hip     */
-    case 3:  return (cp_spec_t){ 2, 0.4 };  /* gendro — right knee    */
-    case 4:  return (cp_spec_t){ 2, 0.5 };  /* piedro — right foot    */
-    case 5:  return (cp_spec_t){ 2, 0.4 };  /* gengau — left knee     */
-    case 6:  return (cp_spec_t){ 2, 0.5 };  /* piegau — left foot     */
-    case 8:  return (cp_spec_t){ 1, 0.6 };  /* haudos — upper torso   */
-    case 10: return (cp_spec_t){ 2, 0.4 };  /* epagau — left shoulder */
-    case 11: return (cp_spec_t){ 2, 0.4 };  /* epadro — right shoulder*/
-    case 12: return (cp_spec_t){ 2, 0.5 };  /* coudro — right elbow   */
-    case 13: return (cp_spec_t){ 1, 0.8 };  /* poidro — right wrist   */
-    case 14: return (cp_spec_t){ 1, 0.5 };  /* cougau — left elbow    */
-    case 15: return (cp_spec_t){ 1, 0.8 };  /* poigau — left wrist    */
-    case 16: return (cp_spec_t){ 1, 0.7 };  /* tete   — head          */
-    case 30: return (cp_spec_t){ 3, 0.3 };  /* arme   — weapon        */
-    case 33: return (cp_spec_t){ 4, 0.3 };  /* armem  — weapon mount  */
-    default: return (cp_spec_t){ 0, 0.0 };
+    case 0:  return cp_spec(1, 0.7);  /* basdos — lower spine   */
+    case 1:  return cp_spec(1, 0.3);  /* hangau — left hip      */
+    case 2:  return cp_spec(1, 0.3);  /* handro — right hip     */
+    case 3:  return cp_spec(2, 0.4);  /* gendro — right knee    */
+    case 4:  return cp_spec(2, 0.5);  /* piedro — right foot    */
+    case 5:  return cp_spec(2, 0.4);  /* gengau — left knee     */
+    case 6:  return cp_spec(2, 0.5);  /* piegau — left foot     */
+    case 8:  return cp_spec(1, 0.6);  /* haudos — upper torso   */
+    case 10: return cp_spec(2, 0.4);  /* epagau — left shoulder */
+    case 11: return cp_spec(2, 0.4);  /* epadro — right shoulder*/
+    case 12: return cp_spec(2, 0.5);  /* coudro — right elbow   */
+    case 13: return cp_spec(1, 0.8);  /* poidro — right wrist   */
+    case 14: return cp_spec(1, 0.5);  /* cougau — left elbow    */
+    case 15: return cp_spec(1, 0.8);  /* poigau — left wrist    */
+    case 16: return cp_spec(1, 0.7);  /* tete   — head          */
+    case 30: return cp_spec(3, 0.3);  /* arme   — weapon        */
+    case 33: return cp_spec(4, 0.3);  /* armem  — weapon mount  */
+    default: return cp_spec(0, 0.0);
     }
 }
 

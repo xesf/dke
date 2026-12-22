@@ -106,39 +106,9 @@ int   __real_stat(const char *path, struct stat *st);
 int   __real_access(const char *path, int mode);
 DIR  *__real_opendir(const char *path);
 
-static const char *case_fix(const char *in, char *out, size_t cap) {
-    if (!in || !in[0] || __real_access(in, F_OK) == 0 || strlen(in) >= cap) return in;
-    size_t n = 0;
-    const char *p = in;
-    if (*p == '/') { out[n++] = '/'; while (*p == '/') p++; }
-    out[n] = 0;
-    while (*p) {
-        const char *e = strchr(p, '/');
-        size_t len = e ? (size_t)(e - p) : strlen(p);
-        char part[256];
-        if (len >= sizeof(part)) return in;
-        memcpy(part, p, len);
-        part[len] = 0;
-        if (n + len + 2 >= cap) return in;
-        size_t at = n;
-        memcpy(out + n, part, len + 1);
-        if (__real_access(out, F_OK) != 0) {
-            out[at] = 0;
-            DIR *d = __real_opendir(at ? out : ".");
-            if (d) {
-                struct dirent *de;
-                while ((de = readdir(d)))
-                    if (strcasecmp(de->d_name, part) == 0) { memcpy(part, de->d_name, len + 1); break; }
-                closedir(d);
-            }
-            memcpy(out + at, part, len + 1);
-        }
-        n = at + len;
-        p += len;
-        if (*p == '/') { out[n++] = '/'; out[n] = 0; while (*p == '/') p++; }
-    }
-    return out;
-}
+#define CASE_ACCESS  __real_access
+#define CASE_OPENDIR __real_opendir
+#include "../case_path.h"
 
 FILE *__wrap_fopen(const char *path, const char *mode) {
     char buf[1024];

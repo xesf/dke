@@ -166,9 +166,13 @@ static void cache_sync(void) {
 }
 
 void gamma_apply_pixels(u32 *px, i32 n) {
-    if (!px || !gamma_active()) return;
+    if (!px || n <= 0 || !gamma_active()) return;
     cache_sync();
-    for (i32 i = 0; i < n; i++) px[i] = correct_one(px[i]);
+    u32 last = px[0], shown = correct_one(last);
+    for (i32 i = 0; i < n; i++) {
+        if (px[i] != last) { last = px[i]; shown = correct_one(last); }
+        px[i] = shown;
+    }
 }
 
 void gamma_copy_pixels(u32 *dst, const u32 *src, i32 n) {

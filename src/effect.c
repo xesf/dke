@@ -66,7 +66,7 @@
 #include "state.h"
 
 typedef struct { i32 d[EFFECT_STRIDE / 4]; } effect_slot_t;
-_Static_assert(sizeof(effect_slot_t) == EFFECT_STRIDE, "effect slot stride");
+STATIC_ASSERT(sizeof(effect_slot_t) == EFFECT_STRIDE, effect_slot_stride);
 
 #define F(s, off) ((s)->d[(off) >> 2])
 

@@ -843,7 +843,7 @@ int main(int argc, char **argv) {
     }
     fclose(f);
     printf("frames %u (%.2fs) peak %d rms %.1f  speed0(frozen) at %.2fs  playing=%d master=%d\n",
-           total, total / (double)MUS_RATE, peak, __builtin_sqrt((double)sq / (total * 2.0)),
+           total, total / (double)MUS_RATE, peak, sqrt((double)sq / (total * 2.0)),
            freeze_at / (double)MUS_RATE, M.playing, M.master);
     music_free();
     return 0;

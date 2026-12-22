@@ -49,7 +49,7 @@
  * (config_load_gamedke_cfg @ 0x45B06F). Port: on the gamepad platforms a
  * new install starts with 1, the attack button alone fighting the nearest
  * enemy; a saved choice still wins. */
-#if defined(__ANDROID__) || defined(__vita__)
+#if defined(__ANDROID__) || defined(__vita__) || defined(__PSP__) || defined(PLATFORM_IOS)
 i32 g_control_scheme      = 1;
 #else
 i32 g_control_scheme      = 0;

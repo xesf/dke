@@ -50,14 +50,14 @@ typedef struct { i32 sx, sy, flags; } spt_t;     /* flags: the +0x24 clip bits *
 
 /* transform_vector with the camera, then the divide of render_entity_bounds:
  * k = (param[24] / 16384) / ((-z) >> 9), truncated to a short. */
-static void project(const shadow_cam_t *c, f64 wx, f64 wy, f64 wz, i32 near, spt_t *o) {
+static void project(const shadow_cam_t *c, f64 wx, f64 wy, f64 wz, i32 near_z, spt_t *o) {
     i64 x = (i64)wx, y = (i64)wy, z = (i64)wz;
     const i32 *R = c->R;
     i64 cx = ((x * R[0] + y * R[3] + z * R[6]) >> 14) + c->T[0];
     i64 cy = ((x * R[1] + y * R[4] + z * R[7]) >> 14) + c->T[1];
     i64 cz = ((x * R[2] + y * R[5] + z * R[8]) >> 14) + c->T[2];
     o->flags = 0;
-    if (cz >= near) { o->flags = SP_BAD; o->sx = o->sy = -1; return; }
+    if (cz >= near_z) { o->flags = SP_BAD; o->sx = o->sy = -1; return; }
     i32 d = (i32)((-cz) >> 9);
     if (d < 1) d = 1;
     f64 k = ((f64)c->gscale * 0.00006103515625) / (f64)d;
@@ -90,12 +90,16 @@ static void fill_tri(const spt_t *a, const spt_t *b, const spt_t *c) {
     if (maxy > SH_H - 1) maxy = SH_H - 1;
     for (i32 y = miny; y <= maxy; y++) {
         u8 *row = &s_mask[y * SH_W];
-        for (i32 x = minx; x <= maxx; x++) {
-            i64 w0 = (i64)(x1 - x) * (y2 - y) - (i64)(y1 - y) * (x2 - x);
-            i64 w1 = (i64)(x2 - x) * (y0 - y) - (i64)(y2 - y) * (x0 - x);
-            i64 w2 = (i64)(x0 - x) * (y1 - y) - (i64)(y0 - y) * (x1 - x);
-            if (area > 0 ? (w0 >= 0 && w1 >= 0 && w2 >= 0) : (w0 <= 0 && w1 <= 0 && w2 <= 0))
-                row[x] = 1;
+        /* The three edge functions, stepped along the row; negated for the
+         * other winding, so inside is always >= 0. */
+        i64 w0 = (i64)(x1 - minx) * (y2 - y) - (i64)(y1 - y) * (x2 - minx);
+        i64 w1 = (i64)(x2 - minx) * (y0 - y) - (i64)(y2 - y) * (x0 - minx);
+        i64 w2 = (i64)(x0 - minx) * (y1 - y) - (i64)(y0 - y) * (x1 - minx);
+        i32 d0 = y1 - y2, d1 = y2 - y0, d2 = y0 - y1, in = 0;
+        if (area < 0) { w0 = -w0; w1 = -w1; w2 = -w2; d0 = -d0; d1 = -d1; d2 = -d2; }
+        for (i32 x = minx; x <= maxx; x++, w0 += d0, w1 += d1, w2 += d2) {
+            if (w0 >= 0 && w1 >= 0 && w2 >= 0) { row[x] = 1; in = 1; }
+            else if (in) break;
         }
     }
 }

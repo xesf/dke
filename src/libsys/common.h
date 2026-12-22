@@ -9,14 +9,24 @@ typedef char c8;
 typedef bool b8;
 typedef uint8_t  u8;
 typedef uint16_t u16;
-typedef uint32_t u32;
+typedef unsigned int u32;       /* not uint32_t: newlib (PSP, Vita) makes that a long */
 typedef uint64_t u64;
 typedef int8_t   i8;
 typedef int16_t  i16;
-typedef int32_t  i32;
+typedef int      i32;
 typedef int64_t  i64;
 typedef float  f32;
 typedef double f64;
+
+/* Open Watcom (Windows 95/98, MS-DOS) takes C99 with a few gaps. */
+#ifdef __WATCOMC__
+#undef min                              /* macros in its stdlib.h */
+#undef max
+#define __attribute__(x)
+#define STATIC_ASSERT(cond, name) typedef char static_assert_##name[(cond) ? 1 : -1]
+#else
+#define STATIC_ASSERT(cond, name) _Static_assert(cond, #name)
+#endif
 
 #ifdef DEBUG
 #define print printf

@@ -4,7 +4,9 @@
 #include "envfx.h"
 #include <windows.h>
 #include <mmsystem.h>
+#ifndef PLATFORM_WIN9X             /* Windows 95/98 have no XInput */
 #include <xinput.h>
+#endif
 #include <stdlib.h>
 #include <string.h>
 
@@ -86,7 +88,8 @@ static void create_window(system_t *system) {
 
     /* The picture is 640x480 and is not scaled: the client area is exactly that. */
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-    RECT r = { 0, 0, system->width, system->height };
+    RECT r;
+    SetRect(&r, 0, 0, system->width, system->height);
     AdjustWindowRect(&r, style, FALSE);
     window = CreateWindow(wc.lpszClassName, system->title ? system->title : "DKE", style | WS_VISIBLE,
                           CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top,
@@ -121,6 +124,9 @@ i32 ls_init_instance(system_t *system, i32 width, i32 height, i32 bpp) {
     return window && surface;
 }
 
+#ifdef PLATFORM_WIN9X
+static void pad_poll(system_t *system) { (void)system; }
+#else
 /* XInput pads (Xbox and compatibles; Steam Input presents others as one),
  * loaded at run time so a system without the DLL still starts. The first
  * pad connected is read once a frame into the shared layout (libsys/pad.c). */
@@ -169,6 +175,7 @@ static void pad_poll(system_t *system) {
     }
     pad_update(system, &p, ls_tick());
 }
+#endif
 
 void ls_update_events(system_t *system) {
     s_sys = system;

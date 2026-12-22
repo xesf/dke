@@ -6,39 +6,42 @@
 #include "file_system.h"
 #include "common.h"
 
-inline const c8* ls_get_base_path() {
+const c8* ls_get_base_path() {
 #ifdef PLATFORM_VITA
     return "ux0:data/dke";             /* the game data is copied here */
+#elif defined(__PSP__)
+    static c8 dir[256];                /* the folder of EBOOT.PBP */
+    return getcwd(dir, sizeof(dir)) ? dir : ".";
 #else
     return getcwd(NULL, 0);
 #endif
 }
 
-inline bool ls_exists(const c8* path) {
+bool ls_exists(const c8* path) {
     struct stat buffer;
     return (stat(path, &buffer) == 0);
 }
 
-inline i32 ls_get_filesize(const c8* path) {
+i32 ls_get_filesize(const c8* path) {
     struct stat buffer;
     if (stat(path, &buffer) != 0) return -1;
     return (i32)buffer.st_size;
 }
 
-inline FILE* ls_open(const c8* path, const c8* mode) {
+FILE* ls_open(const c8* path, const c8* mode) {
     return fopen(path, mode);
 }
 
-inline void ls_close(FILE* file) {
+void ls_close(FILE* file) {
     fclose(file);
 }
 
-inline void ls_seek(FILE* file, i32 offset, i32 origin) {
+void ls_seek(FILE* file, i32 offset, i32 origin) {
     fseek(file, offset, origin);
 }
 
 // read number of bytes
-inline void ls_read_buffer(FILE* file, void* buffer, i32 size) {
+void ls_read_buffer(FILE* file, void* buffer, i32 size) {
     fread(buffer, size, 1, file);
 }
 
@@ -78,18 +81,18 @@ c8* ls_resolve_path(const c8 *base_path, const c8 *vpath, c8 *dst, i32 dst_size)
     return dst;
 }
 
-inline u8 ls_read_i8(FILE* file) {
+u8 ls_read_i8(FILE* file) {
     return fgetc(file);
 }
 
-inline u16 ls_read_i16(FILE* file) {
+u16 ls_read_i16(FILE* file) {
     u16 value = 0;
     value |= fgetc(file);
     value |= fgetc(file) << 8;
     return value;
 }
 
-inline u32 ls_read_i32(FILE* file) {
+u32 ls_read_i32(FILE* file) {
     u32 value = 0;
     value |= fgetc(file);
     value |= fgetc(file) << 8;
@@ -98,14 +101,14 @@ inline u32 ls_read_i32(FILE* file) {
     return value;
 }
 
-inline i8 ls_read_u8(FILE* file) {
+i8 ls_read_u8(FILE* file) {
     return (i8)ls_read_i8(file);
 }
 
-inline i16 ls_read_u16(FILE* file) {
+i16 ls_read_u16(FILE* file) {
     return (i16)ls_read_i16(file);
 }
 
-inline i32 ls_read_u32(FILE* file) {
+i32 ls_read_u32(FILE* file) {
     return (i32)ls_read_i32(file);
 }

@@ -181,7 +181,7 @@ static void files_set_dir(void) {
     if (stat(s_dir, &st) == 0) return;
     snprintf(s_dir, sizeof(s_dir), "%s/save", base);
     if (stat(s_dir, &st) == 0) return;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__WATCOMC__)
     _mkdir(s_dir);
 #else
     mkdir(s_dir, 0755);
@@ -531,7 +531,8 @@ static void rdcpy(rd_t *r, void *dst, size_t n) {
 
 /* sub_43B9ED's read pass (0x43BA97..0x43CACB). */
 static b8 save_parse(const u8 *buf, size_t len, save_t *s) {
-    rd_t r = { buf, len, 0, 0 };
+    rd_t r;
+    r.p = buf; r.n = len; r.at = 0; r.bad = 0;
     if (rd32(&r) != SAVE_MAGIC) {
         print("files: Sauvegarde non valide\n");
         return 0;

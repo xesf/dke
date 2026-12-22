@@ -170,7 +170,8 @@ static void install_fallback_font(font_t *f) {
 // 430BEA
 b8 init_font(font_t *out, const c8 *name) {
     if (!out || !name) {
-        install_fallback_font(out ? out : &(font_t){0});
+        static font_t unused;
+        install_fallback_font(out ? out : &unused);
         return false;
     }
 
