@@ -2,7 +2,7 @@
 ## A Dark Earth engine changes
 - List of all changes during public version releases
 
-## Unreleased
+## 0.5.0 - 2026-12-22
 
 ### Gameplay
 - fix: loading a save brings back the room's objects (doors, props, items), its ambience and script animations, the walls a script opened or closed, the camera, and the companions' stance. They were missing until the room was entered again. Saves made with 0.4.2 or earlier do not hold them: leave the room and come back once
