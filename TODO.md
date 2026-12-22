@@ -8,6 +8,10 @@ purpose, is in [docs/ENGINE_GAPS.md](docs/ENGINE_GAPS.md). The milestones are in
 - [ ] Steam Deck: sound, and the X / Y buttons
 - [ ] Windows: a real PC (tested under Wine)
 - [ ] PS Vita: the gamepad layout and the rear touch panel
+- [ ] iPhone or iPad: the on-screen pad under real thumbs, and the sound
+- [ ] PSP: speed, and loading from the Memory Stick
+- [ ] A Pentium-era PC: the MS-DOS and Windows 95/98 builds
+- [ ] Web: Safari and Firefox, and a phone
 
 ## Ideas
 

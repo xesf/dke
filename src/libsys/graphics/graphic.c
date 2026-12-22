@@ -552,16 +552,22 @@ void blit_bmap_to_framebuffer(u32 *fb, i32 fb_w, i32 fb_h,
     const u8 *src_row = src->pixels + src_y0 * src_stride + src_x0;
           u32 *dst_row = fb + dst_y0 * fb_w + dst_x0;
 
+    /* Bytes R, G, B on little-endian hosts. */
+    u32 colour[256];
+    for (i32 i = 0; i < 256; i++)
+        colour[i] = 0xFF000000u | ((u32)palette[i * 3 + 2] << 16) | ((u32)palette[i * 3 + 1] << 8) | (u32)palette[i * 3];
+
     for (i32 row = 0; row < copy_h; row++) {
-        for (i32 col = 0; col < copy_w; col++) {
-            u8 idx = src_row[col];
-            u8 r   = palette[idx * 3 + 0];
-            u8 g   = palette[idx * 3 + 1];
-            u8 b   = palette[idx * 3 + 2];
-            /* NSBitmapImageRep expects byte[0]=R, byte[1]=G, byte[2]=B on
-             * little-endian hosts — pack accordingly. */
-            dst_row[col] = 0xFF000000u | ((u32)b << 16) | ((u32)g << 8) | (u32)r;
+        const u8 *in = src_row;
+        u32 *out = dst_row;
+        i32 left = copy_w;
+        for (; left >= 4; left -= 4, in += 4, out += 4) {
+            out[0] = colour[in[0]];
+            out[1] = colour[in[1]];
+            out[2] = colour[in[2]];
+            out[3] = colour[in[3]];
         }
+        for (; left > 0; left--) *out++ = colour[*in++];
         src_row += src_stride;
         dst_row += fb_w;
     }

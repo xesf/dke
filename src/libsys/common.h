@@ -34,6 +34,15 @@ typedef double f64;
 #define print(...)
 #endif
 
+/* Per-vertex and per-pixel maths: single precision where doubles are slow
+ * (DKE_SLOW_FPU: the PSP has none, the PCs of the Windows 95/98 and MS-DOS
+ * builds take several times longer). A result can differ by one unit. */
+#ifdef DKE_SLOW_FPU
+typedef float  real;
+#else
+typedef double real;
+#endif
+
 extern i32 total_memory_used;
 
 typedef struct {

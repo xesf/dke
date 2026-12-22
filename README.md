@@ -10,48 +10,105 @@ Portal: https://dark-earth-game.github.io/portal
 
 ## Status
 
-The project is in its initial stages.
+The game plays from a new game to the credits. An automatic player runs the whole story, 511 steps through 41 rooms, to test each change ([tools/story.plan](tools/story.plan)).
 
-We are currently working on disassembling the game and understanding the game engine and its file formats.
+[docs/ENGINE_GAPS.md](docs/ENGINE_GAPS.md) lists what the port leaves out on purpose, and [TODO.md](TODO.md) what is left to check.
 
-Check the [TODO.md](TODO.md) for more comprehensive list of upcoming features and tasks.
+## Screenshots
+
+| | |
+|---|---|
+| ![The tavern's bar and stage](assets/screenshots/tavern.jpg) | ![Arkhan in a stone hall with a staircase at night](assets/screenshots/temple.jpg) |
+| The tavern | A hall at night |
+| ![A guard talks to Arkhan at his door, with a subtitle](assets/screenshots/barracks.jpg) | ![A fight in a dark street of the lower city](assets/screenshots/fight.jpg) |
+| The barracks | A Malrot holds Kalhi |
+| ![The weapons page of the inventory](assets/screenshots/inventory.jpg) | ![The main menu](assets/screenshots/menu.jpg) |
+| The inventory | The main menu |
+| ![The game on an iPhone between touch controls](assets/screenshots/ios.jpg) | ![The game in a DOSBox-X window](assets/screenshots/dos.jpg) |
+| The iPhone build, with its on-screen pad | The MS-DOS build, in DOSBox-X |
+
+### Debug views
+
+The [debug panel](#debug-panel) draws the engine's own data over the game.
+
+| | |
+|---|---|
+| ![The debug panel with its list of switches](assets/screenshots/debug-panel.jpg) | ![Coloured outlines of the floor and obstacles in an office](assets/screenshots/debug-floor.jpg) |
+| The panel | Floor and obstacles |
+| ![Numbered rectangles on the floor of an office](assets/screenshots/debug-zones.jpg) | ![Circles under each character and a box with the script state](assets/screenshots/debug-collision.jpg) |
+| Script zones with their numbers | Collision circles and script state |
+| ![Floor outlines and numbered zones in a street](assets/screenshots/debug-zones-floor.jpg) | ![A list of the current chapter's steps over the game](assets/screenshots/debug-checklist.jpg) |
+| Floor and zones together | Story checklist |
+
+## Platforms
+
+The engine is C99. Each platform has a small backend in `src/libsys/platforms/`.
+
+| Platform | Build | Notes | Tested |
+|---|---|---|---|
+| macOS | `make` | | whole game |
+| Linux, Steam Deck | `make PLATFORM=linux` | needs the X11 headers | in a container |
+| Windows, 64-bit | `make PLATFORM=windows` | mingw-w64; needs a processor with AVX2 | under Wine |
+| Windows, 32-bit | `make win32` | mingw-w64 | whole game, under Wine |
+| Windows 95 and 98 | `make win9x` | [platforms/win9x](platforms/win9x/README.md) | whole game, under Wine |
+| MS-DOS | `make dos` | [platforms/dos](platforms/dos/README.md) | in DOSBox-X |
+| Web browsers | `make web` | [platforms/web](platforms/web/README.md) | in Chrome |
+| Android | `make android` | [platforms/android](platforms/android/README.md) | on a device |
+| iOS, iPadOS | `make ios` | [platforms/ios](platforms/ios/README.md) | in the simulator |
+| PSP | `make psp` | [platforms/psp](platforms/psp/README.md) | in PPSSPP |
+| PlayStation Vita | `make vita` | [platforms/vita](platforms/vita/README.md) | builds only |
 
 ## How to use it
 
-Place the contents of the game folder into the bin folder and run the executable.
+You need the files of your own copy of Dark Earth. The engine does not include them.
 
+On macOS, Windows and Linux, put the executable in the folder of the installed game, the one that holds `DATAS`, and run it. When you build from source, put the contents of that folder in `bin/game` and use `make run`. The other platforms' notes say where the files go.
 
 ## Controls
 
-Arrow keys or WASD move, Shift runs, Space is the action key, `I` opens the inventory, `P` pauses, `C` draws or sheathes the weapon, 1 to 9 pick a hotkey item, Tab switches between Light and Dark mode, Esc returns to the menu, F2 and F3 (macOS) open the save and load screens. Enter or a left click skips the current dialogue line (A on a gamepad, Cross on the Vita). Esc, Enter, Space or a click or tap skips a movie, the intro movies included (A or Start on a gamepad). In the inventory, F1 or Tab switches between the objects and weapons pages (X on a gamepad, Square on the Vita).
+| Key | Gamepad | Use |
+|---|---|---|
+| Arrows, WASD | Left stick, D-pad | Walk and turn |
+| Shift | L2, or the stick pushed all the way forward | Run, sidestep |
+| Space | A / Cross | Action, talk; OK in menus |
+| `C` | B / Circle | Draw or sheathe the weapon |
+| Ctrl (`X` on macOS) | R2 | Attack, with a direction |
+| | Right stick | With the weapon drawn, strike in that direction |
+| Tab | X / Square | Light or Dark mode; in the inventory, objects or weapons |
+| `I` | Y / Triangle | Inventory |
+| 1 to 9 | L1 or R1 + face button (items 1 to 8) | Hotkey items |
+| `P` | Select | Pause |
+| Esc | Start | Menu |
+| F2, F3 | | Save, load |
+| PrintScreen, F12 | | Screenshot, `SCnnnnn.PCX` in the game folder |
+| `` ` `` | Select + Start | [Debug panel](#debug-panel) |
 
-Attacks need the weapon drawn (`C`) and the attack key held. The attack key is Ctrl, or `X` on macOS, where Ctrl+arrows are taken by Mission Control. With the default scheme Attack+Up/Left/Right strikes forward/left/right and Attack+Down parries. With the alternate scheme (PERSOS menu) Attack alone turns to the nearest enemy and picks the move. Gamepads share one layout on every platform (Android, the Vita, and on the desktop any pad macOS knows, XInput pads on Windows, evdev pads on Linux): A/Cross acts, B/Circle draws or sheathes (back in menus), X/Square switches Light/Dark, Y/Triangle opens the inventory, L2/R2 (L/R on the Vita) run and attack, the right stick strikes with the weapon drawn, and L1/R1 (the rear panel's upper corners on the Vita) with a face button use hotkey items 1 to 8. L3 (Select + L on the Vita) switches the left stick to walking the way it points on screen, as in later fixed-camera games; the direction holds across camera cuts until the stick is released, and with the weapon drawn the stick returns to tank controls. See [Android](platforms/android/README.md#controls) and [Vita](platforms/vita/README.md#controls).
+Enter or a left click skips a dialogue line (A on a gamepad). Esc, Enter, Space or a click skips a movie.
 
-The debug panel opens with `` ` `` (backquote, macOS) or Select + Start on a gamepad. It pauses the game and switches overlays on and off: floor and obstacles, script zones with their numbers, collision circles, and the script state (room, hero, zone, keys, queued actions). It can also hide shadows, textures, depth occlusion or objects, fix the camera, free the hero from script locks, give every item, and go to any room. Each switch starts from its `DKE_*` variable (`DKE_ZONEDBG`, `DKE_NOSHADOW`, `DKE_NOTEX`, `DKE_NOZ`, `DKE_NOOBJ`, `DKE_NOAUTOCAM`, `DKE_UNLOCK`).
+**Combat.** Draw the weapon, then hold the attack key. With the classic scheme, Attack + Up, Left or Right strikes in that direction and Attack + Down parries. With the alternate scheme, Attack alone turns to the nearest enemy and picks the move. The PERSOS menu switches between them.
+
+**Left stick.** L3 switches it between tank controls and walking the way it points on screen, as in later fixed-camera games. The direction holds across camera cuts until you release the stick. With the weapon drawn, the stick returns to tank controls.
+
+The handhelds have fewer buttons: see the notes for [Android](platforms/android/README.md#controls), [iOS](platforms/ios/README.md#controls), the [PSP](platforms/psp/README.md#controls) and the [Vita](platforms/vita/README.md#controls).
+
+## Debug panel
+
+The panel opens with `` ` `` (backquote) or Select + Start, and pauses the game. It can:
+
+- show the floor and obstacles, the script zones, the collision circles, the script state (room, hero, zone, keys, queued actions) and the story checklist
+- hide shadows, textures, depth occlusion or objects
+- fix the camera, or free the hero from script locks
+- give every item, or go to any room
+
+Some switches can also start on, from environment variables: `DKE_ZONEDBG` (floor and names), `DKE_CHECKLIST`, `DKE_NOSHADOW`, `DKE_NOTEX`, `DKE_NOZ`, `DKE_NOOBJ`, `DKE_NOAUTOCAM` and `DKE_UNLOCK`.
 
 ## Compiling
 
-The project tries to be cross-platform with minimal dependencies to facilitate the compilation process on different platforms. Mac OS X and Windows are the main platforms we are targeting.
-
-## Mac OS X/Linux
-
-> make
-
-> make run
-
-## Windows (cross-compiled with mingw-w64)
-
-> make PLATFORM=windows
-
-## Android
-
-> make android-install
-
-Builds `platforms/android/build/dke.apk` with the Android SDK and NDK and installs it with `adb`. Copy the game data to the device as described in [platforms/android/README.md](platforms/android/README.md). On a gamepad: A = Space/Enter, B = `C` (Esc in menus), X = Tab, Y = inventory, L1 = Shift, R1 = Ctrl (attack), L2/R2 = save/load, Start = Esc, Select = pause, right stick = mouse pointer, R3 = left click.
+The desktop builds need only a C compiler and the system's own libraries. The commands are in [Platforms](#platforms); the toolchain of each other platform is in its notes. The output goes to `bin/game/` for `make`, and to `build/<platform>/` for most others.
 
 ## Releases
 
-GitHub Actions builds macOS (arm64, x86_64), Linux and Windows on every push. To publish a release, rename the `## Unreleased` heading in [CHANGES.md](CHANGES.md) to the version (for example `## 0.1.0 - 2026-11-01`), commit, then push a matching tag:
+GitHub Actions builds every platform on each push to `main` and each pull request. To publish a release, rename the `## Unreleased` heading in [CHANGES.md](CHANGES.md) to the version (for example `## 0.1.0 - 2026-11-01`), commit, then push a matching tag:
 
 > git tag v0.1.0 && git push origin v0.1.0
 

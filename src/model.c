@@ -629,6 +629,28 @@ static void fill_tri_shaded(const model_face_t *face, const mrw_vert_t *A,
                             u32 *fb, i32 fb_w, i32 fb_h, const bmap_t *z_bmap,
                             const u8 *pal, const u8 *grd) {
     const mrw_vert_t *V[3] = { A, B, C };
+#ifdef DKE_SLOW_FPU
+    /* Corners near enough for 32-bit products; the rest is rare. */
+    #define NEAR_ENOUGH(v) ((v)->sx > -8192 && (v)->sx < 8192 && (v)->sy > -8192 && (v)->sy < 8192)
+    if (NEAR_ENOUGH(A) && NEAR_ENOUGH(B) && NEAR_ENOUGH(C)) {
+        i32 bx0 = A->sx, bx1 = A->sx, by0 = A->sy, by1 = A->sy;
+        if ((B->sx - A->sx) * (C->sy - A->sy) == (C->sx - A->sx) * (B->sy - A->sy)) return;
+        for (i32 k = 1; k < 3; k++) {
+            if (V[k]->sx < bx0) bx0 = V[k]->sx;
+            if (V[k]->sx > bx1) bx1 = V[k]->sx;
+            if (V[k]->sy < by0) by0 = V[k]->sy;
+            if (V[k]->sy > by1) by1 = V[k]->sy;
+        }
+        if (bx0 < 0) bx0 = 0;
+        if (by0 < 0) by0 = 0;
+        if (bx1 >= fb_w) bx1 = fb_w - 1;
+        if (by1 >= fb_h) by1 = fb_h - 1;
+        if (bx0 <= bx1 && by0 <= by1)
+            fill_tri_fast(face, V, bx0, bx1, by0, by1, fb, fb_w, z_bmap, pal, grd,
+                          face->ramp ? palette_nearest(pal, face->colour) : face->mat_base);
+        return;
+    }
+#endif
     f64 u[3], v[3], I[3];
     for (i32 k = 0; k < 3; k++) {
         u[k] = face->tex ? face->tu[k] : 0;
@@ -652,14 +674,6 @@ static void fill_tri_shaded(const model_face_t *face, const mrw_vert_t *A,
     f64 inv = 1.0 / area;
     i32 rows = face->tex_rows > 0 ? face->tex_rows : 256;
     i32 base = face->ramp ? palette_nearest(pal, face->colour) : face->mat_base;
-#ifdef DKE_SLOW_FPU
-    /* Corners near enough for 32-bit products; the rest is rare. */
-    #define NEAR_ENOUGH(v) ((v)->sx > -8192 && (v)->sx < 8192 && (v)->sy > -8192 && (v)->sy < 8192)
-    if (NEAR_ENOUGH(A) && NEAR_ENOUGH(B) && NEAR_ENOUGH(C)) {
-        fill_tri_fast(face, V, minx, maxx, miny, maxy, fb, fb_w, z_bmap, pal, grd, base);
-        return;
-    }
-#endif
     for (i32 y = miny; y <= maxy; y++) {
         f64 py = y + 0.5;
         for (i32 x = minx; x <= maxx; x++) {
@@ -781,9 +795,9 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
             i32 vis = (cz < -32768) ? 1 : 0;
             i64 czc = (cz < -32768) ? cz : -32768;
             i32 d = (i32)((-czc) >> 9); if (d < 1) d = 1;
-            double sc = ((double)gscale / 16384.0) / (double)d;
-            P[nv].sx = g_model_cx + (i32)(cx * sc + (cx < 0 ? -0.5 : 0.5));
-            P[nv].sy = g_model_cy - (i32)(cy * sc + (cy < 0 ? -0.5 : 0.5));
+            real sc = ((real)gscale / (real)16384.0) / (real)d;
+            P[nv].sx = g_model_cx + (i32)((real)cx * sc + (cx < 0 ? (real)-0.5 : (real)0.5));
+            P[nv].sy = g_model_cy - (i32)((real)cy * sc + (cy < 0 ? (real)-0.5 : (real)0.5));
             P[nv].cx = cx; P[nv].cy = cy; P[nv].cz = cz;
             P[nv].vis = vis;
             P[nv].shade = -1;

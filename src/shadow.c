@@ -33,7 +33,21 @@ static u8  s_mask[SH_W * SH_H];     /* this actor's coverage */
 static u8  s_done[SH_W * SH_H];     /* already darkened this frame */
 static i32 s_minx, s_miny, s_maxx, s_maxy;   /* dword_5317AC / B0 / A4 / A8 */
 
-void shadow_frame_begin(void) { memset(s_done, 0, sizeof(s_done)); }
+/* Rows of each mask that hold something: only those are cleared. */
+typedef struct { i32 y0, y1; } rows_t;
+static rows_t s_mask_rows = { 0, -1 }, s_done_rows = { 0, -1 };
+static void rows_add(rows_t *r, i32 y0, i32 y1) {
+    if (r->y1 < r->y0) { r->y0 = y0; r->y1 = y1; return; }
+    if (y0 < r->y0) r->y0 = y0;
+    if (y1 > r->y1) r->y1 = y1;
+}
+static void rows_clear(rows_t *r, u8 *mask) {
+    if (r->y1 >= r->y0) memset(mask + r->y0 * SH_W, 0, (size_t)(r->y1 - r->y0 + 1) * SH_W);
+    r->y0 = 0;
+    r->y1 = -1;
+}
+
+void shadow_frame_begin(void) { rows_clear(&s_done_rows, s_done); }
 
 i32 shadow_level(const entity_t *e, i32 setting, b8 underwater) {
     if (setting == 0) setting = 1;                 /* update_game_hud: 0 becomes 1 */
@@ -50,8 +64,8 @@ typedef struct { i32 sx, sy, flags; } spt_t;     /* flags: the +0x24 clip bits *
 
 /* transform_vector with the camera, then the divide of render_entity_bounds:
  * k = (param[24] / 16384) / ((-z) >> 9), truncated to a short. */
-static void project(const shadow_cam_t *c, f64 wx, f64 wy, f64 wz, i32 near_z, spt_t *o) {
-    i64 x = (i64)wx, y = (i64)wy, z = (i64)wz;
+static void project_i(const shadow_cam_t *c, i32 wx, i32 wy, i32 wz, i32 near_z, spt_t *o) {
+    i64 x = wx, y = wy, z = wz;
     const i32 *R = c->R;
     i64 cx = ((x * R[0] + y * R[3] + z * R[6]) >> 14) + c->T[0];
     i64 cy = ((x * R[1] + y * R[4] + z * R[7]) >> 14) + c->T[1];
@@ -60,9 +74,9 @@ static void project(const shadow_cam_t *c, f64 wx, f64 wy, f64 wz, i32 near_z, s
     if (cz >= near_z) { o->flags = SP_BAD; o->sx = o->sy = -1; return; }
     i32 d = (i32)((-cz) >> 9);
     if (d < 1) d = 1;
-    f64 k = ((f64)c->gscale * 0.00006103515625) / (f64)d;
-    o->sx = (i16)(i32)((f64)cx * k) + 320;
-    o->sy = 240 - (i16)(i32)((f64)cy * k);
+    real k = ((real)c->gscale * (real)0.00006103515625) / (real)d;
+    o->sx = (i16)(i32)((real)cx * k) + 320;
+    o->sy = 240 - (i16)(i32)((real)cy * k);
     if (o->sx < 0) o->flags |= 0x10000;
     else if (o->sx > SH_W - 1) o->flags |= 0x20000;
     if (o->sy < 0) o->flags |= 0x80000;
@@ -75,6 +89,10 @@ static void project(const shadow_cam_t *c, f64 wx, f64 wy, f64 wz, i32 near_z, s
     }
 }
 
+static void project(const shadow_cam_t *c, f64 wx, f64 wy, f64 wz, i32 near_z, spt_t *o) {
+    project_i(c, (i32)wx, (i32)wy, (i32)wz, near_z, o);
+}
+
 /* sub_417E80 + sub_4184C0: flat triangle into the mask, clipped to the screen. */
 static void fill_tri(const spt_t *a, const spt_t *b, const spt_t *c) {
     i32 x0 = a->sx, y0 = a->sy, x1 = b->sx, y1 = b->sy, x2 = c->sx, y2 = c->sy;
@@ -84,23 +102,41 @@ static void fill_tri(const spt_t *a, const spt_t *b, const spt_t *c) {
     i32 maxx = x0 > x1 ? (x0 > x2 ? x0 : x2) : (x1 > x2 ? x1 : x2);
     i32 miny = y0 < y1 ? (y0 < y2 ? y0 : y2) : (y1 < y2 ? y1 : y2);
     i32 maxy = y0 > y1 ? (y0 > y2 ? y0 : y2) : (y1 > y2 ? y1 : y2);
+    i32 small = minx > -8192 && maxx < 8192 && miny > -8192 && maxy < 8192;
     if (minx < 0) minx = 0;
     if (miny < 0) miny = 0;
     if (maxx > SH_W - 1) maxx = SH_W - 1;
     if (maxy > SH_H - 1) maxy = SH_H - 1;
+    if (minx > maxx || miny > maxy) return;
+    rows_add(&s_mask_rows, miny, maxy);
+    /* The three edge functions at (minx, miny) and their steps, negated for
+     * the other winding, so inside is always >= 0. Each cuts the row at one
+     * end; what is left between the ends is inside. */
+    i64 w[3] = { 0 };
+    w[0] = (i64)(x1 - minx) * (y2 - miny) - (i64)(y1 - miny) * (x2 - minx);
+    w[1] = (i64)(x2 - minx) * (y0 - miny) - (i64)(y2 - miny) * (x0 - minx);
+    w[2] = (i64)(x0 - minx) * (y1 - miny) - (i64)(y0 - miny) * (x1 - minx);
+    i32 dx[3] = { 0 }, dy[3] = { 0 };
+    dx[0] = y1 - y2; dx[1] = y2 - y0; dx[2] = y0 - y1;
+    dy[0] = x2 - x1; dy[1] = x0 - x2; dy[2] = x1 - x0;
+    if (area < 0) for (i32 k = 0; k < 3; k++) { w[k] = -w[k]; dx[k] = -dx[k]; dy[k] = -dy[k]; }
     for (i32 y = miny; y <= maxy; y++) {
-        u8 *row = &s_mask[y * SH_W];
-        /* The three edge functions, stepped along the row; negated for the
-         * other winding, so inside is always >= 0. */
-        i64 w0 = (i64)(x1 - minx) * (y2 - y) - (i64)(y1 - y) * (x2 - minx);
-        i64 w1 = (i64)(x2 - minx) * (y0 - y) - (i64)(y2 - y) * (x0 - minx);
-        i64 w2 = (i64)(x0 - minx) * (y1 - y) - (i64)(y0 - y) * (x1 - minx);
-        i32 d0 = y1 - y2, d1 = y2 - y0, d2 = y0 - y1, in = 0;
-        if (area < 0) { w0 = -w0; w1 = -w1; w2 = -w2; d0 = -d0; d1 = -d1; d2 = -d2; }
-        for (i32 x = minx; x <= maxx; x++, w0 += d0, w1 += d1, w2 += d2) {
-            if (w0 >= 0 && w1 >= 0 && w2 >= 0) { row[x] = 1; in = 1; }
-            else if (in) break;
+        i32 xs = 0, xe = maxx - minx;
+        for (i32 k = 0; k < 3; k++) {
+            if (small) {                            /* the same in 32 bits */
+                i32 e = (i32)w[k], d = dx[k];
+                if (d > 0) { if (d * xs + e < 0) xs = (-e + d - 1) / d; }
+                else if (e < 0) xe = -1;
+                else if (d < 0 && d * xe + e < 0) xe = e / -d;
+            } else {
+                i64 e = w[k], d = dx[k];
+                if (d > 0) { if (d * xs + e < 0) { i64 x = (-e + d - 1) / d; xs = x > xe ? xe + 1 : (i32)x; } }
+                else if (e < 0) xe = -1;
+                else if (d < 0 && d * xe + e < 0) xe = (i32)(e / -d);
+            }
+            w[k] += dy[k];
         }
+        if (xs <= xe) memset(&s_mask[y * SH_W + minx + xs], 1, (size_t)(xe - xs + 1));
     }
 }
 
@@ -210,15 +246,21 @@ static void shadow_mesh(entity_t *e, i32 directional, const shadow_cam_t *cam, c
             bad[i] = 0;
             if (wy >= L[1]) { bad[i] = 1; pt[i].flags = SP_BAD; continue; }
             if (directional) {
-                f64 h = (f64)(wy - (i64)floor_y);
-                wx -= (i64)(slope_x * h);
-                wz -= (i64)(h * slope_z);
+                real h = (real)(wy - (i64)floor_y);
+                wx -= (i64)((real)slope_x * h);
+                wz -= (i64)(h * (real)slope_z);
             } else {
+#ifdef DKE_SLOW_FPU
+                real t = (real)drop / (real)(L[1] - (i32)wy);
+                wx = L[0] + (i32)((real)((i32)wx - L[0]) * t);
+                wz = L[2] + (i32)((real)((i32)wz - L[2]) * t);
+#else
                 f64 t = drop / (f64)((i64)L[1] - wy);
                 wx = (i64)((f64)L[0] + (f64)(wx - L[0]) * t);
                 wz = (i64)(t * (f64)(wz - L[2]) + (f64)L[2]);
+#endif
             }
-            project(cam, (f64)wx, floor_y, (f64)wz, -32768, &pt[i]);
+            project_i(cam, (i32)wx, (i32)floor_y, (i32)wz, -32768, &pt[i]);
             if (pt[i].flags & SP_BAD) bad[i] = 1;
         }
 
@@ -301,6 +343,7 @@ static void composite(u32 *fb, i32 fb_w, i32 fb_h, const bmap_t *bg, const u8 *p
     if (s_miny < 0) s_miny = 0;
     if (col < 0) col = 0;
     if (col > 63) col = 63;
+    if (s_miny <= s_maxy) rows_add(&s_done_rows, s_miny, s_maxy);
     for (i32 y = s_miny; y <= s_maxy && y < fb_h; y++) {
         for (i32 x = s_minx; x <= s_maxx && x < fb_w; x++) {
             i32 i = y * SH_W + x;
@@ -321,7 +364,7 @@ void shadow_draw(entity_t *e, i32 level, const shadow_cam_t *cam, const i32 ligh
     if (!root || !cam || !fb || level < 1 || level > 3) return;
     static walk_t w[MAX_NODES];
     i32 nw = walk_tree(root, w, MAX_NODES);
-    memset(s_mask, 0, sizeof(s_mask));
+    rows_clear(&s_mask_rows, s_mask);
     s_minx = SH_W; s_miny = SH_H; s_maxx = -1; s_maxy = -1;
     i32 col;
     if (level == 1) {

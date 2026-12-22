@@ -19,6 +19,12 @@
 - the inn's board game and the brightness screen can be played with the arrows
 
 ### Platforms
+- new: web browsers. The page imports the game folder into the browser, with nothing uploaded, and keeps the saves there
+- new: iOS and iPadOS, with an on-screen pad, controllers and keyboards
+- new: PSP (PSP-2000 or later)
+- new: MS-DOS, with VESA 2.0 video and Sound Blaster 16
+- new: Windows 95 and 98, and a 32-bit Windows build that does not need AVX2
+- less work per frame on every platform: the backdrop, the shadows and the order of the faces
 - Linux and Windows: sound, the full keyboard, mouse buttons and the right colours. Before, they were silent, read almost no keys and showed red and blue swapped
 - Linux: finds the game files whatever their capitals, and runs on the Steam Deck
 - fix: some sounds crashed the game on Windows and the PS Vita

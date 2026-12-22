@@ -23,6 +23,10 @@ static HDC hdc;
 static HDC memory_dc;
 
 static u8 *surface = NULL;
+#ifdef PLATFORM_WIN9X
+#include "../frame_diff.h"
+static i32 s_dirty0, s_dirty1 = -1;         /* rows the last ls_blit changed */
+#endif
 
 static system_t *s_sys;
 static keys_t s_keys;
@@ -205,16 +209,42 @@ void ls_set_title(system_t *system, c8 *title) {
 
 void ls_blit(system_t *system, u32 *front_buffer) {
     if (!surface || !front_buffer) return;
+#ifdef PLATFORM_WIN9X
+    /* The colour order differs from the engine's: keep the corrected frame
+     * apart and convert only what changed. */
+    static u32 *shown;
+    static frame_diff_t diff;
+    if (!shown) shown = (u32 *)calloc((size_t)system->width * system->height, sizeof(u32));
+    if (!shown) return;
+    frame_diff_update(&diff, shown, front_buffer, system->width, system->height);
+    s_dirty0 = system->height;
+    s_dirty1 = -1;
+    for (i32 y = 0; y < system->height; y++) {
+        i32 a = diff.x0[y], len = diff.x1[y] - a + 1;
+        if (len <= 0) continue;
+        u32 *out = (u32 *)surface + y * system->width + a;
+        memcpy(out, shown + y * system->width + a, (size_t)len * sizeof(u32));
+        pixels_swap_rb(out, len);
+        if (y < s_dirty0) s_dirty0 = y;
+        s_dirty1 = y;
+    }
+#else
     i32 n = system->width * system->height;
     memcpy(surface, front_buffer, (size_t)n * system->bpp);
     envfx_apply_pixels((u32 *)surface, n);   /* envfx.h */
     gamma_apply_pixels((u32 *)surface, n);   /* gamma.h */
     pixels_swap_rb((u32 *)surface, n);
+#endif
 }
 
 void ls_flip(system_t *system) {
     GdiFlush();
+#ifdef PLATFORM_WIN9X
+    if (s_dirty1 >= s_dirty0)
+        BitBlt(hdc, 0, s_dirty0, system->width, s_dirty1 - s_dirty0 + 1, memory_dc, 0, s_dirty0, SRCCOPY);
+#else
     BitBlt(hdc, 0, 0, system->width, system->height, memory_dc, 0, 0, SRCCOPY);
+#endif
 }
 
 void ls_release(system_t *system) {
