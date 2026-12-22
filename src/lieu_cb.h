@@ -235,6 +235,7 @@ i32 lieu_spawn_facing(i32 i);   /* PosPerso y = facing angle              */
 /* Player movement blocking from group(3)/group(0) brackets.
  * Returns 1 while a dialogue/cutscene group is open. */
 i32 lieu_player_blocked(void);
+void lieu_set_player_blocked(i32 on);
 /* Debug panel (not in the original): zone i's centre and full size (world
  * units) and whether it is always tested; 0 for an empty slot. */
 i32 lieu_debug_zone(i32 i, i32 *cx, i32 *cz, i32 *sx, i32 *sz, i32 *active);

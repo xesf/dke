@@ -1,5 +1,5 @@
-# Builds the engine for macOS, Linux, Windows, Android and the PlayStation
-# Vita on every push and pull request. Pushing a tag such as v0.1.0 also
+# Builds the engine for macOS, iOS, Linux, Windows (64-bit, 32-bit and 95/98),
+# MS-DOS, web browsers, Android, the PSP and the PlayStation Vita on every push and pull request. Pushing a tag such as v0.1.0 also
 # publishes a GitHub release with the binaries and that version's section
 # of CHANGES.md.
 #
@@ -49,6 +49,12 @@ jobs:
             setup: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64
             make: make PLATFORM=windows
             binary: dke.exe
+          - name: windows-x86
+            os: ubuntu-24.04
+            setup: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-i686
+            make: make win32
+            binary: dke.exe
+            folder: build/win32
 
     steps:
       - uses: actions/checkout@v4
@@ -69,7 +75,7 @@ jobs:
           [[ "$GITHUB_REF" == refs/tags/* ]] || version="${GITHUB_SHA::7}"
           pkg="dke-${version}-${{ matrix.name }}"
           mkdir -p "dist/$pkg"
-          cp "bin/game/${{ matrix.binary }}" README.md LICENSE CHANGES.md "dist/$pkg/"
+          cp "${{ matrix.folder || 'bin/game' }}/${{ matrix.binary }}" README.md LICENSE CHANGES.md "dist/$pkg/"
           cd dist
           if [[ "${{ matrix.name }}" == windows-* ]]; then
             zip -r "$pkg.zip" "$pkg"
@@ -154,9 +160,123 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # Open Watcom builds the two retro PC targets.
+  watcom:
+    name: win9x and dos
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: open-watcom/setup-watcom@v0
+        with:
+          version: "2.0"
+
+      - name: Build
+        run: make -j4 win9x dos WATCOM="$WATCOM"
+
+      - name: Package
+        run: |
+          version="${GITHUB_REF_NAME//\//-}"
+          [[ "$GITHUB_REF" == refs/tags/* ]] || version="${GITHUB_SHA::7}"
+          mkdir -p dist
+          for p in win9x dos; do
+            mkdir -p "pkg/$p"
+            cp build/$p/*.exe README.md LICENSE CHANGES.md "pkg/$p/"
+            cp platforms/$p/README.md "pkg/$p/README-$p.md"
+            (cd "pkg/$p" && zip -qr "../../dist/dke-${version}-$p.zip" .)
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dke-win9x-dos
+          path: dist/*
+          if-no-files-found: error
+
+  web:
+    name: web
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: "4.0.10"
+
+      - name: Build
+        run: make -j4 web
+
+      - name: Package
+        run: |
+          version="${GITHUB_REF_NAME//\//-}"
+          [[ "$GITHUB_REF" == refs/tags/* ]] || version="${GITHUB_SHA::7}"
+          mkdir -p dist
+          cp README.md LICENSE CHANGES.md build/web/
+          cp platforms/web/README.md build/web/README-web.md
+          (cd build/web && zip -qr "../../dist/dke-${version}-web.zip" .)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dke-web
+          path: dist/*
+          if-no-files-found: error
+
+  psp:
+    name: psp
+    runs-on: ubuntu-24.04
+    container: pspdev/pspdev:latest
+    steps:
+      - name: Install dependencies
+        run: apk add --no-cache bash make zip git
+
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: make psp PSPDEV="$PSPDEV"
+
+      - name: Package
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME//\//-}"
+          [[ "$GITHUB_REF" == refs/tags/* ]] || version="${GITHUB_SHA::7}"
+          mkdir -p dist
+          cp README.md LICENSE CHANGES.md build/psp/DKE/
+          cp platforms/psp/README.md build/psp/DKE/README-psp.md
+          (cd build/psp && zip -qr "../../dist/dke-${version}-psp.zip" DKE)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dke-psp
+          path: dist/*
+          if-no-files-found: error
+
+  # Unsigned: the tool that installs it on a device signs it.
+  ios:
+    name: ios
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          [[ "$GITHUB_REF" == refs/tags/v* ]] && version="$GITHUB_REF_NAME" || version=v0.0.0
+          make -j4 ios VERSION="$version"
+
+      - name: Package
+        run: |
+          version="${GITHUB_REF_NAME//\//-}"
+          [[ "$GITHUB_REF" == refs/tags/* ]] || version="${GITHUB_SHA::7}"
+          mkdir -p dist
+          cp build/ios/dke.ipa "dist/dke-${version}-ios.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dke-ios
+          path: dist/*
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, android, vita]
+    needs: [build, watcom, web, psp, ios, android, vita]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

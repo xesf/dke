@@ -33,7 +33,7 @@ void fx_parry_spark(const i32 *pos);
 
 /* sub_430081 @ 0x430081 (underwater levels): once per frame, spawn and rise the 32
  * air bubbles around `player` (world x, y, z). Drawn by fx_draw. */
-void fx_bubbles_tick(i32 now, const i32 *player);
+void fx_bubbles_tick(i32 now, i32 since, const i32 *player);
 
 /* sub_42F31B @ 0x42F31B: once per frame, animate and age the puffs. */
 void fx_tick(i32 now);

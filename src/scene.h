@@ -60,6 +60,10 @@ void scene_xform_set(i32 mode, i32 value);
 void scene_cam_save(void);
 void scene_cam_restore(void);
 void scene_cam_get(f64 eye[3], f64 fwd[3], i32 *gscale);
+i32  scene_cam_ground_axes(f64 up[2], f64 right[2]);   /* port: stick movement */
+i32  scene_camera_forced(void);
+void scene_restore_camera(i32 camera, i32 forced);     /* a loaded game */
+void scene_movie_subtitles(void);          /* before ls_play_movie: show its subtitles */
 void scene_cam_look(const f64 eye[3], const f64 target[3], i32 gscale);
 
 /*

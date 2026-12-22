@@ -13,8 +13,8 @@
  *
  * Port notes: the DirectDraw display mode switch is not ported; render_game_background
  * (0x40ACC0, the gamma picker's redraw) needs no port, since gamma_apply_pixels corrects every
- * frame; the timer history ring (dword_548B70..) is profiler data, and the PrintScreen ->
- * SCnnnnn.PCX capture (ls_save_pcx) is left out.
+ * frame; the timer history ring (dword_548B70..) is profiler data; the PrintScreen ->
+ * SCnnnnn.PCX capture is in screenshot.c (every screen, through fx_present).
  *
  * Test hooks: DKE_PAUSE=<frame> presses P at that scene frame (the screen closes by itself
  * after DKE_PAUSE_MS, default 1500); DKE_PAUSE_TYPE=<word> types a cheat word then Enter;
@@ -322,7 +322,7 @@ static void display_pause_screen(void) {
             write_ppm(getenv("DKE_PAUSE_SHOT"), fb, w, h);
             shot_done = 1;
         }
-        fx_present();
+        fx_show();
         ls_delay(10);
         i32 p_now = sys->actions[80] != 0;
         i32 headless = getenv("DKE_PAUSE") &&

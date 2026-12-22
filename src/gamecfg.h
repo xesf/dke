@@ -22,6 +22,9 @@ typedef struct {
     i32 subtitles;       /* byte_4B60AC: show dialogue subtitles */
     i32 voices;          /* byte_4B60B0: play dialogue voices */
     i32 movie_size;      /* dword_4B4770: 1..640, 640 when 0 or out of range */
+    i32 stick_move;      /* port: 1 = the left stick walks the way it points on screen
+                          * (camera-relative), 0 = tank controls; after the original
+                          * fields, so an older file loads with the default */
     b8  colour_chosen;   /* port: the player's colour settings exist (DKEGAME.CFG or the picker);
                           * until then the screen is shown uncorrected, see gamma.h */
 } gamecfg_t;

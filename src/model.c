@@ -425,7 +425,7 @@ void model_render(const model_t *m, system_t *sys,
 }
 
 /* -------------------------------------------------------------------------
- * model_render_world — real in-game camera pipeline (dkev sub_420D80).
+ * model_render_batch — real in-game camera pipeline (dkev sub_420D80).
  * ------------------------------------------------------------------------- */
 #define MRW_MAX_VERTS 2048
 #define MRW_MAX_FACES 2048
@@ -434,7 +434,7 @@ void model_render(const model_t *m, system_t *sys,
 typedef struct { i32 sx, sy; i64 cx, cy, cz; i32 vis; i32 shade; } mrw_vert_t;
 
 /* Shade and fill one projected face (back-face cull, key-light shade, GRD
- * ramp lookup). Shared by model_render_world and model_render_batch. */
+ * ramp lookup). Used by model_render_batch. */
 static void mrw_draw_face(const model_face_t *face, const mrw_vert_t *a,
                           const mrw_vert_t *b, const mrw_vert_t *c,
                           u32 *fb, i32 fb_w, i32 fb_h,
@@ -537,11 +537,120 @@ static i32 palette_nearest(const u8 *pal, u32 colour) {
  * affinely across the screen triangle (no perspective, no z); each pixel is
  * palette[grd[colour * 64 + shade]], colour being the texel or the face's
  * ramp base. */
+#ifdef DKE_SLOW_FPU
+/* fill_tri_shaded for processors with slow doubles (PSP, the PCs of
+ * Windows 95/98 and MS-DOS): the same pixels from integer edge functions, with
+ * shade and texel stepped in 16.16 along the row. Values can differ from the
+ * exact ones in the last bit. */
+static void fill_tri_fast(const model_face_t *face, const mrw_vert_t *V[3],
+                          i32 minx, i32 maxx, i32 miny, i32 maxy,
+                          u32 *fb, i32 fb_w, const bmap_t *z_bmap,
+                          const u8 *pal, const u8 *grd, i32 base) {
+    i32 a[3], b[3], c[3], x, y, k;                  /* twice the edge function: a*x + b*y + c, inside >= 0 */
+    f32 at[3], dx[3], dy[3], inv;
+    i32 step[3];
+    i32 rows = face->tex_rows > 0 ? face->tex_rows : 256;
+    const u8 *zpix = z_bmap ? z_bmap->pixels : NULL;
+    i32 zw = zpix ? (i32)z_bmap->width : 0, zh = zpix ? z_bmap->height : 0;
+    i32 area2 = 2 * ((V[1]->sx - V[0]->sx) * (V[2]->sy - V[0]->sy) - (V[2]->sx - V[0]->sx) * (V[1]->sy - V[0]->sy));
+
+    for (k = 0; k < 3; k++) {
+        const mrw_vert_t *p = V[(k + 1) % 3], *q = V[(k + 2) % 3];
+        a[k] = 2 * (p->sy - q->sy);
+        b[k] = 2 * (q->sx - p->sx);
+        /* at the pixel's centre */
+        c[k] = 2 * (p->sx * q->sy - q->sx * p->sy) + (p->sy - q->sy) + (q->sx - p->sx);
+        if (area2 < 0) { a[k] = -a[k]; b[k] = -b[k]; c[k] = -c[k]; }
+    }
+    inv = 65536.0f / (f32)(area2 < 0 ? -area2 : area2);
+    for (k = 0; k < 3; k++) {                       /* 0 shade, 1 u, 2 v */
+        f32 v0 = k == 0 ? (f32)V[0]->shade : !face->tex ? 0 : k == 1 ? (f32)face->tu[0] : (f32)face->tv[0];
+        f32 v1 = k == 0 ? (f32)V[1]->shade : !face->tex ? 0 : k == 1 ? (f32)face->tu[1] : (f32)face->tv[1];
+        f32 v2 = k == 0 ? (f32)V[2]->shade : !face->tex ? 0 : k == 1 ? (f32)face->tu[2] : (f32)face->tv[2];
+        dx[k] = ((f32)a[0] * v0 + (f32)a[1] * v1 + (f32)a[2] * v2) * inv;
+        dy[k] = ((f32)b[0] * v0 + (f32)b[1] * v1 + (f32)b[2] * v2) * inv;
+        at[k] = v0 * 65536.0f;                      /* value at vertex 0 */
+        step[k] = (i32)dx[k];
+    }
+
+    for (y = miny; y <= maxy; y++) {
+        i32 xs = minx, xe = maxx;
+        for (k = 0; k < 3; k++) {
+            i32 e = b[k] * y + c[k];                /* a*x + e >= 0 */
+            if (a[k] > 0) {
+                if (a[k] * xs + e < 0) xs = (-e + a[k] - 1) / a[k];
+            } else if (a[k] < 0) {
+                if (a[k] * xe + e < 0) { if (e < 0) xe = -1; else xe = e / -a[k]; }
+            } else if (e < 0) {
+                xe = -1;
+            }
+        }
+        if (g_clip_x1 >= g_clip_x0) {
+            if (y < g_clip_y0 || y > g_clip_y1) continue;
+            if (xs < g_clip_x0) xs = g_clip_x0;
+            if (xe > g_clip_x1) xe = g_clip_x1;
+        }
+        if (xs > xe) continue;
+        f32 fx = (f32)xs + 0.5f - (f32)V[0]->sx, fy = (f32)y + 0.5f - (f32)V[0]->sy;
+        /* + 64/65536: a value on a whole number must not fall under it */
+        i32 sh = (i32)(at[0] + dx[0] * fx + dy[0] * fy) + 64;
+        i32 tu = (i32)(at[1] + dx[1] * fx + dy[1] * fy) + 64;
+        i32 tv = (i32)(at[2] + dx[2] * fx + dy[2] * fy) + 64;
+        u32 *out = fb + y * fb_w;
+        const u8 *zrow = zpix && y < zh ? zpix + y * zw : NULL;
+        for (x = xs; x <= xe; x++, sh += step[0], tu += step[1], tv += step[2]) {
+            i32 colour = base, idx, s;
+            if (g_actor_z >= 0 && z_bmap && g_actor_z < (zrow && x < zw ? zrow[x] : 255)) continue;
+            if (face->tex) {
+                i32 r = tv >> 16;
+                if (r >= rows) r = rows - 1;
+                if (r < 0) r = 0;
+                colour = face->tex[r * 256 + ((tu >> 16) & 0xFF)];
+                if (face->key_on && colour == face->key) continue;
+            }
+            s = sh >> 16;
+            if (s < 0) s = 0;
+            if (s > 63) s = 63;
+            idx = face->unshaded ? colour : grd[(colour * 64 + s) & 0x3FFF];
+            {
+                u32 rgb = 0xFF000000u | ((u32)pal[3 * idx + 2] << 16) | ((u32)pal[3 * idx + 1] << 8) | (u32)pal[3 * idx];
+                if (g_actor_z < 0) { plot_pixel(fb, fb_w, maxy + 1, x, y, 0, rgb, NULL, z_bmap); continue; }
+                out[x] = rgb;
+                if (g_zstamp && g_zstamp->pixels && x < (i32)g_zstamp->width && y < g_zstamp->height)
+                    g_zstamp->pixels[y * (i32)g_zstamp->width + x] = (u8)g_zstamp_val;
+            }
+        }
+    }
+}
+#endif
+
 static void fill_tri_shaded(const model_face_t *face, const mrw_vert_t *A,
                             const mrw_vert_t *B, const mrw_vert_t *C,
                             u32 *fb, i32 fb_w, i32 fb_h, const bmap_t *z_bmap,
                             const u8 *pal, const u8 *grd) {
     const mrw_vert_t *V[3] = { A, B, C };
+#ifdef DKE_SLOW_FPU
+    /* Corners near enough for 32-bit products; the rest is rare. */
+    #define NEAR_ENOUGH(v) ((v)->sx > -8192 && (v)->sx < 8192 && (v)->sy > -8192 && (v)->sy < 8192)
+    if (NEAR_ENOUGH(A) && NEAR_ENOUGH(B) && NEAR_ENOUGH(C)) {
+        i32 bx0 = A->sx, bx1 = A->sx, by0 = A->sy, by1 = A->sy;
+        if ((B->sx - A->sx) * (C->sy - A->sy) == (C->sx - A->sx) * (B->sy - A->sy)) return;
+        for (i32 k = 1; k < 3; k++) {
+            if (V[k]->sx < bx0) bx0 = V[k]->sx;
+            if (V[k]->sx > bx1) bx1 = V[k]->sx;
+            if (V[k]->sy < by0) by0 = V[k]->sy;
+            if (V[k]->sy > by1) by1 = V[k]->sy;
+        }
+        if (bx0 < 0) bx0 = 0;
+        if (by0 < 0) by0 = 0;
+        if (bx1 >= fb_w) bx1 = fb_w - 1;
+        if (by1 >= fb_h) by1 = fb_h - 1;
+        if (bx0 <= bx1 && by0 <= by1)
+            fill_tri_fast(face, V, bx0, bx1, by0, by1, fb, fb_w, z_bmap, pal, grd,
+                          face->ramp ? palette_nearest(pal, face->colour) : face->mat_base);
+        return;
+    }
+#endif
     f64 u[3], v[3], I[3];
     for (i32 k = 0; k < 3; k++) {
         u[k] = face->tex ? face->tu[k] : 0;
@@ -629,133 +738,6 @@ static i32 mrw_clip_near(const model_face_t *face, const mrw_vert_t *in[3],
     return n;
 }
 
-void model_render_world(const model_t *m,
-                        const i32 *cam_r, const i32 *cam_t, i32 gscale,
-                        i32 obj_wx, i32 obj_wy, i32 obj_wz, i32 facing,
-                        i32 vshift, i32 flip_y,
-                        i32 atom_tx, i32 atom_ty, i32 atom_tz,
-                        const i32 *bone_rot,
-                        const bmap_t *l_bmap, const bmap_t *z_bmap,
-                        const u8 *pal, const u8 *grd,
-                        float lx, float ly, float lz) {
-    if (!m || !state) return;
-    /* Key light direction (camera space). Fall back to a fixed upper-front
-     * light when the caller passes none. */
-    double Lx = lx, Ly = ly, Lz = lz;
-    { double ln = Lx*Lx + Ly*Ly + Lz*Lz;
-      if (ln < 1e-6) { Lx = 0.30; Ly = 0.55; Lz = -0.78; }
-      else { ln = 1.0/sqrt(ln); Lx*=ln; Ly*=ln; Lz*=ln; } }
-    u32 *fb   = state->graphic.front_buffer;
-    i32  fb_w = state->graphic.width;
-    i32  fb_h = state->graphic.height;
-    if (!fb) return;
-    if (m->vertex_count <= 0 || m->vertex_count > MRW_MAX_VERTS) return;
-    if (m->face_count   <= 0 || m->face_count   > MRW_MAX_FACES) return;
-
-    i32 cyf = cosine_table[facing & 0xFFF];
-    i32 syf = cosine_table[(facing + 1024) & 0xFFF];
-
-    /* Scale bone translation to the same world units as the vertices. OBJC
-     * bone coords are raw OME; model_t vertices are OME<<1, so lift the bone
-     * to model units (<<1) then apply the same vshift. */
-    #define MRW_SCALE(v)  (vshift >= 0 ? ((v) >> vshift) : ((v) << (-vshift)))
-    i32 sax = MRW_SCALE(atom_tx << 1);
-    i32 say = MRW_SCALE(atom_ty << 1);
-    i32 saz = MRW_SCALE(atom_tz << 1);
-
-    static mrw_vert_t P[MRW_MAX_VERTS];
-    for (i32 i = 0; i < m->vertex_count; i++) {
-        /* model_t vertices are OME_raw<<1 (Q16.16-ish). vshift brings them to
-         * world units (vshift=1 => OME units == world units 1:1). */
-        i32 ox, oy, oz;
-        if (vshift >= 0) {
-            ox = m->vertices[i].x >> vshift;
-            oy = m->vertices[i].y >> vshift;
-            oz = m->vertices[i].z >> vshift;
-        } else {
-            ox = m->vertices[i].x << (-vshift);
-            oy = m->vertices[i].y << (-vshift);
-            oz = m->vertices[i].z << (-vshift);
-        }
-
-        /* Skeletal pose: rotate the atom's vertices by the bone's accumulated
-         * world rotation (Q14 row-major), so the limb geometry follows the
-         * animation, not just its pivot. Then offset to the bone world pos. */
-        if (bone_rot) {
-            i32 bx = (i32)(( (i64)bone_rot[0]*ox + (i64)bone_rot[1]*oy + (i64)bone_rot[2]*oz) >> 14);
-            i32 by = (i32)(( (i64)bone_rot[3]*ox + (i64)bone_rot[4]*oy + (i64)bone_rot[5]*oz) >> 14);
-            i32 bz = (i32)(( (i64)bone_rot[6]*ox + (i64)bone_rot[7]*oy + (i64)bone_rot[8]*oz) >> 14);
-            ox = bx; oy = by; oz = bz;
-        }
-        /* Character-local posed vertex (bone pivot in the same local frame). */
-        i32 lx0 = ox + sax, ly0 = oy + say, lz0 = oz + saz;
-        if (flip_y) ly0 = -ly0;
-
-        /* Character facing (yaw about world Y). */
-        i32 rx = (i32)(( (i64)lx0 * cyf + (i64)lz0 * syf) >> 14);
-        i32 rz = (i32)((-(i64)lx0 * syf + (i64)lz0 * cyf) >> 14);
-        i32 ry = ly0;
-
-        /* Object -> world. */
-        i32 wx = obj_wx + rx, wy = obj_wy + ry, wz = obj_wz + rz;
-
-        /* World -> camera (Q14), R(row,col)=cam_r[row+col*3]; T added直接. */
-        i64 cx = (( (i64)wx*cam_r[0] + (i64)wy*cam_r[3] + (i64)wz*cam_r[6] ) >> 14) + cam_t[0];
-        i64 cy = (( (i64)wx*cam_r[1] + (i64)wy*cam_r[4] + (i64)wz*cam_r[7] ) >> 14) + cam_t[1];
-        i64 cz = (( (i64)wx*cam_r[2] + (i64)wy*cam_r[5] + (i64)wz*cam_r[8] ) >> 14) + cam_t[2];
-
-        i32 vis = (cz < -32768) ? 1 : 0;
-        i64 czc = (cz < -32768) ? cz : -32768;
-        i32 d = (i32)((-czc) >> 9); if (d < 1) d = 1;
-        double s = ((double)gscale / 16384.0) / (double)d;
-        P[i].sx = 320 + (i32)(cx * s + (cx < 0 ? -0.5 : 0.5));
-        P[i].sy = 240 - (i32)(cy * s + (cy < 0 ? -0.5 : 0.5));
-        P[i].cx = cx; P[i].cy = cy; P[i].cz = cz;
-        P[i].vis = vis;
-    }
-
-    /* Painter's order: face key = sum of vertex camera depths (cz, negative =
-     * far). Draw most-negative first (back-to-front). Simple insertion sort. */
-    static i32 order[MRW_MAX_FACES];
-    static i64 key[MRW_MAX_FACES];
-    i32 nf = 0;
-    for (i32 f = 0; f < m->face_count; f++) {
-        const model_face_t *face = &m->faces[f];
-        key[nf]   = P[face->i0].cz + P[face->i1].cz + P[face->i2].cz;
-        order[nf] = f;
-        i32 j = nf - 1;
-        while (j >= 0 && key[j] > key[j+1]) {           /* ascending: far first */
-            i64 tk = key[j]; key[j] = key[j+1]; key[j+1] = tk;
-            i32 to = order[j]; order[j] = order[j+1]; order[j+1] = to;
-            j--;
-        }
-        nf++;
-    }
-
-    if (getenv("DKE_MESHDBG")) {
-        static i32 shown = 0;
-        if (shown < 8) {
-            shown++;
-            i32 minx = 99999, maxx = -99999, miny = 99999, maxy = -99999, nv = 0;
-            for (i32 i = 0; i < m->vertex_count; i++) {
-                if (P[i].sx < minx) minx = P[i].sx;
-                if (P[i].sx > maxx) maxx = P[i].sx;
-                if (P[i].sy < miny) miny = P[i].sy;
-                if (P[i].sy > maxy) maxy = P[i].sy;
-                if (P[i].vis) nv++;
-            }
-            print("mesh: verts=%d vis=%d faces=%d bbox x[%d..%d] y[%d..%d] (%dx%d px)\n",
-                  m->vertex_count, nv, m->face_count, minx, maxx, miny, maxy,
-                  maxx - minx, maxy - miny);
-        }
-    }
-
-    for (i32 oi = 0; oi < nf; oi++) {
-        const model_face_t *face = &m->faces[order[oi]];
-        mrw_draw_face(face, &P[face->i0], &P[face->i1], &P[face->i2],
-                      fb, fb_w, fb_h, l_bmap, z_bmap, pal, grd, Lx, Ly, Lz);
-    }
-}
 
 /* -------------------------------------------------------------------------
  * model_render_batch — draw several meshes, each with its own camera-space
@@ -764,6 +746,23 @@ void model_render_world(const model_t *m,
  * ------------------------------------------------------------------------- */
 #define MRB_MAX_VERTS 8192
 #define MRB_MAX_FACES 8192
+
+typedef struct { const model_face_t *f; i32 base; i64 key; i32 z; i32 it; u8 back; } mrb_face_t;
+
+/* Smallest key first, equal keys in their order (a merge sort is stable).
+ * Returns the sorted array: a or tmp. */
+static mrb_face_t *sort_faces(mrb_face_t *a, mrb_face_t *tmp, i32 n) {
+    for (i32 run = 1; run < n; run *= 2) {
+        for (i32 at = 0; at < n; at += 2 * run) {
+            i32 l = at, le = at + run < n ? at + run : n;
+            i32 r = le, re = at + 2 * run < n ? at + 2 * run : n;
+            for (i32 k = at; k < re; k++)
+                tmp[k] = l < le && (r >= re || a[l].key <= a[r].key) ? a[l++] : a[r++];
+        }
+        mrb_face_t *t = a; a = tmp; tmp = t;
+    }
+    return a;
+}
 
 void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
                         const bmap_t *l_bmap, const bmap_t *z_bmap,
@@ -779,7 +778,7 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
       else { ln = 1.0/sqrt(ln); Lx*=ln; Ly*=ln; Lz*=ln; } }
 
     static mrw_vert_t P[MRB_MAX_VERTS];
-    static struct { const model_face_t *f; i32 base; i64 key; i32 z; i32 it; u8 back; } F[MRB_MAX_FACES];
+    static mrb_face_t F[MRB_MAX_FACES], G[MRB_MAX_FACES];
     i32 nv = 0, nf = 0;
 
     for (i32 it = 0; it < n_items; it++) {
@@ -796,9 +795,9 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
             i32 vis = (cz < -32768) ? 1 : 0;
             i64 czc = (cz < -32768) ? cz : -32768;
             i32 d = (i32)((-czc) >> 9); if (d < 1) d = 1;
-            double sc = ((double)gscale / 16384.0) / (double)d;
-            P[nv].sx = g_model_cx + (i32)(cx * sc + (cx < 0 ? -0.5 : 0.5));
-            P[nv].sy = g_model_cy - (i32)(cy * sc + (cy < 0 ? -0.5 : 0.5));
+            real sc = ((real)gscale / (real)16384.0) / (real)d;
+            P[nv].sx = g_model_cx + (i32)((real)cx * sc + (cx < 0 ? (real)-0.5 : (real)0.5));
+            P[nv].sy = g_model_cy - (i32)((real)cy * sc + (cy < 0 ? (real)-0.5 : (real)0.5));
             P[nv].cx = cx; P[nv].cy = cy; P[nv].cz = cz;
             P[nv].vis = vis;
             P[nv].shade = -1;
@@ -838,30 +837,26 @@ void model_render_batch(const model_draw_t *items, i32 n_items, i32 gscale,
     }
 
     /* Far first (most negative camera z). */
-    for (i32 i = 1; i < nf; i++) {
-        __typeof__(F[0]) t = F[i];
-        i32 j = i - 1;
-        while (j >= 0 && F[j].key > t.key) { F[j + 1] = F[j]; j--; }
-        F[j + 1] = t;
-    }
+    mrb_face_t *order = sort_faces(F, G, nf);
     for (i32 i = 0; i < nf; i++) {
-        const model_face_t *face = F[i].f;
-        i32 b = F[i].base;
-        g_actor_z = F[i].z;
-        if (F[i].back) continue;
+        const mrb_face_t *fr = &order[i];
+        const model_face_t *face = fr->f;
+        i32 b = fr->base;
+        g_actor_z = fr->z;
+        if (fr->back) continue;
         const mrw_vert_t *va = &P[b + face->i0], *vb = &P[b + face->i1], *vc = &P[b + face->i2];
         mrw_vert_t flat[3];
-        if (face->flat && items[F[i].it].light_s >= 0 &&
+        if (face->flat && items[fr->it].light_s >= 0 &&
             va->shade >= 0 && vb->shade >= 0 && vc->shade >= 0) {
             /* sub_420D80 @ 0x421340: one row for the face, from its normal
              * with the vertex formula (0x496833 reads it at face +0x34). */
-            const i32 *M = items[F[i].it].m3, *L = items[F[i].it].light;
+            const i32 *M = items[fr->it].m3, *L = items[fr->it].light;
             i64 nx = face->fn[0], ny = face->fn[1], nz = face->fn[2];
             i64 ncx = (nx*M[0] + ny*M[3] + nz*M[6]) >> 14;
             i64 ncy = (nx*M[1] + ny*M[4] + nz*M[7]) >> 14;
             i64 ncz = (nx*M[2] + ny*M[5] + nz*M[8]) >> 14;
             i64 d = ncx * L[0] + ncy * L[1] + ncz * L[2];
-            i64 S = items[F[i].it].light_s;
+            i64 S = items[fr->it].light_s;
             i64 I = d > 0 ? ((d >> 6) * S) >> 9 : (((-d) >> 6) * S) >> 8;
             i32 row = (i32)((I >> 16) & 0xFF);
             flat[0] = *va; flat[1] = *vb; flat[2] = *vc;

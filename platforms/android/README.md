@@ -72,23 +72,27 @@ app deletes them.
 
 ## Controls
 
-| Gamepad | Key | Use |
-|---|---|---|
-| D-pad, left stick | Arrows | Walk, turn, menu selection |
-| A | Space and Enter | Action, talk, OK |
-| B | C, or Esc in menus | Draw or sheathe the weapon; back in menus and screens |
-| X | Tab | Walk set; in the inventory, objects or weapons page |
-| Y | I | Inventory |
-| L1 | Shift | Run, sidestep |
-| R1 | Ctrl | Attack (with the D-pad) |
-| L2, R2 | F2, F3 | Save and load screens |
-| Left stick press (L3) | ` | Debug panel |
-| Start | Esc | Menu |
-| Select | P | Pause |
-| Right stick | Mouse | Move the pointer |
-| Right stick press (R3) | Left click | Click, skip a dialogue line |
+| Gamepad | Use |
+|---|---|
+| Left stick | Walk and turn; pushed all the way forward, run |
+| D-pad | Walk and turn, menu selection |
+| A | Action, talk, OK |
+| B | Draw or sheathe the weapon; back in menus and screens |
+| X | Light or Dark mode; in the inventory, objects or weapons page |
+| Y | Inventory |
+| L1 + A/B/X/Y | Hotkey items 1 to 4 |
+| R1 + A/B/X/Y | Hotkey items 5 to 8 |
+| L2 | Run, sidestep |
+| R2 | Attack, with a direction (Up strikes, Left/Right strike to the sides, Down parries) |
+| Right stick | Weapon drawn: strike in that direction (down parries). Otherwise the pointer |
+| Left stick press (L3), or Select + L2 | Switch the left stick between tank controls and walking the way it points on screen (saved) |
+| Right stick press (R3) | Left click: click, skip a dialogue line |
+| Start | Menu |
+| Select | Pause (on release) |
+| Select + Start | Debug panel |
 
-A touch on the screen moves the mouse to that point, and a tap clicks it, for
+The layout is shared with the Vita (`src/libsys/pad.c`). In the Othello game (level 18 inn) the D-pad moves from square to square and A plays; on the brightness screen Up/Down pick a slider and Left/Right move it. A new install starts with the alternate combat scheme (R2 alone turns to the nearest enemy and picks the move); the PERSOS menu switches back to the classic one, where R2 plus a direction picks the strike. Save and load are in
+the Start menu. A touch on the screen moves the mouse to that point, and a tap clicks it, for
 the menus. Back is Esc. A keyboard works as on the desktop.
 
 ## How it works

@@ -60,6 +60,7 @@ void gamecfg_load(void) {
     if (fread(g_movie_seen, 1, sizeof(g_movie_seen), f) != sizeof(g_movie_seen)) { fclose(f); return; }
     if (rd(f, &v)) c->movie_size = (v == 0 || v > 0x280) ? 0x280 : v;
     if (rd(f, &v)) g_control_scheme = v;
+    if (rd(f, &v)) c->stick_move = v != 0;
     fclose(f);
     print("gamecfg: loaded %s (music %d, sfx %d, colour %d/%d/%d)\n", path, g_music_option, sfx_get_master(), c->brightness, c->contrast, c->saturation);
 }
@@ -78,5 +79,6 @@ void gamecfg_save(void) {
     fwrite(g_movie_seen, 1, sizeof(g_movie_seen), f);
     fwrite(&c->movie_size, 4, 1, f);
     fwrite(&g_control_scheme, 4, 1, f);
+    fwrite(&c->stick_move, 4, 1, f);          /* port */
     fclose(f);
 }

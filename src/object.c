@@ -268,8 +268,15 @@ void object_etat(const c8 *name, i32 x, i32 y, i32 z,
 void object_colobjet(const c8 *name, i32 x, i32 z, i32 w, i32 d) {   /* case 7 */
     game_object_t *o = name ? obj_lookup(name[0] == 'S' ? name + 1 : name) : NULL;
     if (!o) return;
-    if (!x && !z && !w && !d) { o->has_poly = 0; memset(o->poly, 0, sizeof(o->poly)); return; }
+    if (!x && !z && !w && !d) {
+        o->has_poly = 0;
+        memset(o->poly, 0, sizeof(o->poly));
+        memset(o->box, 0, sizeof(o->box));
+        return;
+    }
     i32 fy = o->pos[1];
+    o->box[0] = x - w / 2; o->box[1] = z - d / 2;
+    o->box[2] = x + w / 2; o->box[3] = z + d / 2; o->box[4] = fy;
     i32 c[4][2] = { { x - w / 2, z - d / 2 }, { x + w / 2, z - d / 2 },
                     { x + w / 2, z + d / 2 }, { x - w / 2, z + d / 2 } };
     for (i32 i = 0; i < 4; i++) {
@@ -351,3 +358,99 @@ void object_world_remove(const c8 *name) {                     /* sub_472B47 */
 
 /* sub_475BB6: find or load an object by name (the held-weapon path). */
 game_object_t *object_get(const c8 *name) { return name ? obj_get(name[0] == 'S' ? name + 1 : name) : NULL; }
+
+/* --- savegame ------------------------------------------------------------ */
+
+extern i32 inv_name_id(const c8 *name);
+extern i32 objets_slot(i32 id);          /* byte_4DB861 when OBJETS flag 1, else 0 (sub_4728DF) */
+
+/* Port-only words at the head of a slot, where the exe keeps an entity header
+ * it does not read back: the turned child node of a door (AnimObjet). The exe
+ * saves only the root's angles, so its doors come back shut. */
+#define OBJ_SAVE_PORT 0x54524F50         /* "PORT" */
+#define SLOT32(p, off) (*(i32 *)((p) + (off)))
+
+static i32 item_row(const game_object_t *o) {
+    i32 r = o->is_prop ? 0 : objets_slot(inv_name_id(o->name));
+    return r > 0 && r < OBJ_SAVE_ITEMS ? r : 0;
+}
+
+void object_save(object_save_t *s) {
+    memset(s->slot, 0, sizeof(s->slot));
+    memset(s->node, 0, sizeof(s->node));
+    memset(s->pos, 0, sizeof(s->pos));
+    memset(s->rot, 0, sizeof(s->rot));
+    for (i32 r = 0; r < OBJ_SAVE_ITEMS; r++)
+        for (i32 v = 0; v < OBJ_VARIANTS; v++) s->bits[r][v] &= (u8)~2u;
+    for (i32 i = 0; i < OBJ_SLOTS; i++) {
+        const game_object_t *o = &g_obj[i];
+        if (!o->used || !o->root) continue;
+        u8 *q = s->slot + i * OBJ_SAVE_SLOT;
+        i32 row = item_row(o), on = 0;
+        for (i32 v = 0; !o->is_prop && v < OBJ_VARIANTS; v++) {
+            on |= o->var_on[v];
+            if (!row || !o->var_on[v]) continue;
+            memcpy(s->pos[row][v], o->var_pos[v], sizeof(s->pos[row][v]));
+            memcpy(s->rot[row][v], o->var_rot[v], sizeof(s->rot[row][v]));
+            s->bits[row][v] |= 2;
+        }
+        const obc_node_t *c = o->root->child;
+        if (o->is_prop && c) {
+            SLOT32(q, 0) = OBJ_SAVE_PORT;
+            for (i32 k = 0; k < 3; k++) SLOT32(q, 4 + k * 4) = c->rot[k];
+        }
+        SLOT32(q, 0x50) = 1;                       /* model loaded: node angles follow */
+        snprintf((c8 *)q + 0xA8, sizeof(o->name), "%s", o->name);
+        SLOT32(q, 0xB0) = o->has_poly;
+        SLOT32(q, 0xC4) = o->is_prop ? o->flags : (o->flags & ~OBJ_F_PLACED) | (on ? OBJ_F_PLACED : 0);
+        for (i32 k = 0; k < 3; k++) {
+            SLOT32(q, 0xB4 + k * 4) = o->pos[k];
+            SLOT32(q, 0xCC + k * 4) = o->pos[k];
+            SLOT32(q, 0xE0 + k * 4) = o->rot[k];
+            s->node[i][k]     = o->root->pos[k];
+            s->node[i][k + 3] = o->root->rot[k];
+        }
+        SLOT32(q, 0xEC) = o->mode;
+        for (i32 k = 0; k < 5; k++) SLOT32(q, 0xF8 + k * 4) = o->box[k];
+    }
+}
+
+void object_load(const object_save_t *s) {
+    for (i32 i = 0; i < OBJ_SLOTS; i++) {
+        const u8 *q = s->slot + i * OBJ_SAVE_SLOT;
+        c8 name[8];
+        memcpy(name, q + 0xA8, sizeof(name));
+        name[sizeof(name) - 1] = 0;
+        i32 flags = SLOT32(q, 0xC4);
+        if (!name[0] || !SLOT32(q, 0x50) || (flags & OBJ_F_FREE)) continue;
+        game_object_t *o = obj_get(name);
+        if (!o) continue;
+        const i32 *p = (const i32 *)(q + 0xCC), *r = (const i32 *)(q + 0xE0);
+        o->mode = SLOT32(q, 0xEC);
+        if (o->is_prop) {
+            if (flags & OBJ_F_PLACED) place(o, p[0], p[1], p[2], r[0], r[1], r[2]);   /* sub_412B73 */
+            const i32 *b = (const i32 *)(q + 0xF8);
+            if (b[0] && b[1] && b[2] && b[3])
+                object_colobjet(o->name, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1]);
+            /* A passage a script opened (ColObjet with zeros) stays open. */
+            else if (!SLOT32(q, 0xB0)) o->has_poly = 0;
+            if (SLOT32(q, 0) == OBJ_SAVE_PORT && o->root->child)
+                for (i32 k = 0; k < 3; k++) o->root->child->rot[k] = SLOT32(q, 4 + k * 4);
+        } else {
+            i32 row = item_row(o), v0 = name[4] ? name[4] - 'A' : 0;
+            if (v0 < 0 || v0 >= OBJ_VARIANTS) v0 = 0;
+            for (i32 k = 0; k < 3; k++) { o->pos[k] = p[k]; o->rot[k] = r[k]; }
+            for (i32 v = 0; v < OBJ_VARIANTS; v++) {
+                o->var_on[v] = row ? (s->bits[row][v] & 2) != 0 : v == v0 && (flags & OBJ_F_PLACED);
+                if (!o->var_on[v]) continue;
+                memcpy(o->var_pos[v], row ? s->pos[row][v] : p, sizeof(o->var_pos[v]));
+                memcpy(o->var_rot[v], row ? s->rot[row][v] : r, sizeof(o->var_rot[v]));
+            }
+        }
+        o->flags = flags;
+        for (i32 k = 0; k < 3; k++) {
+            o->root->pos[k] = s->node[i][k];
+            o->root->rot[k] = s->node[i][k + 3];
+        }
+    }
+}

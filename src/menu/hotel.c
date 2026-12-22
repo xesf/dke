@@ -38,6 +38,9 @@
  * mode (X-FILES.000, "QUELLE COULEUR ? [B/N]") is not reachable from main and
  * is not ported.
  *
+ * Port: the arrows move the pointer from cell to cell (repeating while held)
+ * and Space or Enter clicks where it is, for gamepads and the keyboard.
+ *
  * Computer move (48A0): a corner if one is legal (the last in scan order),
  * else the lookahead pick (4B22): every candidate is played and scored by 4476
  * (alternating greedy-by-position-weight replies, up to three rounds where
@@ -638,12 +641,34 @@ static void hotel_main(void) {
     u32 opened = ls_tick(), last_auto = opened;
     /* Headless (DKE_HOTELAUTO, or the story bot): the player clicks its best cell. */
     i32 autoplay = getenv("DKE_HOTELAUTO") || autoplay_active();
+    i32 kc = 0, kr = 0;                     /* port: the arrows' cell, 0 until used */
+    u32 ar_next = 0;
     while (!sys->quit && !quit) {
         ls_update_events(sys);
         sfx_pump();
         i32 esc = sys->actions[27] && !prev[27];
+        i32 ok = (sys->actions[32] && !prev[32]) || (sys->actions[13] && !prev[13]);
+        {
+            /* Port: arrows step a cell; a fresh press at once, then every 120 ms
+             * after 300 ms held. */
+            i32 dx = sys->actions[39] - sys->actions[37], dy = sys->actions[40] - sys->actions[38];
+            i32 fresh = (sys->actions[37] && !prev[37]) || (sys->actions[38] && !prev[38]) ||
+                        (sys->actions[39] && !prev[39]) || (sys->actions[40] && !prev[40]);
+            u32 now = ls_tick();
+            if ((dx || dy) && (fresh || now >= ar_next)) {
+                if (!kc) { kc = 4; kr = 4; }
+                else {
+                    kc += dx; kr += dy;
+                    kc = kc < 1 ? 1 : kc > 8 ? 8 : kc;
+                    kr = kr < 1 ? 1 : kr > 8 ? 8 : kr;
+                }
+                ar_next = now + (fresh ? 300 : 120);
+                sys->motion_x = 0x69 + 0x36 * (kc - 1) + 8;
+                sys->motion_y = 0x36 + 0x2F * (kr - 1) + 6;
+            }
+        }
         memcpy(prev, sys->actions, sizeof(prev));
-        i32 click = sys->mouse_left == 2;
+        i32 click = sys->mouse_left == 2 || ok;
         i32 cx = sys->motion_x, cy = sys->motion_y;
         if (autoplay && ls_tick() - last_auto > 250) {
             last_auto = ls_tick();

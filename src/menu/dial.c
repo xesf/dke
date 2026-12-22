@@ -358,7 +358,8 @@ void menu_dial_run(void) {
         for (i32 b = 0; b < nch - 1; b++)
             if (chl[b + 1] < chl[b]) { i32 t = chl[b]; chl[b] = chl[b + 1]; chl[b + 1] = t; }
 
-    static c8 txt[LOG_MAX][512];
+    c8 (*txt)[512] = malloc(sizeof(*txt) * LOG_MAX);       /* 2 MB: only while the screen is open */
+    if (!txt) { free_bmap(g_names); g_names = NULL; free_bmap(bg); free_bmap(img); free_bmap(curs); return; }
     static u8 have[LOG_MAX];
     memset(have, 0, sizeof(have));
 
@@ -427,11 +428,12 @@ void menu_dial_run(void) {
             else          blit_sub(fb, fw, fh, curs, cpal, 0, 0, 0x1D, 0x20, mx, my, 1);
         }
         shot();
-        fx_present();
+        fx_show();
         ls_delay(10);
     }
     #undef EDGE
 
+    free(txt);
     for (i32 i = 0; i < PORTRAITS; i++) { free_bmap(g_port[i]); g_port[i] = NULL; }
     free_bmap(g_names); g_names = NULL;
     free_bmap(curs); free_bmap(img); free_bmap(bg);

@@ -18,6 +18,9 @@
  * with the new colours as the value changes (here the correction is applied to the
  * shown frame, gamma.h). Escape, Space, Enter or the right button leave.
  *
+ * Port: the arrows work too, for gamepads and the keyboard: Up and Down pick a slider
+ * (its knob lit), Left and Right move it a step, repeating while held.
+ *
  * Left out: the in-game call (F10, process_menu 0x4080AC), which redraws the HUD
  * (render_game_background 0x40ACC0) instead of a backdrop.
  */
@@ -119,6 +122,9 @@ void menu_gamma_run(void) {
     sys->motion_x = 320; sys->motion_y = 240;                       /* ls_set_mouse(320, 240) */
     i32 prev_esc = sys->actions[27], prev_sp = sys->actions[32], prev_en = sys->actions[13];
     i32 grab = -1;                                                  /* a3: the held row */
+    i32 kb_row = -1;                                                /* port: the arrows' row */
+    i32 prev_ar[4] = { sys->actions[37], sys->actions[38], sys->actions[39], sys->actions[40] };
+    u32 ar_next = 0;                                                /* port: Left / Right repeat */
     b8  first_drag_frame = 0;
     u32 opened = ls_tick();
     u32 panel[PANEL_W * PANEL_H];
@@ -132,6 +138,31 @@ void menu_gamma_run(void) {
         i32 btn = sys->mouse_right ? 2 : (sys->mouse_left ? 1 : 0);
         if (getenv("DKE_FRAMES") && ls_tick() - opened > 1500) esc = 1;       /* headless */
         if (esc || spc || ent || btn == 2) break;
+
+        /* Port: arrows. Up / Down pick a row, Left / Right step its value. */
+        {
+            i32 ar[4] = { sys->actions[37], sys->actions[38], sys->actions[39], sys->actions[40] };
+            i32 moved = 0;
+            if (ar[1] && !prev_ar[1]) { kb_row = kb_row <= 0 ? 0 : kb_row - 1; moved = 1; }
+            if (ar[3] && !prev_ar[3]) { kb_row = kb_row < 0 ? 0 : (kb_row >= 2 ? 2 : kb_row + 1); moved = 1; }
+            i32 step = ar[2] - ar[0];
+            u32 now = ls_tick();
+            if (step && grab < 0) {
+                i32 fresh = (ar[0] && !prev_ar[0]) || (ar[2] && !prev_ar[2]);
+                if (kb_row < 0) kb_row = 0;
+                if (fresh || now >= ar_next) {
+                    *slider(kb_row) = clampi(*slider(kb_row) + step, 0, 16);
+                    ar_next = now + (fresh ? 350 : 90);
+                }
+                moved = 1;
+            }
+            for (i32 i = 0; i < 4; i++) prev_ar[i] = ar[i];
+            if (moved) {                                            /* the pointer to the knob */
+                sys->motion_x = PANEL_X + 130 * *slider(kb_row) / 16 + 10 + 4;
+                sys->motion_y = PANEL_Y + ROW_Y[kb_row] + 6;
+            }
+            if (btn == 1) kb_row = -1;                              /* the mouse takes over */
+        }
 
         i32 mx = sys->motion_x, my = sys->motion_y;
         if (grab < 0) {
@@ -161,14 +192,14 @@ void menu_gamma_run(void) {
         draw_rect(panel, PANEL_W, PANEL_H, rgb, pal, 0, 0, PANEL_W, PANEL_H, 0, 0, 0);
         for (i32 i = 0; i < 3; i++) {
             i32 kx = 130 * *slider(i) / 16 + 10;
-            if (i == grab) draw_rect(panel, PANEL_W, PANEL_H, rgb, pal, 160, 13, 167, 25, kx, ROW_Y[i], 0);
+            if (i == grab || i == kb_row) draw_rect(panel, PANEL_W, PANEL_H, rgb, pal, 160, 13, 167, 25, kx, ROW_Y[i], 0);
             else           draw_rect(panel, PANEL_W, PANEL_H, rgb, pal, 160, 0, 167, 12, kx, ROW_Y[i], 0);
         }
         draw_rect(panel, PANEL_W, PANEL_H, curs, pal, 0, 0, 29, 32, mx - PANEL_X, my - PANEL_Y, 1);
         for (i32 y = 0; y < PANEL_H; y++)
             memcpy(fb + (PANEL_Y + y) * fw + PANEL_X, panel + y * PANEL_W, PANEL_W * sizeof(u32));
         shot();
-        fx_present();
+        fx_show();
         ls_delay(10);
     }
 

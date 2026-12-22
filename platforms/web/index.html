@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dark Earth</title>
+<style>
+  :root { color-scheme: dark; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #000; color: #ddd; font: 15px/1.5 system-ui, sans-serif; }
+  #library { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-weight: 600; font-size: 22px; margin: 0 0 4px; }
+  p { color: #aaa; margin: 8px 0 16px; }
+  button, label.button { display: inline-block; background: #333; color: #eee; border: 1px solid #555;
+    border-radius: 4px; padding: 6px 14px; margin: 0 8px 8px 0; font: inherit; cursor: pointer; }
+  button:hover, label.button:hover { background: #444; }
+  button:focus-visible, label.button:focus-within { outline: 2px solid #8ac; }
+  #status { color: #8ac; min-height: 1.5em; }
+  #screen { display: none; position: fixed; inset: 0; background: #000; }
+  #canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(100vw, 133.333vh); height: min(75vw, 100vh); cursor: none; }
+</style>
+</head>
+<body>
+<div id="library">
+  <h1>Dark Earth</h1>
+  <p>Choose the folder of your installed copy of Dark Earth. The files stay in this browser and are
+  not uploaded. Your saved games are kept with them.</p>
+  <div>
+    <button id="play" hidden>Play</button>
+    <label class="button" id="importLabel"><span>Import game folder…</span>
+      <input id="import" type="file" webkitdirectory multiple style="position:absolute;opacity:0;width:1px"></label>
+    <button id="remove" hidden>Remove game</button>
+  </div>
+  <p><label><input id="movies" type="checkbox" checked> Import the movies too (about 440 MB)</label></p>
+  <p id="status" role="status"></p>
+  <p>Arrows walk, Shift runs, Space acts, Tab switches Light and Dark, I opens the inventory, C draws
+  the weapon, Ctrl attacks (X on a Mac), Esc opens the menu, Alt+Enter fills the screen. A gamepad
+  works too.</p>
+</div>
+<div id="screen"><canvas id="canvas" width="640" height="480"></canvas></div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const say = (text) => { $('status').textContent = text; };
+const params = new URLSearchParams(location.search);
+
+/* ---- storage: one record per file, and one with the list of them ---- */
+let db;
+const FILES = 'files', INDEX = 'index';
+function openDb() {
+  return new Promise((done, fail) => {
+    const r = indexedDB.open('dke', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore(FILES); r.result.createObjectStore(INDEX); };
+    r.onsuccess = () => done(r.result);
+    r.onerror = () => fail(r.error);
+  });
+}
+const request = (r) => new Promise((done, fail) => { r.onsuccess = () => done(r.result); r.onerror = () => fail(r.error); });
+const finished = (t) => new Promise((done, fail) => { t.oncomplete = done; t.onabort = t.onerror = () => fail(t.error); });
+let index = {};                       /* upper-case path -> size */
+let remote = null;                    /* ?data=<folder>: read over HTTP instead of IndexedDB */
+let remoteNames = {};
+
+/* ---- files the engine sees (web.c wraps fopen) ---- */
+const ROOT = '/DATA/';
+const KEEP_BYTES = 128 * 1024 * 1024;
+const loaded = new Map();             /* path -> bytes, least recently used first */
+const clean = (path) => {
+  if (path.startsWith('./')) path = path.slice(2);
+  return path.startsWith(ROOT) ? path.slice(ROOT.length) : path;
+};
+const nodeOf = (name) => FS.analyzePath(ROOT + name).object;
+let saving = Promise.resolve();
+const files = {
+  absent(path) {
+    const name = clean(path);
+    if (loaded.has(name)) {           /* most recently used goes last */
+      const n = loaded.get(name); loaded.delete(name); loaded.set(name, n);
+      return 0;
+    }
+    return name in index && index[name] > 0 ? 1 : 0;
+  },
+  async fetch(path) {
+    const name = clean(path);
+    let data = await request(db.transaction(FILES).objectStore(FILES).get(name));
+    if (!data && remote && remoteNames[name]) {
+      const r = await fetch(remote + remoteNames[name].split('/').map(encodeURIComponent).join('/'));
+      if (r.ok) data = await r.arrayBuffer();
+    }
+    if (!data) { console.warn('missing', name); return; }
+    if (data instanceof Blob) data = await data.arrayBuffer();
+    const node = nodeOf(name);
+    if (!node) return;
+    node.contents = new Uint8Array(data);
+    node.usedBytes = data.byteLength;
+    loaded.set(name, data.byteLength);
+    let total = 0;
+    for (const n of loaded.values()) total += n;
+    for (const [old, n] of loaded) {
+      if (total <= KEEP_BYTES || old === name) break;
+      const o = nodeOf(old);
+      if (FS.streams.some((s) => s && s.node === o)) continue;     /* still open */
+      if (o) { o.contents = null; o.usedBytes = n; }
+      loaded.delete(old);
+      total -= n;
+    }
+  },
+  written(path) {
+    const name = clean(path);
+    if (name.endsWith('.LOG') || path.startsWith('/TMP/')) return;
+    let data;
+    try { data = FS.readFile(ROOT + name).slice(); } catch (e) { return; }
+    index[name] = data.length;
+    loaded.set(name, data.length);
+    saving = saving.then(async () => {
+      const t = db.transaction([FILES, INDEX], 'readwrite');
+      t.objectStore(FILES).put(data.buffer, name);
+      const own = remote ? (await request(t.objectStore(INDEX).get('saves'))) || {} : index;
+      own[name] = data.length;
+      t.objectStore(INDEX).put(own, remote ? 'saves' : 'list');
+      await finished(t);
+    }).catch((e) => console.warn('could not save', name, e));
+  },
+};
+
+function makeDirs(path) {
+  let at = '';
+  for (const part of path.split('/').slice(0, -1).filter(Boolean)) {
+    at += '/' + part;
+    try { FS.mkdir(at); } catch (e) { /* exists */ }
+  }
+}
+function mountFiles() {
+  makeDirs(ROOT + 'x');
+  for (const d of ['TMP', 'DATA/SAVE']) makeDirs('/' + d + '/x');
+  for (const [name, size] of Object.entries(index)) {
+    makeDirs(ROOT + name);
+    FS.writeFile(ROOT + name, new Uint8Array(0));
+    nodeOf(name).usedBytes = size;    /* stat sees the real size; the bytes come on fopen */
+    nodeOf(name).contents = null;
+  }
+  FS.chdir(ROOT);
+}
+
+/* ---- the engine ---- */
+let context2d, image, audio;
+var Module = {
+  noInitialRun: true,
+  print: (t) => { if (params.has('log')) console.log(t); },
+  printErr: (t) => console.warn(t),
+  dkeFiles: files,
+  dkeVideo: (w, h) => {
+    $('canvas').width = w; $('canvas').height = h;
+    context2d = $('canvas').getContext('2d', { alpha: false });
+    image = context2d.createImageData(w, h);
+  },
+  dkeFrame: (bytes) => { image.data.set(bytes); context2d.putImageData(image, 0, 0); },
+  dkeAudio: (rate) => {
+    try {
+      const FRAMES = 1024;
+      const node = audio.createScriptProcessor(FRAMES, 0, 2);
+      const buffer = Module._malloc(FRAMES * 4);
+      const step = rate / audio.sampleRate;      /* 1 unless the browser refused the rate */
+      node.onaudioprocess = (e) => {
+        const n = Math.min(FRAMES, Math.ceil(FRAMES * step));
+        Module._web_audio_read(buffer, n * 4);
+        const pcm = new Int16Array(HEAPU8.buffer, buffer, n * 2);
+        const l = e.outputBuffer.getChannelData(0), r = e.outputBuffer.getChannelData(1);
+        for (let i = 0; i < FRAMES; i++) {
+          const k = Math.min(n - 1, Math.floor(i * step)) * 2;
+          l[i] = pcm[k] / 32768; r[i] = pcm[k + 1] / 32768;
+        }
+      };
+      node.connect(audio.destination);
+      Module.dkeNode = node;                     /* or it is collected */
+      audio.resume();
+      return 1;
+    } catch (e) { console.warn('no sound', e); return 0; }
+  },
+  dkeQuit: () => { Module.dkeQuitting = true; saving.then(() => { if (document.fullscreenElement) document.exitFullscreen(); location.reload(); }); },
+  onRuntimeInitialized: () => boot().catch((e) => say('Could not start: ' + e)),
+};
+
+async function boot() {
+  try { db = await openDb(); } catch (e) { say('This browser does not let the page store files (' + e + ').'); return; }
+  const store = db.transaction(INDEX).objectStore(INDEX);
+  const [list, saves] = await Promise.all([request(store.get('list')), request(store.get('saves'))]);
+  if (params.has('data')) {
+    /* A copy of the game next to the page, listed by tools/web_index.py. */
+    remote = params.get('data').replace(/\/?$/, '/');
+    if (new URL(remote, location.href).origin !== location.origin) { say('The data folder must be on this site.'); return; }
+    for (const [name, size] of Object.entries(await (await fetch(remote + 'index.json')).json())) {
+      index[name.toUpperCase()] = size;
+      remoteNames[name.toUpperCase()] = name;
+    }
+    Object.assign(index, saves || {});
+  } else {
+    index = list || {};
+  }
+  showLibrary();
+  if (params.has('auto')) start();
+}
+function hasGame() { return Object.keys(index).some((n) => n.startsWith('DATAS/')); }
+function showLibrary() {
+  const game = hasGame();
+  $('play').hidden = !game;
+  $('remove').hidden = !game || !!remote;
+  $('importLabel').hidden = !!remote;
+  $('importLabel').firstElementChild.textContent = game ? 'Import again…' : 'Import game folder…';
+  if (game) say(`Ready: ${Object.keys(index).length} files.`);
+}
+
+async function start() {
+  if (Module.started) return;
+  Module.started = true;
+  audio = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 22050 });
+  mountFiles();
+  for (const [k, v] of params) if (k.startsWith('DKE_')) Module.ccall('web_setenv', null, ['string', 'string'], [k, v]);
+  $('library').style.display = 'none';
+  $('screen').style.display = 'block';
+  Module.callMain([]);
+}
+$('play').onclick = start;
+$('remove').onclick = async () => {
+  if (!confirm('Remove the game and its saves from this browser?')) return;
+  const t = db.transaction([FILES, INDEX], 'readwrite');
+  t.objectStore(FILES).clear(); t.objectStore(INDEX).clear();
+  await finished(t);
+  index = {}; say('Removed.'); showLibrary();
+};
+
+/* Only what the engine reads. Speech of other languages (DIALOG/FR, ...),
+ * installers and drivers stay out. */
+const FOLDERS = /^(DATAS|DIALOG\/(L\d\d|LCO)|SC|BIGANIMS|PERSOS|ANM|WAV|OBJETS|HELP|SAVE)\//;
+const TOP = /^(DKE|DKEGAME)\.CFG$/;
+$('import').onchange = async (event) => {
+  const chosen = [];
+  for (const file of event.target.files) {
+    const path = file.webkitRelativePath.toUpperCase();
+    /* The game may be a folder inside the one chosen. */
+    const at = path.search(/(^|\/)(DATAS|DIALOG|SC|BIGANIMS|PERSOS|ANM|WAV|OBJETS|HELP|SAVE)\//);
+    const name = at >= 0 ? path.slice(at).replace(/^\//, '') : path.slice(path.lastIndexOf('/') + 1);
+    if (name.includes('.DS_STORE')) continue;
+    if (!(FOLDERS.test(name) || TOP.test(name))) continue;
+    if (name.startsWith('SC/') && !$('movies').checked) continue;
+    chosen.push([name, file]);
+  }
+  event.target.value = '';
+  if (!chosen.some(([n]) => n.startsWith('DATAS/'))) { say('No Dark Earth game in that folder: it has no DATAS folder.'); return; }
+  try {
+    if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
+    const total = chosen.reduce((n, [, f]) => n + f.size, 0);
+    let done = 0, batch = [], bytes = 0;
+    const flush = async () => {
+      const t = db.transaction(FILES, 'readwrite'), s = t.objectStore(FILES);
+      for (const [name, data] of batch) s.put(data, name);
+      await finished(t);
+      for (const [name, data] of batch) index[name] = data.byteLength;
+      done += bytes; batch = []; bytes = 0;
+      say(`Importing… ${Math.round(done * 100 / total)}%`);
+    };
+    for (const [name, file] of chosen) {
+      batch.push([name, await file.arrayBuffer()]);
+      bytes += file.size;
+      if (bytes > 16e6 || batch.length >= 500) await flush();
+    }
+    if (batch.length) await flush();
+    const t = db.transaction(INDEX, 'readwrite');
+    t.objectStore(INDEX).put(index, 'list');
+    await finished(t);
+    showLibrary();
+  } catch (e) {
+    say(e && e.name === 'QuotaExceededError' ? 'The browser has not enough room. Try without the movies.' : 'The import failed: ' + e);
+  }
+};
+
+/* ---- input ---- */
+const playing = () => Module.started;
+const isMac = /Mac/.test(navigator.platform);
+function key(e, on) {
+  if (!playing()) return;
+  if (e.key === 'Enter' && e.altKey) {
+    e.preventDefault();
+    if (on && !e.repeat) { if (document.fullscreenElement) document.exitFullscreen(); else $('screen').requestFullscreen(); }
+    return;
+  }
+  if (e.metaKey) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  /* On a Mac, Ctrl + arrows belong to the system: X attacks too. */
+  Module._web_event(1, isMac && e.keyCode === 88 ? 17 : e.keyCode, on ? 1 : 0);
+}
+addEventListener('keydown', (e) => key(e, true));
+addEventListener('keyup', (e) => key(e, false));
+addEventListener('blur', () => { if (playing()) Module._web_event(4, 0, 0); });
+addEventListener('beforeunload', (e) => { if (playing() && !Module.dkeQuitting) e.preventDefault(); });
+
+const canvas = $('canvas');
+function move(e) {
+  const r = canvas.getBoundingClientRect();
+  const x = Math.round((e.clientX - r.left) * 640 / r.width), y = Math.round((e.clientY - r.top) * 480 / r.height);
+  Module._web_event(3, Math.max(0, Math.min(639, x)), Math.max(0, Math.min(479, y)));
+}
+canvas.addEventListener('pointermove', (e) => { if (playing()) move(e); });
+canvas.addEventListener('pointerdown', (e) => {
+  if (!playing()) return;
+  canvas.setPointerCapture(e.pointerId);
+  audio.resume();
+  move(e);
+  Module._web_event(2, e.button === 2 ? 1 : e.button === 1 ? 2 : 0, 1);
+});
+canvas.addEventListener('pointerup', (e) => { if (playing()) Module._web_event(2, e.button === 2 ? 1 : e.button === 1 ? 2 : 0, 0); });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+/* Standard gamepad mapping, in the order of the PAD_* list in pad.h. */
+const PAD = [0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 9, 8, 12, 13, 14, 15];
+function pollPad() {
+  if (playing()) {
+    const pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find((p) => p && p.mapping === 'standard');
+    let mask = 0;
+    if (pad) PAD.forEach((from, bit) => { if (pad.buttons[from] && pad.buttons[from].pressed) mask |= 1 << bit; });
+    const a = pad ? pad.axes : [0, 0, 0, 0];
+    Module._web_pad(mask, a[0] || 0, a[1] || 0, a[2] || 0, a[3] || 0);
+  }
+  requestAnimationFrame(pollPad);
+}
+requestAnimationFrame(pollPad);
+</script>
+<script src="dke.js"></script>
+</body>
+</html>

@@ -579,11 +579,11 @@ static void m3_power(const f64 *m, f64 *out, f64 t) {
     if (ax[0] == 0.0 && ax[1] == 0.0) { p[0] = 0.0; p[1] = ax[1]; p[2] = -ax[2]; }
     else                              { p[0] = ax[1]; p[1] = -ax[0]; p[2] = 0.0; }
     f64 n = 1.0 / sqrt(fabs(p[1] * p[1] + p[2] * p[2] + p[0] * p[0]));
-    m3_t F = { ax[0], ax[1], ax[2], n * p[0], p[1] * n, p[2] * n, 0, 0, 0 };
+    f64 F[9] = { ax[0], ax[1], ax[2], n * p[0], p[1] * n, p[2] * n, 0, 0, 0 };
     F[6] = F[5] * ax[1] - F[4] * ax[2];
     F[7] = ax[2] * F[3] - F[5] * ax[0];
     F[8] = F[4] * ax[0] - ax[1] * F[3];
-    m3_t Ft = { F[0], F[3], F[6], F[1], F[4], F[7], F[2], F[5], F[8] };   /* sub_492AC0 */
+    f64 Ft[9] = { F[0], F[3], F[6], F[1], F[4], F[7], F[2], F[5], F[8] };   /* sub_492AC0 */
     m3_t k;
     m3_mul(Ft, m, k);                                 /* m * F^T */
     m3_mul(k, F, k);                                  /* F * m * F^T */
@@ -595,7 +595,7 @@ static void m3_power(const f64 *m, f64 *out, f64 t) {
 
 /* sub_41553F @ 0x41553F: S * (S^T * T)^t. */
 static void m3_blend(const f64 *S, const f64 *T, f64 *out, f64 t) {
-    m3_t St = { S[0], S[3], S[6], S[1], S[4], S[7], S[2], S[5], S[8] };
+    f64 St[9] = { S[0], S[3], S[6], S[1], S[4], S[7], S[2], S[5], S[8] };
     m3_mul(T, St, out);                               /* S^T * T */
     m3_power(out, out, t);
     m3_mul(out, S, out);                              /* S * out */

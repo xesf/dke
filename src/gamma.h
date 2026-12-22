@@ -21,6 +21,9 @@ void gamma_update_palette(i32 *r, i32 *g, i32 *b, i32 brightness, i32 contrast, 
 /* The correction is applied to the shown frame. It is off while the player
  * has not chosen settings (no DKEGAME.CFG yet and the picker not used) and
  * while all three sliders are 0 and unchosen; see gamma_active. */
+/* Corrects only the pixels of `front` that differ from `last`, and brings `last` up to date. */
+void gamma_apply_changed(u32 *shown, u32 *last, const u32 *front, i32 n);
+u32  gamma_stamp(void);      /* changes when the correction does */
 b8   gamma_active(void);
 
 /* Correct n pixels in place (byte 0 = R, byte 1 = G, byte 2 = B). */

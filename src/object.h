@@ -47,6 +47,7 @@ typedef struct {
     i32         has_poly;
     i32         foot[4][2];
     i32         yaw_sign;
+    i32         box[5];           /* +0xF8..+0x108: ColObjet's x0 z0 x1 z1 y */
     /* +0xF4 (sub_472C5C @ 0x472D80): weapon "27" (lance-feu) also carries OB54, the
      * flame projectile model. */
     obc_node_t *proj;
@@ -82,6 +83,20 @@ void object_world_remove(const c8 *name);
 
 /* Footprint centre (+0xD8 / +0xDC) of a loaded object, for JoindreObj. */
 i32 object_pos_xz(const c8 *name, i32 *x, i32 *z);
+
+/* The savegame's object blocks, in the exe's layout (sub_43AB20 / sub_43B9ED).
+ * A loaded room's INIT places nothing: its objects come from here. */
+#define OBJ_SAVE_SLOT   0x10C
+#define OBJ_SAVE_ITEMS  35                /* item rows of 6 instances */
+typedef struct {
+    u8  slot[OBJ_SLOTS * OBJ_SAVE_SLOT];          /* unk_4DAB60 */
+    i32 node[OBJ_SLOTS][6];                       /* root position, angles (loaded slots) */
+    i32 pos[OBJ_SAVE_ITEMS][OBJ_VARIANTS][3];     /* dword_4DCDA0 */
+    i32 rot[OBJ_SAVE_ITEMS][OBJ_VARIANTS][3];     /* dword_4DC2E0 */
+    u8  bits[OBJ_SAVE_ITEMS][OBJ_VARIANTS];       /* byte_4DCCC0: bit 2 = in the world */
+} object_save_t;
+void object_save(object_save_t *s);               /* s->bits: only bit 2 is changed */
+void object_load(const object_save_t *s);         /* after the level is loaded */
 
 /* Slots for the renderer and the collision code. */
 game_object_t *object_slot(i32 i);

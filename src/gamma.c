@@ -137,6 +137,12 @@ b8 gamma_active(void) {
            (g_gamecfg.brightness || g_gamecfg.contrast || g_gamecfg.saturation);
 }
 
+u32 gamma_stamp(void) {
+    if (!gamma_active()) return 0;
+    return 1u | (u32)(g_gamecfg.brightness & 0x3FF) << 1 | (u32)(g_gamecfg.contrast & 0x3FF) << 11
+              | (u32)(g_gamecfg.saturation & 0x3FF) << 21;
+}
+
 #define CACHE_BITS 16
 static struct { u32 key; u32 val; } s_cache[1u << CACHE_BITS];
 static i32 s_cached_for[3] = { 0x7FFFFFFF, 0, 0 };
@@ -166,9 +172,28 @@ static void cache_sync(void) {
 }
 
 void gamma_apply_pixels(u32 *px, i32 n) {
-    if (!px || !gamma_active()) return;
+    if (!px || n <= 0 || !gamma_active()) return;
     cache_sync();
-    for (i32 i = 0; i < n; i++) px[i] = correct_one(px[i]);
+    u32 last = px[0], shown = correct_one(last);
+    for (i32 i = 0; i < n; i++) {
+        if (px[i] != last) { last = px[i]; shown = correct_one(last); }
+        px[i] = shown;
+    }
+}
+
+void gamma_apply_changed(u32 *shown, u32 *last, const u32 *front, i32 n) {
+    b8 on = gamma_active();
+    u32 from = 0, to = 0;
+    b8 have = 0;
+    if (on) cache_sync();
+    for (i32 i = 0; i < n; i++) {
+        u32 p = front[i];
+        if (p == last[i]) continue;
+        last[i] = p;
+        if (!on) { shown[i] = p; continue; }
+        if (!have || p != from) { from = p; to = correct_one(p); have = 1; }
+        shown[i] = to;
+    }
 }
 
 void gamma_copy_pixels(u32 *dst, const u32 *src, i32 n) {

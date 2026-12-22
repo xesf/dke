@@ -32,7 +32,8 @@
 | `src/libsys/graphics/image.[ch]` | image struct + loaders (stub) |
 | `src/libsys/audio/audio.[ch]` | audio init/release |
 | `src/libsys/platforms/macos.m` | Cocoa window/event/blit |
-| `src/libsys/platforms/windows.c` | Win32 host (stub) |
+| `src/libsys/platforms/windows.c` | Win32 host (64-bit, 32-bit and Windows 95/98) |
+| `src/libsys/platforms/{linux,android,ios,web,dos,psp,vita}.*` | The other hosts; notes in `platforms/` |
 
 ## Main loop (present)
 

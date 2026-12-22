@@ -129,7 +129,7 @@ void debug_panel_run(void) {
         }
         draw_text_at(font_handle, x0 + 14, y0 + 44 + ROW_COUNT * lh,
                      msg[0] ? msg : "Up/Down choose, Enter/A switch, Esc/B close", 0xFFB0B0B0u);
-        fx_present();
+        fx_show();
         ls_delay(10);
     }
     memcpy(fb, under, (size_t)fw * fh * 4);

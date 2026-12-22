@@ -35,16 +35,29 @@
 #include "lieu_cb.h"
 #include "inventory.h"
 #include "combat.h"
+#include "gamecfg.h"
+#include "scene.h"
+#include "sfx.h"
 
 #include "libsys/graphics/shading.h"   /* i16 cosine_table[] = the asm sine_table (same indexing as actor_move.c) */
 
 /* ------------------------------------------------------------------------
  * Globals the original keeps next to the player (see notes for owners)
  * ------------------------------------------------------------------------ */
-i32 g_control_scheme      = 0;  /* dword_4B7494: 0 = sub_451BF9, 1 = sub_4342C7;
-                                   toggled on the MENUPERS options page
-                                   (sub_43F8C7 @ 0x440308), saved in gamedke.cfg
-                                   (config_load_gamedke_cfg @ 0x45B06F). */
+/* dword_4B7494: 0 = sub_451BF9, 1 = sub_4342C7; toggled on the MENUPERS
+ * options page (sub_43F8C7 @ 0x440308), saved in gamedke.cfg
+ * (config_load_gamedke_cfg @ 0x45B06F). Port: on the gamepad platforms a
+ * new install starts with 1, the attack button alone fighting the nearest
+ * enemy; a saved choice still wins. */
+#if defined(__ANDROID__) || defined(__vita__) || defined(__PSP__) || defined(PLATFORM_IOS)
+i32 g_control_scheme      = 1;
+#else
+i32 g_control_scheme      = 0;
+#endif
+/* Port: the gamepad layer (libsys/pad.c) asks whether the weapon is drawn,
+ * to send the right stick to strikes instead of the pointer. */
+i32 player_in_stance(void) { return g_player_entity && E32(g_player_entity, 0xD60) != 0; }
+
 /* Copies the scripts read: dword_505C50 / 505D68 / 505DD8 / 505DDC are
  * slots of the script state block dword_505C40. */
 #define g_held_weapon_id      (*lieu_state_slot(ST_PLAYER_WEAPON))  /* desc[0x97] */
@@ -211,6 +224,56 @@ static i32 yaw_to(const entity_t *t) {
     if (a >= h) { d = a - h; if (d > 0x8000) d -= 0x10000; }
     if (a <  h) { d = a - h; if (d < -0x8000) d = 0x8000 - (-0x8000 - d); }
     return d;
+}
+
+/* Port: the left stick walking the hero the way it points on screen
+ * (g_gamecfg.stick_move, toggled with L3, libsys/pad.c). sx, sy are the stick,
+ * -1..1 with y down; 0, 0 means released. Returns what the pad presses for
+ * it: 0 nothing, 1 Up (walk), 2 Left, 3 Right (turn on the spot, with its
+ * animation, while the stick is more than 45 degrees off). While walking the
+ * heading is steered here at the walking turn rate (32 BAM/ms).
+ *
+ * The camera axes are kept from the moment the stick is pushed until it is
+ * released or turned by more than 45 degrees, so a camera cut does not
+ * change where the hero is going (the "hold" of fixed-camera games). */
+i32 player_stick_steer(float sx, float sy) {
+    static i32 held;
+    static f64 up[2], right[2];
+    static float hx, hy;
+    static u32 last;
+    static i32 moving;          /* the last call sent Up: the hero walks */
+    entity_t *p = g_player_entity;
+    u32 now = now_ms();
+    u32 dt = last ? now - last : 0;
+    last = now;
+    if (dt > 50) dt = 50;
+    if (!p || (sx == 0 && sy == 0)) { held = 0; moving = 0; return 0; }
+    float len = sqrtf(sx * sx + sy * sy);
+    float ux = sx / len, uy = sy / len;
+    if (!held || ux * hx + uy * hy < 0.7071f) {
+        if (!scene_cam_ground_axes(up, right)) return 1;
+        held = 1; hx = ux; hy = uy;
+    }
+    f64 dx = up[0] * -uy + right[0] * ux, dz = up[1] * -uy + right[1] * ux;
+    i32 target = -(i32)(atan2(dx, dz) * 65536.0 / 6.283185307179586) & 0xFFFF;
+    i32 d = target - body_heading(p);
+    if (d > 0x8000) d -= 0x10000;
+    if (d < -0x8000) d += 0x10000;
+    /* From a standstill a big turn plays the turn-on-the-spot clips; once
+     * walking or running the hero keeps going and curves round instead,
+     * faster the further off the stick points. */
+    if (!moving && d > 0x2000) return 3;
+    if (!moving && d < -0x2000) return 2;
+    moving = 1;
+    i32 step = (i32)dt * (abs(d) > 0x2000 ? 64 : 32);
+    EROOT(p)->rot[2] += d > step ? step : d < -step ? -step : d;   /* unmasked, as turn_tail */
+    return 1;
+}
+
+/* Port: L3 switches the stick between screen-relative and tank movement. */
+void player_stick_toggle(void) {
+    g_gamecfg.stick_move ^= 1;
+    sfx_ui_click(0);
 }
 
 /* sub_45113A @ 0x45113A: auto-face. Turn half-way toward the target when it

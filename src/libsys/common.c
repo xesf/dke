@@ -9,7 +9,7 @@
 // i32 total_memory_used = 0;
 
 
-inline void* memory_alloc(i32 size) {
+void* memory_alloc(i32 size) {
     void* ptr = (void *)malloc(size);
     // total_memory_used += size; // TODO use hash table instead
     // #ifdef MEM_DEBUG
@@ -18,7 +18,7 @@ inline void* memory_alloc(i32 size) {
     return ptr;
 }
 
-inline void* memory_calloc(i32 size) {
+void* memory_calloc(i32 size) {
     void* ptr = (void *)calloc(1, size);
     // total_memory_used += size; // TODO use hash table instead
     // #ifdef MEM_DEBUG
@@ -27,26 +27,26 @@ inline void* memory_calloc(i32 size) {
     return ptr;
 }
 
-inline void memory_free(void* ptr) {
+void memory_free(void* ptr) {
     // total_memory_used += sizeof(ptr); // TODO use hash table instead
     free(ptr);
 }
 
-inline void memory_copy(void* dest, void* src, i32 size) {
+void memory_copy(void* dest, void* src, i32 size) {
     memcpy(dest, src, size);
 }
 
-inline void array_init(array_s *array, i32 capacity) {
+void array_init(array_s *array, i32 capacity) {
     array->data = memory_alloc(capacity);
     array->size = 0;
     array->capacity = capacity;
 };
 
-inline void array_release(array_s *array) {
+void array_release(array_s *array) {
     memory_free(array->data);
 };
 
-inline void array_push(array_s *array, void* item) {
+void array_push(array_s *array, void* item) {
     void *dest = realloc(array->data, array->size + sizeof(item));
     if (dest) {
         array->data = dest;
@@ -54,38 +54,38 @@ inline void array_push(array_s *array, void* item) {
     }
 };
 
-inline i32 abs(i32 value) {
+i32 abs(i32 value) {
     return value < 0 ? -value : value;
 }
 
-inline f32 f32_abs(f32 value) {
+f32 f32_abs(f32 value) {
     return value < 0.0 ? -value : value;
 }
 
-inline void swap(i32 *a, i32 *b) {
+void swap(i32 *a, i32 *b) {
     i32 temp = *b;
     *b = *a;
     *a = temp;
 }
 
-inline void swap_u8(u8 *a, u8 *b) {
+void swap_u8(u8 *a, u8 *b) {
     u8 temp = *b;
     *b = *a;
     *a = temp;
 }
 
-inline f32 min(f32 a, f32 b) {
+f32 min(f32 a, f32 b) {
     return a < b ? a : b;
 }
 
-inline f32 max(f32 a, f32 b) {
+f32 max(f32 a, f32 b) {
     return a > b ? a : b;
 }
 
-inline i32 min_3(i32 a, i32 b, i32 c) {
+i32 min_3(i32 a, i32 b, i32 c) {
     return min(min(a, b), c);
 }
 
-inline i32 max_3(i32 a, i32 b, i32 c) {
+i32 max_3(i32 a, i32 b, i32 c) {
     return max(max(a, b), c);
 }

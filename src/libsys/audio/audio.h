@@ -35,7 +35,7 @@ void ls_audio_stop_stream(audio_t *audio);
 
 /* -----------------------------------------------------------------------
  * Platform backend hooks — implemented in platforms/macos.m (CoreAudio),
- * platforms/linux.c (stub), platforms/windows.c (stub).
+ * platforms/linux.c (ALSA), platforms/windows.c (waveOut).
  * Called from audio.c; must NOT be called directly by game code.
  * ----------------------------------------------------------------------- */
 b8   ls_platform_audio_open(i32 sample_rate, i32 channels, i32 bit_depth);

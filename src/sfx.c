@@ -39,10 +39,9 @@
 #include <string.h>
 #include <ctype.h>
 #include <strings.h>
-#include <pthread.h>
-#include <unistd.h>
 
 #include "libsys/common.h"
+#include "libsys/thread.h"
 #include "libsys/audio/audio.h"
 #include "libsys/audio/wav.h"
 #include "state.h"
@@ -68,7 +67,11 @@ extern state_t *state;
 #define SFX_INST_AMB      1       /* renderer_instance[1] == dword_4FB334 (AMB loop) */
 #define SFX_UI_SLOTS      4       /* menu clicks and the sound-screen test sample */
 #define SFX_VOICES        (SFX_CACHE + 2 + SFX_EV_SLOTS + SFX_UI_SLOTS)
+#ifdef DKE_NO_THREADS
+#define SFX_LEAD_FRAMES   4096    /* ~186 ms: one step per frame has to last until the next */
+#else
 #define SFX_LEAD_FRAMES   2048    /* ~93 ms queued ahead of the device */
+#endif
 #define SFX_MAX_CHUNK     4096
 #define SFX_MIN_CHUNK     256     /* ~12 ms minimum refill */
 #define SFX_PUSH_CHUNK    512     /* ~23 ms per device buffer: the lead spans
@@ -166,16 +169,9 @@ static void mix(i16 *out, u32 frames) {
  * sfx_play() and the movie decoder keep the queue to themselves otherwise. */
 /* All sfx/music state is shared with the mixer thread: every public entry
  * point (sfx_* / music_*) takes this lock; the thread takes it per chunk. */
-static pthread_mutex_t g_audio_mx;
-static pthread_once_t  g_audio_once = PTHREAD_ONCE_INIT;
-static void audio_mx_init(void) {
-    pthread_mutexattr_t a;
-    pthread_mutexattr_init(&a);
-    pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);
-    pthread_mutex_init(&g_audio_mx, &a);
-}
-void audio_lock(void)   { pthread_once(&g_audio_once, audio_mx_init); pthread_mutex_lock(&g_audio_mx); }
-void audio_unlock(void) { pthread_mutex_unlock(&g_audio_mx); }
+static thread_lock_t g_audio_lock = THREAD_LOCK_INIT;
+void audio_lock(void)   { thread_lock(&g_audio_lock); }
+void audio_unlock(void) { thread_unlock(&g_audio_lock); }
 
 /* One mixing step (mixer thread, lock held). Keeps SFX_LEAD_FRAMES queued
  * ahead of the device. When the backend reports its queue, that is the
@@ -213,23 +209,27 @@ static void mixer_pump(u32 now) {
 }
 
 /* The mixer runs on its own thread so a slow frame, a room load or a
- * blocking screen cannot starve the output queue. */
-static void *mixer_thread(void *arg) {
-    (void)arg;
+ * blocking screen cannot starve the output queue. Where there are no threads
+ * (DKE_NO_THREADS: browser, MS-DOS) the platform calls sfx_thread_step from
+ * its event poll and delay. */
+void sfx_thread_step(void) {
+    audio_lock();
+    mixer_pump(0);
+    audio_unlock();
+}
+static void mixer_thread(void) {
     for (;;) {
-        audio_lock();
-        mixer_pump(0);
-        audio_unlock();
-        usleep(6000);
+        sfx_thread_step();
+        thread_sleep_ms(6);
     }
-    return NULL;
 }
 static void mixer_thread_start(void) {
     static b8 started = 0;
     if (started) return;
     started = 1;
-    pthread_t t;
-    if (pthread_create(&t, NULL, mixer_thread, NULL) == 0) pthread_detach(t);
+    audio_lock();                            /* the lock is made before the thread */
+    audio_unlock();
+    thread_start(mixer_thread);
 }
 
 /* ========================================================================
@@ -846,4 +846,12 @@ void sfx_play_anims(const c8 *name) {
     audio_lock();
     sfx_play_anims_impl(name);
     audio_unlock();
+}
+
+b8 sfx_ambience(c8 name[32], i32 pos[3]) {
+    audio_lock();
+    b8 on = g_inst_used[SFX_INST_AMB] && g_amb_name[0];
+    if (on) { memcpy(name, g_amb_name, 32); memcpy(pos, g_amb_pos, sizeof(g_amb_pos)); }
+    audio_unlock();
+    return on;
 }

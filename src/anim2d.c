@@ -308,3 +308,32 @@ void anim2d_release(void) {
     for (i32 i = 0; i < ANIM2D_SLOTS; i++) slot_clear(&g_slots[i]);
     g_named_n = 0;    /* sub_448F4D clears the list per room */
 }
+
+void anim2d_save(u8 *out) {
+    memset(out, 0, ANIM2D_SAVE_BYTES);
+    i32 *st = (i32 *)(void *)(out + 0xC8);
+    for (i32 k = 0; k < 10 && k < g_named_n; k++) {
+        const anim2d_slot_t *s = &g_slots[10 + k];
+        if (!g_named[k][0]) continue;
+        snprintf((c8 *)out + 20 * k, 16, "%s", g_named[k]);
+        out[20 * k + 18] = 0xDE; out[20 * k + 19] = (u8)s->ani.mode;
+        st[k] = s->loop; st[10 + k] = s->enabled; st[20 + k] = s->frame;
+    }
+}
+
+void anim2d_load(i32 level, const u8 *in) {
+    i32 st[30];
+    memcpy(st, in + 0xC8, sizeof(st));
+    for (i32 k = 0; k < 10; k++) {
+        c8 name[16];
+        memcpy(name, in + 20 * k, sizeof(name));
+        name[sizeof(name) - 1] = 0;
+        if (!name[0]) continue;
+        anim2d_load_named(level, k, name);
+        anim2d_slot_t *s = &g_slots[10 + k];
+        if (!s->active) continue;
+        s->loop = st[k]; s->enabled = st[10 + k];
+        s->frame = st[20 + k] >= 0 && st[20 + k] < s->ani.n_frames ? st[20 + k] : 0;
+        s->ani.mode = in[20 * k + 18] == 0xDE ? in[20 * k + 19] : 0;
+    }
+}

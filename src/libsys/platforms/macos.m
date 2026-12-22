@@ -3,6 +3,7 @@
 #include "envfx.h"
 #include <Cocoa/Cocoa.h>
 #include <AudioToolbox/AudioQueue.h>
+#include <GameController/GameController.h>
 #include <mach-o/dyld.h>
 #include <mach/mach_time.h>
 #include <pthread.h>
@@ -11,6 +12,8 @@
 
 #include "../system.h"
 #include "../common.h"
+#include "../pad.h"
+#include "../keys.h"
 #include "../audio/audio.h"
 // #include "platform.h"
 
@@ -167,6 +170,7 @@ static NSAutoreleasePool *pool = NULL;
 /* Ctrl+arrows are Mission Control / Spaces shortcuts on macOS and never reach
  * the game, so X works as a second Ctrl (the attack key). */
 static int s_ctrl_flag, s_x_down;
+static keys_t s_keys;           /* the mouse buttons (keys.h) */
 static void handle_events(system_t *system, i32 type, i32 key) {
     // Letters also set their VK code (actions['A'..'Z'], what process_input_command
     // tests); 'P' = actions[80] is the pause key and the cheat words typed on the
@@ -277,9 +281,9 @@ static void handle_events(system_t *system, i32 type, i32 key) {
         case 0x31:
             system->actions[32] = type;
             break;
-        // F12 (keyCode 111) → actions[111] for screenshot
+        // F12 (keyCode 111) → actions[44] (VK_SNAPSHOT: screenshot.c)
         case 0x6F:
-            system->actions[111] = type;
+            system->actions[44] = type;
             break;
         // [ (keyCode 0x21) → actions[91] : manual camera prev (debug)
         case 0x21:
@@ -394,33 +398,32 @@ static void handle_mouse_events(system_t *system, i32 type, i32 x, i32 y) {
     NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
     system->motion_x = (i32)point.x;
     system->motion_y = system->height - (i32)point.y;
-    /* Edge = 2 (pressed this frame); ls_update_events downgrades to 1 next tick. */
-    system->mouse_left = 2;
+    keys_mouse(system, &s_keys, 0, 1);      /* 2 this frame, then 1 */
 }
 
 - (void)mouseUp:(NSEvent *)event {
     (void)event;
-    system->mouse_left = 0;
+    keys_mouse(system, &s_keys, 0, 0);
 }
 
 - (void)rightMouseDown:(NSEvent *)event {
     (void)event;
-    system->mouse_right = 2;
+    keys_mouse(system, &s_keys, 1, 1);
 }
 
 - (void)rightMouseUp:(NSEvent *)event {
     (void)event;
-    system->mouse_right = 0;
+    keys_mouse(system, &s_keys, 1, 0);
 }
 
 - (void)otherMouseDown:(NSEvent *)event {
     (void)event;
-    system->mouse_middle = 2;
+    keys_mouse(system, &s_keys, 2, 1);
 }
 
 - (void)otherMouseUp:(NSEvent *)event {
     (void)event;
-    system->mouse_middle = 0;
+    keys_mouse(system, &s_keys, 2, 0);
 }
 
 - (void)scrollWheel:(NSEvent *)event {
@@ -539,12 +542,45 @@ i32 ls_init_instance(system_t *system, i32 width, i32 height, i32 bpp) {
     return TRUE;
 }
 
+/* The first gamepad macOS knows (GameController framework, any MFi, Xbox,
+ * PlayStation or Switch Pro pad), read once a frame into the shared layout
+ * (libsys/pad.c). With none, an empty pad releases what a pad held. */
+static void pad_poll(system_t *system) {
+    pad_t p;
+    memset(&p, 0, sizeof(p));
+    GCController *c = [[GCController controllers] firstObject];
+    GCExtendedGamepad *g = c ? [c extendedGamepad] : nil;
+    if (g) {
+        p.b[PAD_SOUTH] = g.buttonA.pressed;
+        p.b[PAD_EAST]  = g.buttonB.pressed;
+        p.b[PAD_WEST]  = g.buttonX.pressed;
+        p.b[PAD_NORTH] = g.buttonY.pressed;
+        p.b[PAD_L1]    = g.leftShoulder.pressed;
+        p.b[PAD_R1]    = g.rightShoulder.pressed;
+        p.b[PAD_L2]    = g.leftTrigger.value > 0.5f;
+        p.b[PAD_R2]    = g.rightTrigger.value > 0.5f;
+        if (@available(macOS 10.14.1, *)) {
+            p.b[PAD_L3] = g.leftThumbstickButton.pressed;
+            p.b[PAD_R3] = g.rightThumbstickButton.pressed;
+        }
+        if (@available(macOS 10.15, *)) {
+            p.b[PAD_START]  = g.buttonMenu.pressed;
+            p.b[PAD_SELECT] = g.buttonOptions.pressed;
+        }
+        p.b[PAD_UP]    = g.dpad.up.pressed;
+        p.b[PAD_DOWN]  = g.dpad.down.pressed;
+        p.b[PAD_LEFT]  = g.dpad.left.pressed;
+        p.b[PAD_RIGHT] = g.dpad.right.pressed;
+        p.lx = g.leftThumbstick.xAxis.value;
+        p.ly = -g.leftThumbstick.yAxis.value;      /* up is +1 here */
+        p.rx = g.rightThumbstick.xAxis.value;
+        p.ry = -g.rightThumbstick.yAxis.value;
+    }
+    pad_update(system, &p, ls_tick());
+}
+
 void ls_update_events(system_t *system) {
-    /* Downgrade pressed-edge (2) → held (1) so consumers can distinguish
-     * a click frame from subsequent held frames. */
-    if (system->mouse_left   == 2) system->mouse_left   = 1;
-    if (system->mouse_right  == 2) system->mouse_right  = 1;
-    if (system->mouse_middle == 2) system->mouse_middle = 1;
+    keys_frame(system, &s_keys);
 
     NSEvent* ev;
     do {
@@ -556,6 +592,7 @@ void ls_update_events(system_t *system) {
             [NSApp sendEvent: ev];
         }
     } while (ev);
+    pad_poll(system);
     [pool drain];
     pool = [[NSAutoreleasePool alloc] init];
 }
