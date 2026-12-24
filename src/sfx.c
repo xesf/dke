@@ -48,6 +48,7 @@
 #include "entity.h"
 #include "can.h"
 #include "actor.h"
+#include "dialogue.h"
 #include "world.h"
 #include "libsys/file_system.h"
 
@@ -441,9 +442,12 @@ static u32 sfx_voice_play_impl(const entity_t *e, const c8 *name_in, i32 x, i32 
             }
         /* HDD layout: DIALOG>LCO>%s.WAV (+ "R"-prefixed reverb take when the
          * level has reverb) for "?C..." names, else DIALOG>%.3s>%s.WAV.
-         * The port's dialog tree is <root>/dialog/Lnn/<code>.WAV. */
-        snprintf(path, sizeof(path), "%s/dialog/%.3s/%s.WAV", g_root, name, name);
+         * The port's dialog tree is <root>/dialog/Lnn/<code>.WAV; the
+         * voices of another language are in <root>/dialog/<language>/. */
         if (!g_gamecfg.voices) return 0;              /* byte_4B60B0 off: text only */
+        snprintf(path, sizeof(path), "%s/dialog/%s/%.3s/%s.WAV", g_root,
+                 dlg_lang_code(state ? state->language_id : 2), name, name);
+        if (!ls_exists(path)) snprintf(path, sizeof(path), "%s/dialog/%.3s/%s.WAV", g_root, name, name);
         if (!ls_exists(path) || !inst_load(SFX_INST_VOICE, path)) return 0;
         g_inst_dialog = 1;
         voice_play(VI_INST(SFX_INST_VOICE), &g_inst[SFX_INST_VOICE], 0, 1);

@@ -49,6 +49,7 @@
 
 #include "menu/screens.h"
 #include "state.h"
+#include "language.h"
 #include "actor.h"
 #include "game_init.h"
 #include "dialogue.h"
@@ -112,9 +113,14 @@ void menu_dial_log(const c8 *code, i32 speaker) {
 
 static c8 *g_db[100];
 static i32 g_db_len[100];
+static i32 g_db_lang = -1;      /* g_language_version when they were read */
 
 static const c8 *db_get(i32 lvl, i32 *len) {
     if (lvl < 0 || lvl >= 100 || !state || !state->game_path) return NULL;
+    if (g_db_lang != g_language_version) {
+        for (i32 i = 0; i < 100; i++) { free(g_db[i]); g_db[i] = NULL; }
+        g_db_lang = g_language_version;
+    }
     if (!g_db[lvl]) {
         c8 p[512];
         snprintf(p, sizeof(p), "%s/datas/dialogue/%s/NWDIAL%02d.TXT", state->game_path,

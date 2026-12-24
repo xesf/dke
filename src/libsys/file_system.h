@@ -6,6 +6,10 @@ const c8* ls_get_base_path();
 bool ls_exists(const char* path);
 i32 ls_get_filesize(const char* path);
 
+/* Port: while `dir` is set, ls_open (reading) and ls_exists take a file of
+ * the game folder `base` from there when it has it. NULL turns it off. */
+void ls_set_overlay(const c8 *base, const c8 *dir);
+
 FILE* ls_open(const char* path, const char* mode);
 void ls_close(FILE* file);
 void ls_seek(FILE* file, i32 offset, i32 origin);

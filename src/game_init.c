@@ -1053,6 +1053,8 @@ static void game_finalize(void) {
     sub_415FB0("DATAS>MENUS>FONTE11", g_unk_4CFE40);
 }
 
+void game_init_reload_font(void) { game_finalize(); }
+
 /* -------------------------------------------------------------------------
  * 0046BEEB — game-side bootstrap
  * ---------------------------------------------------------------------- */

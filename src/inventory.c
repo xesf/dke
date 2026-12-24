@@ -26,6 +26,7 @@
 #include "libsys/graphics/graphic.h"
 #include "libsys/graphics/font.h"
 #include "state.h"
+#include "language.h"
 #include "actor.h"
 #include "object.h"
 #include "model.h"
@@ -1254,13 +1255,32 @@ static void inv_text_rec(const c8 *txt, i32 n, c8 *out, i32 cap) {
     }
 }
 
-/* The dialogue language code (FR GB US DE IT SP JP); GB ships as US. */
+/* The dialogue language code (FR GB US DE IT SP JP). language_init only
+ * picks GB when it has a folder (a fan translation). */
 static const c8 *inv_lang_dir(void) {
-    const c8 *c = dlg_lang_code(state ? state->language_id : 2);
-    return strcmp(c, "GB") == 0 ? "US" : c;
+    return dlg_lang_code(state ? state->language_id : 2);
+}
+
+static void inv_free_bmap(bmap_t **b) {
+    if (!*b) return;
+    if ((*b)->owns_buffer && (*b)->pixels) free((*b)->pixels);
+    if ((*b)->owns_palette && (*b)->palette) free((*b)->palette);
+    free(*b);
+    *b = NULL;
 }
 
 static void inv_load_resources(void) {
+    static i32 lang = -1;
+    if (lang != g_language_version) {                   /* changed in the sound menu */
+        lang = g_language_version;
+        inv_free_bmap(&g_bg[0]);
+        inv_free_bmap(&g_bg[1]);
+        inv_free_bmap(&g_over);
+        inv_free_bmap(&g_atlas);
+        free(g_names_txt);
+        free(g_descr_txt);
+        g_names_txt = g_descr_txt = NULL;
+    }
     if (!g_bg[0]) g_bg[0] = game_init_load_cursor("DATAS>GLOBAL>IMAGES>INVENT11.CIF");
     if (!g_bg[1]) g_bg[1] = game_init_load_cursor("DATAS>GLOBAL>IMAGES>INVENT12.CIF");
     if (!g_over)  g_over  = game_init_load_cursor("DATAS>GLOBAL>IMAGES>INVENT10.CIF");

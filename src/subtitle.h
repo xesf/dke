@@ -26,4 +26,8 @@ i32 subtitle_draw(u32 *fb, i32 fb_w, i32 fb_h, const c8 *text, i32 kind,
  * is not loaded. */
 i32 subtitle_draw_movie(u32 *fb, i32 fb_w, i32 fb_h, const c8 *text, i32 y);
 
+/* Port: one line centred on x = cx, in a flat 0xBBGGRR colour. Returns its
+ * width, 0 when the font is not loaded. */
+i32 subtitle_draw_label(u32 *fb, i32 fb_w, i32 fb_h, const c8 *text, i32 cx, i32 y, u32 bgr);
+
 #endif

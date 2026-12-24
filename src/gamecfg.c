@@ -8,6 +8,8 @@
  *   +0x20 i32 reverse stereo (byte_4B60A8)              +0x24 i32 voices (byte_4B60B0)
  *   +0x28 u8[8] movies seen (byte_507350)               +0x30 i32 movie size (dword_4B4770)
  *   +0x34 i32 control scheme (dword_4B7494)
+ *   port: +0x38 i32 stick_move                          +0x3C i32 language (-1 = none picked)
+ *   port: +0x40 c8[32] translation (language.h)
  * The loader keeps the current value of any field the file is too short for.
  */
 
@@ -26,7 +28,7 @@ extern state_t *state;
 extern i32 g_control_scheme;            /* dword_4B7494, combat_player.c */
 
 gamecfg_t g_gamecfg = { .subtitles = 1, .voices = 1, .movie_size = 0x280,
-                         .shadows = 4 };   /* dword_4B7240 = 4 in the exe data */
+                         .shadows = 4, .language = -1 };   /* dword_4B7240 = 4 in the exe data */
 
 static void gamecfg_path(c8 *out, i32 cap) {
     snprintf(out, (size_t)cap, "%s/DKEGAME.CFG", state && state->game_path ? state->game_path : ".");
@@ -61,6 +63,9 @@ void gamecfg_load(void) {
     if (rd(f, &v)) c->movie_size = (v == 0 || v > 0x280) ? 0x280 : v;
     if (rd(f, &v)) g_control_scheme = v;
     if (rd(f, &v)) c->stick_move = v != 0;
+    if (rd(f, &v)) c->language = v;
+    if (fread(c->translation, sizeof(c->translation), 1, f) != 1) c->translation[0] = 0;
+    c->translation[sizeof(c->translation) - 1] = 0;
     fclose(f);
     print("gamecfg: loaded %s (music %d, sfx %d, colour %d/%d/%d)\n", path, g_music_option, sfx_get_master(), c->brightness, c->contrast, c->saturation);
 }
@@ -80,5 +85,7 @@ void gamecfg_save(void) {
     fwrite(&c->movie_size, 4, 1, f);
     fwrite(&g_control_scheme, 4, 1, f);
     fwrite(&c->stick_move, 4, 1, f);          /* port */
+    fwrite(&c->language, 4, 1, f);            /* port */
+    fwrite(c->translation, sizeof(c->translation), 1, f);
     fclose(f);
 }

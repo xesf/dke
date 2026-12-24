@@ -97,6 +97,7 @@ extern i32 target_y_position;
  * On failure logs a warning and installs the embedded CP437 fallback.
  * Always returns true so callers succeed.
  */
+void init_font_reload(void);   /* port: SYSFONT again, after a change of language */
 b8 init_font_system(void);
 
 /*

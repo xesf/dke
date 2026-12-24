@@ -17,6 +17,7 @@
 #include "libsys/file_system.h"
 #include "libsys/audio/wav.h"
 #include "dialogue.h"
+#include "language.h"
 #include "sfx.h"
 #include "actor.h"
 #include "entity.h"
@@ -29,6 +30,7 @@
 static c8   g_buf[DLG_BUF];
 static i32  g_buf_len = 0;
 static i32  g_loaded_lvl = -1;
+static i32  g_loaded_lang = -1;       /* g_language_version */
 static c8   g_active[256];
 static i32  g_kind = SUBTITLE_HERO;   /* dword_4B2AB4: speaker kind, text colour */
 static u32  g_start_ms    = 0;   /* world_timer @ line start              */
@@ -51,7 +53,7 @@ static i32 read_whole(const c8 *host, c8 *dst, i32 max) {
 }
 
 static void dlg_load(i32 lvl, const c8 *root, const c8 *lang) {
-    if (lvl == g_loaded_lvl) return;
+    if (lvl == g_loaded_lvl && g_loaded_lang == g_language_version) return;
     c8 p[512];
     g_buf_len = 0;
     snprintf(p, sizeof(p), "%s/datas/dialogue/%s/COMMON.TXT", root, lang);
@@ -60,6 +62,7 @@ static void dlg_load(i32 lvl, const c8 *root, const c8 *lang) {
     g_buf_len += read_whole(p, g_buf + g_buf_len, DLG_BUF - 1 - g_buf_len);
     g_buf[g_buf_len] = '\0';
     g_loaded_lvl = lvl;
+    g_loaded_lang = g_language_version;
     print("dlg: loaded dialogue DB for L%02d (%d bytes)\n", lvl, g_buf_len);
 }
 

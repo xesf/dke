@@ -5,7 +5,6 @@
 #include "libsys/graphics/graphic.h"
 #include "libsys/audio/audio.h"
 
-#include "game_detection.h"
 
 typedef struct {
     u8 *ls_mem_buffer;
@@ -37,7 +36,6 @@ typedef struct {
 } game_t;
 
 typedef struct {
-    game_type_e game_type;
     b8 ls_debug_enabled;
     b8 ls_master_enabled;   /* LIBSYS.Master — mirrors dword_55C768 source flag */
     b8 ls_info_enabled;     /* LIBSYS.Info   — mirrors dword_55C760 source flag */

@@ -122,3 +122,17 @@ i32 subtitle_draw_movie(u32 *fb, i32 fb_w, i32 fb_h, const c8 *text, i32 y) {
     }
     return 1;
 }
+
+i32 subtitle_draw_label(u32 *fb, i32 fb_w, i32 fb_h, const c8 *text, i32 cx, i32 y, u32 bgr) {
+    const i32 *g = game_init_font_glyphs();
+    if (!fb || !text || glyph_w(g, 'A') <= 0) return 0;
+    const u8 pal[3] = { (u8)bgr, (u8)(bgr >> 8), (u8)(bgr >> 16) };
+    i32 w = 0;
+    for (const u8 *p = (const u8 *)text; *p; p++) w += glyph_w(g, *p);
+    i32 x = cx - w / 2;
+    for (const u8 *p = (const u8 *)text; *p; p++) {
+        draw_glyph(fb, fb_w, fb_h, *p, x, y, 0, pal, NULL);
+        x += glyph_w(g, *p);
+    }
+    return w;
+}

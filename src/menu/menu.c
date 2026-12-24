@@ -5,6 +5,7 @@
 
 #include "menu/menu.h"
 #include "state.h"
+#include "language.h"
 #include "actor.h"
 #include "game_init.h"
 #include "scene.h"
@@ -358,6 +359,67 @@ static void menu_screenshot(system_t *sys) {
  * Public API
  * ------------------------------------------------------------------------- */
 
+static void menu_free_bmap(bmap_t **b) {
+    if (!*b) return;
+    if ((*b)->owns_buffer && (*b)->pixels) free((*b)->pixels);
+    if ((*b)->owns_palette && (*b)->palette) free((*b)->palette);
+    free(*b);
+    *b = NULL;
+}
+
+/* The pictures with words in them, in the current language. */
+static void menu_load_language(menu_t *menu) {
+    /* GENICO_<language_id>.CIF — single hover-icon sprite sheet.
+     * Asm: image_load_compressed(sprintf("DATAS>MENUS>GENICO_%01d.GIF", language_id)).
+     * NOT animation frames — GENICO_0..6.CIF are language variants (0..6).
+     * Icons for each menu button are sub-rects within the single sheet
+     * (see MAIN_MENU_ITEMS.src_x/src_y). */
+    menu->genico_bmap = NULL;
+    {
+        i32 lang = state ? state->language_id : 2;
+        c8 gpath[64];
+        snprintf(gpath, sizeof(gpath), "DATAS>MENUS>GENICO_%d.GIF", lang);
+        bmap_t *gb = game_init_load_cursor(gpath);
+        if (gb) {
+            menu->genico_bmap = gb;
+            print("menu: GENICO loaded GENICO_%d.CIF -> %dx%d\n",
+                  lang, (i32)gb->width, gb->height);
+        } else {
+            print("menu: GENICO_%d.CIF load failed — hover icon disabled\n", lang);
+        }
+    }
+
+    /* ---- Pass 3 refinement: load language-specific menu overlay sprite ----
+     *
+     * Asm: image_load_compressed("DATAS>MENUS>MENU_%01d.CIF") → var_4C78.
+     * Gracefully skip on failure — falls back to text overlay.
+     */
+    menu->overlay_bmap = NULL;
+    {
+        i32 lang = state ? state->language_id : 2;
+        c8 ovpath[64];
+        snprintf(ovpath, sizeof(ovpath), "DATAS>MENUS>MENU_%d.GIF", lang);
+        bmap_t *ob = game_init_load_cursor(ovpath);
+        if (ob) {
+            menu->overlay_bmap = ob;
+            print("menu: overlay loaded MENU_%d.CIF -> %dx%d\n",
+                  lang, (i32)ob->width, ob->height);
+
+            /* sub_4374B0: find each row's colour-0 seam for the reveal and
+             * make the sprite opaque past it, so the steady-state blit
+             * covers MENUGEN completely. */
+            if (ob->pixels && ob->width > 0 && ob->height > 0) {
+                fade_scan_offsets(ob, g_wipe_off, &g_wipe_lo, &g_wipe_hi);
+                g_intro_on = 1;
+                g_intro_ready = 1;
+                g_intro_t0 = 0;
+            }
+        } else {
+            print("menu: overlay MENU_%d.CIF load failed — using text fallback\n", lang);
+        }
+    }
+}
+
 // 00437EB7 (init phase)
 void menu_init(menu_t *menu) {
     menu->state           = MENU_STATE_MAIN;
@@ -394,57 +456,7 @@ void menu_init(menu_t *menu) {
         }
     }
 
-    /* GENICO_<language_id>.CIF — single hover-icon sprite sheet.
-     * Asm: image_load_compressed(sprintf("DATAS>MENUS>GENICO_%01d.GIF", language_id)).
-     * NOT animation frames — GENICO_0..6.CIF are language variants (0..6).
-     * Icons for each menu button are sub-rects within the single sheet
-     * (see MAIN_MENU_ITEMS.src_x/src_y). */
-    menu->genico_bmap = NULL;
-    {
-        i32 lang = (state && state->language_id > 0) ? state->language_id : 1;
-        c8 gpath[64];
-        snprintf(gpath, sizeof(gpath), "DATAS>MENUS>GENICO_%d.GIF", lang);
-        bmap_t *gb = game_init_load_cursor(gpath);
-        if (gb) {
-            menu->genico_bmap = gb;
-            print("menu: GENICO loaded GENICO_%d.CIF -> %dx%d\n",
-                  lang, (i32)gb->width, gb->height);
-        } else {
-            print("menu: GENICO_%d.CIF load failed — hover icon disabled\n", lang);
-        }
-    }
-
-    /* ---- Pass 3 refinement: load language-specific menu overlay sprite ----
-     *
-     * Asm: image_load_compressed("DATAS>MENUS>MENU_%01d.CIF") → var_4C78.
-     * Language id from state->language_id (0 = default/French, 1 = English UK).
-     * Default to 1 if language_id is 0 so we get a real sprite.
-     * Gracefully skip on failure — falls back to text overlay.
-     */
-    menu->overlay_bmap = NULL;
-    {
-        i32 lang = (state && state->language_id > 0) ? state->language_id : 1;
-        c8 ovpath[64];
-        snprintf(ovpath, sizeof(ovpath), "DATAS>MENUS>MENU_%d.GIF", lang);
-        bmap_t *ob = game_init_load_cursor(ovpath);
-        if (ob) {
-            menu->overlay_bmap = ob;
-            print("menu: overlay loaded MENU_%d.CIF -> %dx%d\n",
-                  lang, (i32)ob->width, ob->height);
-
-            /* sub_4374B0: find each row's colour-0 seam for the reveal and
-             * make the sprite opaque past it, so the steady-state blit
-             * covers MENUGEN completely. */
-            if (ob->pixels && ob->width > 0 && ob->height > 0) {
-                fade_scan_offsets(ob, g_wipe_off, &g_wipe_lo, &g_wipe_hi);
-                g_intro_on = 1;
-                g_intro_ready = 1;
-                g_intro_t0 = 0;
-            }
-        } else {
-            print("menu: overlay MENU_%d.CIF load failed — using text fallback\n", lang);
-        }
-    }
+    menu_load_language(menu);
 
     print("menu: init state=MAIN hovered=%d backdrop_bmap=%p palette=%p\n",
           menu->hovered_item,
@@ -469,31 +481,9 @@ void menu_release(void) {
  */
 static void menu_release_cursors(menu_t *menu) {
     if (!menu) return;
-    if (menu->cursor_bmap) {
-        if (menu->cursor_bmap->owns_buffer && menu->cursor_bmap->pixels)
-            free(menu->cursor_bmap->pixels);
-        if (menu->cursor_bmap->owns_palette && menu->cursor_bmap->palette)
-            free(menu->cursor_bmap->palette);
-        free(menu->cursor_bmap);
-        menu->cursor_bmap = NULL;
-    }
-    if (menu->genico_bmap) {
-        if (menu->genico_bmap->owns_buffer && menu->genico_bmap->pixels)
-            free(menu->genico_bmap->pixels);
-        if (menu->genico_bmap->owns_palette && menu->genico_bmap->palette)
-            free(menu->genico_bmap->palette);
-        free(menu->genico_bmap);
-        menu->genico_bmap = NULL;
-    }
-    /* Free overlay sprite (pass 3 refinement) */
-    if (menu->overlay_bmap) {
-        if (menu->overlay_bmap->owns_buffer && menu->overlay_bmap->pixels)
-            free(menu->overlay_bmap->pixels);
-        if (menu->overlay_bmap->owns_palette && menu->overlay_bmap->palette)
-            free(menu->overlay_bmap->palette);
-        free(menu->overlay_bmap);
-        menu->overlay_bmap = NULL;
-    }
+    menu_free_bmap(&menu->cursor_bmap);
+    menu_free_bmap(&menu->genico_bmap);
+    menu_free_bmap(&menu->overlay_bmap);
 }
 
 /* sub_43A63D(1, -1): New Game drops the level being played
@@ -707,7 +697,18 @@ void menu_render(menu_t *menu, system_t *sys) {
             if (menu_files_run()) { menu->state = MENU_STATE_LOADING; menu->game_running = 1; }
             break;
         case MENU_ACTION_PERSOS:    menu_persos_run(); break;
-        case MENU_ACTION_SOUND:     menu_sound_run();  break;
+        case MENU_ACTION_SOUND: {
+            i32 lang = g_language_version;
+            menu_sound_run();
+            if (g_language_version != lang) {       /* port: picked there */
+                menu_free_bmap(&menu->genico_bmap);
+                menu_free_bmap(&menu->overlay_bmap);
+                menu_free_bmap(&g_diab_bmap);
+                menu_load_language(menu);
+                g_intro_on = 0;                     /* no reveal: it is a return to the menu */
+            }
+            break;
+        }
         case MENU_ACTION_CINEMA:    menu_cine_run();   break;
         case MENU_ACTION_DIALOGUES: menu_dial_run();   break;
         default: break;
@@ -773,7 +774,7 @@ void menu_render(menu_t *menu, system_t *sys) {
     if (menu->quit_box) {
         for (i32 i = 0; i < fb_w * fb_h; i++) fb[i] = 0xFF000000u | ((fb[i] >> 1) & 0x7F7F7F);
         if (!g_diab_bmap) {
-            i32 lang = (state && state->language_id > 0) ? state->language_id : 1;
+            i32 lang = state ? state->language_id : 2;
             c8 path[64];
             snprintf(path, sizeof(path), "DATAS>MENUS>DIAB_%d.GIF", lang);
             g_diab_bmap = game_init_load_cursor(path);

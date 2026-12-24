@@ -17,8 +17,25 @@ const c8* ls_get_base_path() {
 #endif
 }
 
+static c8 s_base[400], s_overlay[400];
+
+void ls_set_overlay(const c8 *base, const c8 *dir) {
+    snprintf(s_base, sizeof(s_base), "%s", base ? base : "");
+    snprintf(s_overlay, sizeof(s_overlay), "%s", base && dir ? dir : "");
+}
+
+static const c8 *overlaid(const c8 *path, c8 *buf, size_t cap) {
+    size_t n = strlen(s_base);
+    struct stat st;
+    if (!s_overlay[0] || strncmp(path, s_base, n) || path[n] != '/') return path;
+    if (snprintf(buf, cap, "%s%s", s_overlay, path + n) >= (i32)cap) return path;
+    return stat(buf, &st) == 0 ? buf : path;
+}
+
 bool ls_exists(const c8* path) {
     struct stat buffer;
+    c8 over[768];
+    path = overlaid(path, over, sizeof(over));
     return (stat(path, &buffer) == 0);
 }
 
@@ -29,6 +46,8 @@ i32 ls_get_filesize(const c8* path) {
 }
 
 FILE* ls_open(const c8* path, const c8* mode) {
+    c8 over[768];
+    if (mode[0] == 'r') path = overlaid(path, over, sizeof(over));
     return fopen(path, mode);
 }
 

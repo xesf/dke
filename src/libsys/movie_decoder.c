@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "common.h"
+#include "file_system.h"
 #include "movie_decoder.h"
 
 /* -------------------------------------------------------------------------
@@ -443,7 +444,7 @@ b8 crh_open(crh_reader_t *r, const c8 *path) {
     init_rev_table();
     memset(r, 0, sizeof(*r));
 
-    r->fp = fopen(path, "rb");
+    r->fp = ls_open(path, "rb");
     if (!r->fp) {
         printf("crh_open: cannot open %s\n", path);
         return false;

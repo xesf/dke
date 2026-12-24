@@ -33,6 +33,7 @@ typedef struct {
 const creature_entry_t *game_init_get_creature(i32 id);
 u8   game_init_get_ability(i32 creature_id, i32 slot);
 u8  *game_init_ability_bytes(void);
+void game_init_reload_font(void);         /* port: FONTE11 again, after a change of language */
 const i32 *game_init_font_glyphs(void);   /* dword_4CFE44: x, y, width per character */
 const u16 *game_init_font_mask(void);     /* word_4D0A40: 19 row masks per character */   /* byte_4DCCC0 (0xD2 bytes), save game */
 void game_init_set_ability(i32 creature_id, i32 slot, u8 mask_clear, u8 mask_set);

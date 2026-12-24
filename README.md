@@ -64,6 +64,26 @@ You need the files of your own copy of Dark Earth. The engine does not include t
 
 On macOS, Windows and Linux, put the executable in the folder of the installed game, the one that holds `DATAS`, and run it. When you build from source, put the contents of that folder in `bin/game` and use `make run`. The other platforms' notes say where the files go.
 
+## Language
+
+The sound screen of the menu has the language under the subtitles button: click it, or use Left and Right. It lists the languages whose texts are in your game folder (`DATAS/DIALOGUE`), and the choice is kept in `DKEGAME.CFG`. It changes the subtitles, the item names and the menu pictures. The voices change too when the folder has them (`DIALOG/FR`, for example); otherwise the ones in `DIALOG` play.
+
+Until you choose one, the game uses the language it was installed in (the `DIALOG/US.CHK` file, or `FR.CHK` and so on), then the `Language` line of `DKE.CFG` (0 French, 2 English, 3 German, 4 Italian, 5 Spanish, 6 Japanese), then English.
+
+### Fan translations
+
+Put each translation in its own folder inside `LANG`, next to `DATAS`, with its files laid out as they were released:
+
+```
+DATAS/                      the game's own files
+LANG/polish/DATAS/DIALOGUE/US/...
+LANG/russian/DATAS/DIALOGUE/US/...
+```
+
+Each one is then a choice in the list, and the game's own languages stay as they are. While a translation is chosen, the game reads its files first, including the font, pictures and voices it brings, and its own files for the rest. The Czech, Polish, Portuguese and Russian translations are recognised and listed under their own names; any other is listed under the name of its folder (up to 31 characters).
+
+A translation copied over the `US` or `GB` files, as the original game needs, also works.
+
 ## Controls
 
 | Key | Gamepad | Use |
@@ -96,11 +116,12 @@ The handhelds have fewer buttons: see the notes for [Android](platforms/android/
 The panel opens with `` ` `` (backquote) or Select + Start, and pauses the game. It can:
 
 - show the floor and obstacles, the script zones, the collision circles, the script state (room, hero, zone, keys, queued actions) and the story checklist
+- show the frames per second, in the game and the main menu
 - hide shadows, textures, depth occlusion or objects
 - fix the camera, or free the hero from script locks
 - give every item, or go to any room
 
-Some switches can also start on, from environment variables: `DKE_ZONEDBG` (floor and names), `DKE_CHECKLIST`, `DKE_NOSHADOW`, `DKE_NOTEX`, `DKE_NOZ`, `DKE_NOOBJ`, `DKE_NOAUTOCAM` and `DKE_UNLOCK`.
+Some switches can also start on, from environment variables: `DKE_ZONEDBG` (floor and names), `DKE_CHECKLIST`, `DKE_FPS`, `DKE_NOSHADOW`, `DKE_NOTEX`, `DKE_NOZ`, `DKE_NOOBJ`, `DKE_NOAUTOCAM` and `DKE_UNLOCK`.
 
 ## Compiling
 

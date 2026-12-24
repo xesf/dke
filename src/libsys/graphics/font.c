@@ -433,6 +433,18 @@ b8 init_font_system(void) {
     return true;
 }
 
+void init_font_reload(void) {
+    font_t f;
+    memset(&f, 0, sizeof(f));
+    if (!font_file_handle) return;
+    init_font(&f, "SYSFONT");
+    if (f.use_fallback || font_file_handle->use_fallback) return;   /* tables that are not ours to free */
+    memory_free(font_file_handle->glyph_entries);
+    memory_free(font_file_handle->atlas_pixels);
+    memory_free(font_file_handle->palette);
+    *font_file_handle = f;
+}
+
 /* =========================================================================
  * set_position_coordinates  (addr ~405DC7)
  *

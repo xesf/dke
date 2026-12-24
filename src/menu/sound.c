@@ -13,10 +13,12 @@
  *   5  voices toggle        (0x16F,0xE6)  48x47   src (53,52)   byte_4B60B0
  *   6  music slider         (0x1AD,0x64)  100x32  dword_4B60B4 (sub_48DFB0)
  *   7  effects slider       (0x1AC,0xB3)  32x100  dword_4B60B8 (sub_44D5BA)
+ *   8  language (port)      under the subtitles button; a click on its left
+ *                           part goes back, elsewhere on to the next one
  *
- * Keys: Up / Down walk the six buttons (the pointer jumps to the centre of
+ * Keys: Up / Down walk the buttons (the pointer jumps to the centre of
  * the chosen one), Enter presses it, Left / Right change the volume of the
- * icon under the pointer, Esc or the right button leaves.
+ * icon under the pointer or the language, Esc or the right button leaves.
  */
 
 #include <math.h>
@@ -30,6 +32,8 @@
 #include "music.h"
 #include "sfx.h"
 #include "gamecfg.h"
+#include "language.h"
+#include "subtitle.h"
 #include "gamma.h"
 #include "screen_fx.h"
 #include "libsys/common.h"
@@ -42,7 +46,10 @@ typedef struct {
     i32 dx, dy;             /* +10, +14: hit box and draw position */
 } snd_btn_t;
 
-static const snd_btn_t BTN[8] = {
+#define BTN_COUNT 9
+#define BTN_LANG  8
+
+static const snd_btn_t BTN[BTN_COUNT] = {
     { 0x35, 0x64, 0x37, 0x38, 0x1C4, 0x19D },   /* exit */
     { 0x00, 0x00, 0x32, 0x31, 0x213, 0x047 },   /* music icon */
     { 0x00, 0x3C, 0x31, 0x30, 0x213, 0x096 },   /* effects icon */
@@ -51,6 +58,7 @@ static const snd_btn_t BTN[8] = {
     { 0x35, 0x34, 0x30, 0x2F, 0x16F, 0x0E6 },   /* byte_4B60B0 */
     { 0x00, 0x33, 0x64, 0x20, 0x1AD, 0x064 },   /* music slider */
     { 0x00, 0x33, 0x64, 0x20, 0x1AC, 0x0B3 },   /* effects slider */
+    { 0x00, 0x00, 0x78, 0x18, 0x1F4, 0x11F },   /* language: a line of text */
 };
 
 /* Values that outlive the screen (dword_4B60B4 is g_music_option). */
@@ -85,9 +93,19 @@ static void blit_sub(u32 *fb, i32 fw, i32 fh, const bmap_t *src, const u8 *pal,
     }
 }
 
+/* Port: a small triangle with its tip at (x, y), opening towards d. Drawn,
+ * as the font of a translation can have a letter in the place of '<'. */
+static void draw_arrow(u32 *fb, i32 fw, i32 fh, i32 x, i32 y, i32 d, u32 bgr) {
+    for (i32 c = 0; c < 6; c++)
+        for (i32 r = -c; r <= c; r++) {
+            i32 px = x + c * d, py = y + r;
+            if (px >= 0 && px < fw && py >= 0 && py < fh) fb[py * fw + px] = 0xFF000000u | bgr;
+        }
+}
+
 /* sub_43F7BD: strict inside test, returns index + 1 or 0. */
 static i32 hit_test(i32 mx, i32 my) {
-    for (i32 i = 0; i < 8; i++)
+    for (i32 i = 0; i < BTN_COUNT; i++)
         if (BTN[i].dx < mx && BTN[i].dx + BTN[i].w > mx &&
             BTN[i].dy < my && BTN[i].dy + BTN[i].h > my) return i + 1;
     return 0;
@@ -165,6 +183,7 @@ void menu_sound_run(void) {
         sfx_pump();
         u32 now = ls_tick();
         i32 key_up = EDGE(38), key_dn = EDGE(40), key_enter = EDGE(13), key_esc = EDGE(27);
+        i32 key_l = EDGE(37), key_r = EDGE(39);
         i32 held_l = sys->actions[37], held_r = sys->actions[39];
         i32 click = sys->mouse_left == 2;
         i32 btn = sys->mouse_right ? 2 : (sys->mouse_left ? 1 : 0);   /* var_16C */
@@ -172,14 +191,14 @@ void menu_sound_run(void) {
         if (getenv("DKE_FRAMES") && now - opened > 1500) key_esc = 1;   /* headless */
         if (key_esc || exit_pressed || btn == 2) break;
 
-        /* 0x440FD5: Down / Up walk the six buttons. */
+        /* 0x440FD5: Down / Up walk the six buttons, and the language. */
         i32 moved = 0;
-        if (key_dn && focus >= 0 && focus < 6) {
-            static const i32 nx[6] = { 0, 2, 3, 5, 0, 4 };
+        if (key_dn && focus >= 0) {
+            static const i32 nx[BTN_COUNT] = { 0, 2, 3, BTN_LANG, 0, 4, 0, 0, 5 };
             focus = nx[focus]; moved = 1;
         }
         if (key_up) {
-            static const i32 up[7] = { 0, 4, -2, 1, 2, 5, 3 };   /* index focus + 1 */
+            static const i32 up[BTN_COUNT + 1] = { 0, 4, -2, 1, 2, 5, BTN_LANG, 0, 0, 3 };   /* index focus + 1 */
             i32 u = up[focus + 1];
             if (u != -2) focus = u;
             moved = 1;
@@ -201,6 +220,30 @@ void menu_sound_run(void) {
             last_step = now;
             if (hit == 2) set_music(g_music_option + d);
             else          set_sfx(sfx_get_master() + d);
+        }
+
+        /* Port: the language. The menu reloads its pictures on return. */
+        i32 lang_step = 0;
+        if (hit == BTN_LANG + 1) {
+            if (key_l) lang_step = -1;
+            else if (key_r || key_enter) lang_step = 1;
+            else if (click) lang_step = mx < BTN[BTN_LANG].dx + BTN[BTN_LANG].w / 3 ? -1 : 1;
+        }
+        if (lang_step && language_step(lang_step)) {
+            sfx_ui_click(0);
+            bmap_t *b = game_init_load_cursor("DATAS>MENUS>MENUSON.GIF");
+            bmap_t *m = game_init_load_cursor("DATAS>MENUS>SONIMAG.GIF");
+            if (b && m) {
+                if (cpal == pal) cpal = b->palette ? b->palette : m->palette;
+                snd_free_bmap(bg);
+                snd_free_bmap(img);
+                bg = b;
+                img = m;
+                pal = bg->palette ? bg->palette : img->palette;
+            } else {
+                snd_free_bmap(b);
+                snd_free_bmap(m);
+            }
         }
 
         if (act) switch (hit) {
@@ -247,6 +290,13 @@ void menu_sound_run(void) {
         /* Slider knobs: 32 x 8 from (0,51). */
         blit_sub(fb, fw, fh, img, pal, 0, 0x33, 0x20, 8, 0x1B0 + g_music_option * 60 / 64, 0x6C);
         blit_sub(fb, fw, fh, img, pal, 0, 0x33, 0x20, 8, 0x1B1 + sfx_get_master() * 60 / 64, 0xBB);
+        {
+            const snd_btn_t *b = &BTN[BTN_LANG];
+            u32 col = hit == BTN_LANG + 1 ? 0x60E0FF : 0x3890C8;
+            i32 cx = b->dx + b->w / 2, w = subtitle_draw_label(fb, fw, fh, language_name(), cx, b->dy + 2, col);
+            draw_arrow(fb, fw, fh, cx - w / 2 - 12, b->dy + 12, 1, col);
+            draw_arrow(fb, fw, fh, cx + w / 2 + 12, b->dy + 12, -1, col);
+        }
         /* Pointer: 32 x 32, the hand over a button. */
         if (curs) {
             if (hit == 0) blit_sub(fb, fw, fh, curs, cpal, 0x1E, 0, 0x20, 0x20, mx, my);

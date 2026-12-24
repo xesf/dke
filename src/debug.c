@@ -23,7 +23,7 @@ static void flags_init(void) {
     if (s_init) return;
     s_init = 1;
     static const c8 *const env[DBG_COUNT] = {
-        "DKE_ZONEDBG", NULL, NULL, NULL, "DKE_CHECKLIST", "DKE_NOSHADOW", "DKE_NOTEX",
+        "DKE_ZONEDBG", NULL, NULL, NULL, "DKE_CHECKLIST", "DKE_FPS", "DKE_NOSHADOW", "DKE_NOTEX",
         "DKE_NOZ", "DKE_NOOBJ", "DKE_NOAUTOCAM", "DKE_UNLOCK" };
     for (i32 i = 0; i < DBG_COUNT; i++) s_flag[i] = env[i] && getenv(env[i]) ? 1 : 0;
 }
@@ -49,6 +49,7 @@ static const c8 *const LABEL[DBG_COUNT] = {
     "Collision circles",
     "Script state",
     "Story checklist",
+    "Frames per second",
     "Hide shadows",
     "Hide textures",
     "No depth occlusion",
@@ -75,6 +76,18 @@ static void darken(u32 *fb, i32 fw, i32 fh, i32 x0, i32 y0, i32 w, i32 h) {
             u32 p = fb[y * fw + x];
             fb[y * fw + x] = 0xFF000000u | ((p >> 2) & 0x3F3F3F);
         }
+}
+
+void debug_draw_fps(i32 fps) {
+    if (!state || !state->graphic.front_buffer) return;
+    u32 *fb = state->graphic.front_buffer;
+    i32 fw = state->graphic.width, fh = state->graphic.height;
+    const i32 w = 64, h = 20, x0 = fw - w;
+    for (i32 y = 0; y < h && y < fh; y++)
+        for (i32 x = x0 < 0 ? 0 : x0; x < fw; x++) fb[y * fw + x] = 0xFF000000u;
+    c8 s[16];
+    snprintf(s, sizeof(s), "%d fps", fps);
+    draw_text_at(font_handle, x0 + 6, 2, s, 0xFFFFFFFFu);
 }
 
 void debug_panel_run(void) {

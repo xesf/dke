@@ -2,6 +2,15 @@
 ## A Dark Earth engine changes
 - List of all changes during public version releases
 
+## 0.5.1 - 2026-12-24
+
+- the sound screen has a language setting, kept between sessions (#1). Without one, the game starts in the language it was installed in (`DIALOG/xx.CHK`), as the original does, instead of the one in `DKE.CFG`
+- fan translations can be installed side by side, each in its own folder in `LANG`, and picked in the same list (see the README). The Czech, Polish, Portuguese and Russian ones are recognised, also when copied over the `US` or `GB` files
+- fix: a translation in the `GB` folder had its item names in English
+- the voices follow the language when the game folder has them
+- fix: with the game in French, the menu showed the English pictures
+- the window title no longer names the language or shows the frame rate; the debug panel has a "Frames per second" switch
+
 ## 0.5.0 - 2026-12-22
 
 ### Gameplay

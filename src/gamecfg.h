@@ -25,6 +25,8 @@ typedef struct {
     i32 stick_move;      /* port: 1 = the left stick walks the way it points on screen
                           * (camera-relative), 0 = tank controls; after the original
                           * fields, so an older file loads with the default */
+    i32 language;        /* port: the language picked in the sound menu, -1 = none */
+    c8  translation[32]; /* port: its folder in LANG, "" = the game's own files */
     b8  colour_chosen;   /* port: the player's colour settings exist (DKEGAME.CFG or the picker);
                           * until then the screen is shown uncorrected, see gamma.h */
 } gamecfg_t;

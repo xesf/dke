@@ -22,7 +22,8 @@
 
 #include "state.h"
 #include "actor.h"
-#include "game_detection.h"
+#include "language.h"
+#include "debug.h"
 #include "game_init.h"
 #include "menu/menu.h"
 #include "menu/screens.h"
@@ -227,18 +228,9 @@ i32 ls_main(system_t *system, c8 **argv) {
     state->game_path = ls_get_base_path();
     load_configuration(state);
     load_dke_config(state);
-    /* The title names the language being played (DKE.CFG Language, the
-     * dlg_lang_code order), not the first DIALOGUE folder of the install. */
-    {
-        static const game_type_e by_lang[] = { DKE_FR, DKE_UK, DKE_US, DKE_DE, DKE_IT, DKE_SP, DKE_JP };
-        i32 l = state->language_id;
-        if (l >= 0 && l < (i32)(sizeof(by_lang) / sizeof(by_lang[0]))) {
-            system->title = (c8 *)get_game_title(by_lang[l]);
-            snprintf(state->title, 64, "%s", system->title);
-        }
-    }
     b8 first_run = !gamecfg_exists();
     gamecfg_load();                            /* config_load_gamedke_cfg_45AE70 */
+    language_init();
 
     // force colour mode to 16-bit
     state->colour_mode = true;
@@ -321,6 +313,7 @@ i32 ls_main(system_t *system, c8 **argv) {
      *   DKE_NEWGAME=1  — skip the menu, load first room immediately.
      *   DKE_FRAMES=N   — quit after N main-loop frames. */
     i32 dbg_autonew   = (getenv("DKE_NEWGAME") != NULL);
+    i32 fps = 0;                               /* of the last second, for the debug panel */
     i32 dbg_maxframes = getenv("DKE_FRAMES") ? atoi(getenv("DKE_FRAMES")) : 0;
     i32 dbg_frame     = 0;
     if (dbg_autonew) {
@@ -381,6 +374,8 @@ i32 ls_main(system_t *system, c8 **argv) {
             break;
         }
 
+        if (dbg_on(DBG_FPS)) debug_draw_fps(fps);
+
         /* Headless capture of any screen (menu included): DKE_MSHOT=<frame>
          * writes DKE_SHOT_PATH (PPM). */
         if (getenv("DKE_MSHOT") && dbg_frame == atoi(getenv("DKE_MSHOT")) &&
@@ -408,8 +403,7 @@ i32 ls_main(system_t *system, c8 **argv) {
 
         system->timer.frame_count++;
         if (system->timer.tick - system->timer.last_tick_fps >= 1000) {
-            snprintf(state->title, 64, "%s - fps: %d", system->title, system->timer.frame_count);
-            ls_set_title(system, state->title);
+            fps = system->timer.frame_count;
             system->timer.frame_count = 0;
             system->timer.last_tick_fps = system->timer.tick;
         }
@@ -443,8 +437,9 @@ i32 CALLBACK WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 #endif
     state = memory_calloc(sizeof(state_t));
     state_init(state);
-    state->game_type = detect_game();
-    state->system.title = (c8*)get_game_title(state->game_type);
+    state->system.title = "DKE: Dark Earth";
+    snprintf(state->title, 64, "%s", state->system.title);
+    state->language_id = -1;                   /* until DKE.CFG or the player says */
 
     system_t *system = &state->system;
 

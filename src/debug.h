@@ -17,6 +17,7 @@ typedef enum {
     DBG_COLL,       /* the actors' collision circles                                */
     DBG_SCRIPT,     /* script state: room, hero, keys, the action piles             */
     DBG_CHECKLIST,  /* DKE_CHECKLIST: the story checklist (checklist.c)             */
+    DBG_FPS,        /* DKE_FPS:       frames per second, game and main menu        */
     DBG_NOSHADOW,   /* DKE_NOSHADOW */
     DBG_NOTEX,      /* DKE_NOTEX    */
     DBG_NOZ,        /* DKE_NOZ      */
@@ -31,6 +32,9 @@ i32 dbg_on(debug_flag_e f);
 
 /* The virtual key that opens the panel (` / pad L3). */
 #define DBG_PANEL_KEY 192
+
+/* DBG_FPS: write the number in the top right corner of the frame. */
+void debug_draw_fps(i32 fps);
 
 /* Run the panel (blocks until it closes). */
 void debug_panel_run(void);
