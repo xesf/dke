@@ -100,6 +100,7 @@ A translation copied over the `US` or `GB` files, as the original game needs, al
 | `P` | Select | Pause |
 | Esc | Start | Menu |
 | F2, F3 | | Save, load |
+| Alt+Enter | | Full screen (Windows) |
 | PrintScreen, F12 | | Screenshot, `SCnnnnn.PCX` in the game folder |
 | `` ` `` | Select + Start | [Debug panel](#debug-panel) |
 

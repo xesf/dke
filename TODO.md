@@ -16,4 +16,4 @@ purpose, is in [docs/ENGINE_GAPS.md](docs/ENGINE_GAPS.md). The milestones are in
 ## Ideas
 
 - [ ] Widescreen backdrops (branch `widescreen-art-batch`)
-- [ ] Window scaling and full screen on Windows, Linux and macOS
+- [ ] Window scaling, and full screen on Linux and macOS (Windows has it: Alt+Enter)

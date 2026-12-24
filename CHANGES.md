@@ -2,6 +2,10 @@
 ## A Dark Earth engine changes
 - List of all changes during public version releases
 
+## 0.5.2 - 2026-12-24
+
+- Windows: Alt+Enter switches between the window and full screen. The picture keeps its 4:3 shape; Windows 95/98 changes the display to 640x480
+
 ## 0.5.1 - 2026-12-24
 
 - the sound screen has a language setting, kept between sessions (#1). Without one, the game starts in the language it was installed in (`DIALOG/xx.CHK`), as the original does, instead of the one in `DKE.CFG`

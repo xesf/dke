@@ -31,6 +31,81 @@ static i32 s_dirty0, s_dirty1 = -1;         /* rows the last ls_blit changed */
 static system_t *s_sys;
 static keys_t s_keys;
 
+/* ---- full screen (Alt+Enter) ---------------------------------------------
+ * A borderless window over the monitor the game is on, the picture scaled to
+ * fit and centred on black. Windows 95/98 PCs are too slow to scale it: there
+ * the display changes to 640x480, and goes back when the game loses focus. */
+#define WINDOW_STYLE (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX)
+
+static b8 s_full;
+static RECT s_windowed;                      /* the window's place before */
+static i32 s_px, s_py, s_pw = 1, s_ph = 1;   /* the picture in the client area, full screen */
+
+/* Rows y0..y1 of the picture (all of them when it is scaled). */
+static void present(HDC dc, const system_t *s, i32 y0, i32 y1) {
+    if (s_full && (s_pw != s->width || s_ph != s->height)) {
+        SetStretchBltMode(dc, COLORONCOLOR);
+        StretchBlt(dc, s_px, s_py, s_pw, s_ph, memory_dc, 0, 0, s->width, s->height, SRCCOPY);
+        return;
+    }
+    i32 x = s_full ? s_px : 0, y = s_full ? s_py : 0;
+    BitBlt(dc, x, y + y0, s->width, y1 - y0 + 1, memory_dc, 0, y0, SRCCOPY);
+}
+
+static void set_fullscreen(system_t *s, b8 on) {
+    if (on == s_full) return;
+    s_full = on;
+    if (on) {
+        RECT m;
+        GetWindowRect(window, &s_windowed);
+#ifdef PLATFORM_WIN9X
+        DEVMODE dm;
+        memset(&dm, 0, sizeof(dm));
+        dm.dmSize = sizeof(dm);
+        dm.dmPelsWidth = (DWORD)s->width;
+        dm.dmPelsHeight = (DWORD)s->height;
+        dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
+        ChangeDisplaySettings(&dm, CDS_FULLSCREEN);      /* if it cannot, the picture is scaled */
+        SetRect(&m, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+#else
+        MONITORINFO mi;
+        memset(&mi, 0, sizeof(mi));
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfo(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mi)) m = mi.rcMonitor;
+        else SetRect(&m, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+#endif
+        i32 w = m.right - m.left, h = m.bottom - m.top;
+        s_pw = w;
+        s_ph = w * s->height / s->width;
+        if (s_ph > h) { s_ph = h; s_pw = h * s->width / s->height; }
+        s_px = (w - s_pw) / 2;
+        s_py = (h - s_ph) / 2;
+        SetWindowLong(window, GWL_STYLE, (LONG)(WS_POPUP | WS_VISIBLE));
+        SetWindowPos(window, HWND_TOP, m.left, m.top, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    } else {
+#ifdef PLATFORM_WIN9X
+        ChangeDisplaySettings(NULL, 0);
+#endif
+        SetWindowLong(window, GWL_STYLE, (LONG)(WINDOW_STYLE | WS_VISIBLE));
+        SetWindowPos(window, NULL, s_windowed.left, s_windowed.top, s_windowed.right - s_windowed.left,
+                     s_windowed.bottom - s_windowed.top, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_SHOWWINDOW);
+    }
+    InvalidateRect(window, NULL, FALSE);
+}
+
+/* The pointer, in the picture's pixels. */
+static void mouse_at(system_t *s, LPARAM lp) {
+    i32 x = (i16)LOWORD(lp), y = (i16)HIWORD(lp);
+    if (s_full) {
+        x = (x - s_px) * s->width / s_pw;
+        y = (y - s_py) * s->height / s_ph;
+        x = x < 0 ? 0 : x >= s->width ? s->width - 1 : x;
+        y = y < 0 ? 0 : y >= s->height ? s->height - 1 : y;
+    }
+    s->motion_x = x;
+    s->motion_y = y;
+}
+
 static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     system_t *s = s_sys;
     if (!s) return DefWindowProc(w, msg, wp, lp);
@@ -41,6 +116,9 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_KILLFOCUS:
             keys_release_all(s, &s_keys);
+#ifdef PLATFORM_WIN9X
+            set_fullscreen(s, 0);
+#endif
             return 0;
         case WM_SETCURSOR:      /* the game draws its own pointer (WinMain: ShowCursor(0)) */
             if (LOWORD(lp) != HTCLIENT) break;
@@ -49,6 +127,10 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_SYSKEYDOWN:
         case WM_KEYDOWN:
             if (msg == WM_SYSKEYDOWN && wp == VK_F4) break;    /* Alt+F4 */
+            if (msg == WM_SYSKEYDOWN && wp == VK_RETURN) {     /* Alt+Enter */
+                if (!(lp & (1L << 30))) set_fullscreen(s, !s_full);    /* not a repeat */
+                return 0;
+            }
             keys_event(s, &s_keys, (i32)wp, 1);
             return 0;
         case WM_SYSKEYUP:
@@ -57,12 +139,10 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             keys_event(s, &s_keys, (i32)wp, 0);
             return 0;
         case WM_MOUSEMOVE:
-            s->motion_x = (i16)LOWORD(lp);
-            s->motion_y = (i16)HIWORD(lp);
+            mouse_at(s, lp);
             return 0;
         case WM_LBUTTONDOWN: case WM_RBUTTONDOWN: case WM_MBUTTONDOWN:
-            s->motion_x = (i16)LOWORD(lp);
-            s->motion_y = (i16)HIWORD(lp);
+            mouse_at(s, lp);
             SetCapture(w);      /* a release outside the window still arrives */
             keys_mouse(s, &s_keys, msg == WM_LBUTTONDOWN ? 0 : msg == WM_RBUTTONDOWN ? 1 : 2, 1);
             return 0;
@@ -73,7 +153,14 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_PAINT: {        /* redraw after being covered */
             PAINTSTRUCT ps;
             HDC dc = BeginPaint(w, &ps);
-            BitBlt(dc, 0, 0, s->width, s->height, memory_dc, 0, 0, SRCCOPY);
+            if (s_full) {       /* the black around the picture */
+                RECT c;
+                GetClientRect(w, &c);
+                ExcludeClipRect(dc, s_px, s_py, s_px + s_pw, s_py + s_ph);
+                FillRect(dc, &c, (HBRUSH)GetStockObject(BLACK_BRUSH));
+                SelectClipRgn(dc, NULL);
+            }
+            present(dc, s, 0, s->height - 1);
             EndPaint(w, &ps);
             return 0;
         }
@@ -90,8 +177,8 @@ static void create_window(system_t *system) {
     wc.lpszClassName = "DKE";
     RegisterClass(&wc);
 
-    /* The picture is 640x480 and is not scaled: the client area is exactly that. */
-    DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    /* The picture is 640x480 and is not scaled in a window: the client area is exactly that. */
+    DWORD style = WINDOW_STYLE;
     RECT r;
     SetRect(&r, 0, 0, system->width, system->height);
     AdjustWindowRect(&r, style, FALSE);
@@ -241,13 +328,16 @@ void ls_flip(system_t *system) {
     GdiFlush();
 #ifdef PLATFORM_WIN9X
     if (s_dirty1 >= s_dirty0)
-        BitBlt(hdc, 0, s_dirty0, system->width, s_dirty1 - s_dirty0 + 1, memory_dc, 0, s_dirty0, SRCCOPY);
+        present(hdc, system, s_dirty0, s_dirty1);
 #else
-    BitBlt(hdc, 0, 0, system->width, system->height, memory_dc, 0, 0, SRCCOPY);
+    present(hdc, system, 0, system->height - 1);
 #endif
 }
 
 void ls_release(system_t *system) {
+#ifdef PLATFORM_WIN9X
+    set_fullscreen(system, 0);               /* the display's own mode */
+#endif
     (void)system;                            /* the DIB section owns the pixels */
     s_sys = NULL;
     timeEndPeriod(1);
