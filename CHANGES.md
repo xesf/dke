@@ -2,6 +2,10 @@
 ## A Dark Earth engine changes
 - List of all changes during public version releases
 
+## 0.5.3 - 2026-12-25
+
+- Windows: the game starts in full screen when `DKE.CFG` has the line `Fullscreen : 1`
+
 ## 0.5.2 - 2026-12-24
 
 - Windows: Alt+Enter switches between the window and full screen. The picture keeps its 4:3 shape; Windows 95/98 changes the display to 640x480

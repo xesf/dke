@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "libsys/common.h"
 #include "libsys/memory.h"
@@ -169,6 +170,11 @@ void load_dke_config(state_t *state) {
                     }
                     else if (strcmp(key, "Language") == 0) {
                         state->language_id = value;
+                    }
+                    else if (strcasecmp(key, "Fullscreen") == 0) {   /* port */
+#ifdef PLATFORM_WINDOWS
+                        ls_set_fullscreen(&state->system, value != 0);
+#endif
                     }
                     else {
                         print("Unknown DKE.CFG key: %s\n", key);

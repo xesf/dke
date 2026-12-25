@@ -100,9 +100,11 @@ A translation copied over the `US` or `GB` files, as the original game needs, al
 | `P` | Select | Pause |
 | Esc | Start | Menu |
 | F2, F3 | | Save, load |
-| Alt+Enter | | Full screen (Windows) |
+| Alt+Enter | | Full screen (Windows), see below |
 | PrintScreen, F12 | | Screenshot, `SCnnnnn.PCX` in the game folder |
 | `` ` `` | Select + Start | [Debug panel](#debug-panel) |
+
+**Full screen (Windows).** To start in full screen, add the line `Fullscreen : 1` to `DKE.CFG`, above `CONEX_SAID_END_OF_FILE`. Alt+Enter still switches.
 
 Enter or a left click skips a dialogue line (A on a gamepad). Esc, Enter, Space or a click skips a movie.
 

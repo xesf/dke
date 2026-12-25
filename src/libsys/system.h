@@ -32,6 +32,7 @@ void ls_update_events(system_t *system);
 u32 ls_tick();
 void ls_delay(u32 delay);
 void ls_set_title(system_t *system, c8 *title); // 00480C30
+void ls_set_fullscreen(system_t *system, b8 on);   /* port: windows.c only */
 void ls_blit(system_t *system, u32 *front_buffer);
 void ls_flip(system_t *system);
 void ls_release(system_t *system);

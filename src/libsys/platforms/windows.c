@@ -52,7 +52,7 @@ static void present(HDC dc, const system_t *s, i32 y0, i32 y1) {
     BitBlt(dc, x, y + y0, s->width, y1 - y0 + 1, memory_dc, 0, y0, SRCCOPY);
 }
 
-static void set_fullscreen(system_t *s, b8 on) {
+void ls_set_fullscreen(system_t *s, b8 on) {
     if (on == s_full) return;
     s_full = on;
     if (on) {
@@ -117,7 +117,7 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KILLFOCUS:
             keys_release_all(s, &s_keys);
 #ifdef PLATFORM_WIN9X
-            set_fullscreen(s, 0);
+            ls_set_fullscreen(s, 0);
 #endif
             return 0;
         case WM_SETCURSOR:      /* the game draws its own pointer (WinMain: ShowCursor(0)) */
@@ -128,7 +128,7 @@ static LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KEYDOWN:
             if (msg == WM_SYSKEYDOWN && wp == VK_F4) break;    /* Alt+F4 */
             if (msg == WM_SYSKEYDOWN && wp == VK_RETURN) {     /* Alt+Enter */
-                if (!(lp & (1L << 30))) set_fullscreen(s, !s_full);    /* not a repeat */
+                if (!(lp & (1L << 30))) ls_set_fullscreen(s, !s_full);    /* not a repeat */
                 return 0;
             }
             keys_event(s, &s_keys, (i32)wp, 1);
@@ -336,7 +336,7 @@ void ls_flip(system_t *system) {
 
 void ls_release(system_t *system) {
 #ifdef PLATFORM_WIN9X
-    set_fullscreen(system, 0);               /* the display's own mode */
+    ls_set_fullscreen(system, 0);               /* the display's own mode */
 #endif
     (void)system;                            /* the DIB section owns the pixels */
     s_sys = NULL;
