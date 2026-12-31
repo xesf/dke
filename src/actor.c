@@ -311,8 +311,10 @@ void actor_free(entity_t *e) {                        /* sub_4658D4 */
     /* A held object's nodes hang off the hand bone but belong to the object
      * slots (object_reset frees them): give them back before freeing the
      * actor's tree, or a room change frees them twice. */
+    game_object_t *own = (game_object_t *)EPTR(e, 0xD64);
     weapon_detach(e, 0);
     weapon_detach(e, 1);
+    object_release_carried(own);                       /* 0x465A0A: sub_476BEE */
     if (e->gravit.child) obc_free(e->gravit.child);
     if (EPTR(e, 0x88)) mat_free((mat_lib_t *)EPTR(e, 0x88));
     if (g_companion_entity == e) g_companion_entity = NULL;
@@ -1229,6 +1231,7 @@ entity_t *actor_pos_perso(i32 id, i32 x, i32 z, i32 facing, i32 vie,
                     g_persona_desc[id].entity = e;
                     g_persona_desc[id].raw[0x95] = 1;
                 }
+                if (id >= 0) weapon_persona_init(e);           /* sub_464F6D */
                 if (vie == 2) E32(e, 0x70) = 2;
             }
         }

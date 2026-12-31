@@ -279,7 +279,7 @@ Run:
     cd bin/game && DKE_AUTOPLAY=1 DKE_AUTOPLAY_PLAN=../../tools/story.plan DKE_FASTCLOCK=50 \
         DKE_NOAUDIO=1 DKE_NOMOVIE=1 DKE_NEWGAME=1 ./dke
 
-The plan plays the whole game in one run, from a new game to the credits in room 52: 511 steps,
+The plan plays the whole game in one run, from a new game to the credits in room 52: 507 steps,
 152 room changes, 41 rooms. Add `DKE_AUTOPLAY_QUIT=1` to quit 3 s after the plan completes or
 fails, and `DKE_FRAMES=5000000` so the frame limit does not end the run first.
 

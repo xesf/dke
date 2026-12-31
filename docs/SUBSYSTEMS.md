@@ -217,7 +217,7 @@ Phases in execution order:
 27. **initialize_resource** — inits resource from `ui_health_buffer` → `palette_data`.
 28. **game_state wire-up** — `game_state = game_death_state = dword_4B70E8`.
 29. **sub_46493B** — player entity setup (ECX=dword_4B70E8, EDX=ui_weapon_slot_buffer) → `player_entity`.
-30. **sub_464F6D** — player entity secondary init.
+30. **sub_464F6D** — player entity secondary init (for the other personas: `weapon_persona_init`).
 31. **Cross-wiring** — palette ptr written into `player_entity+B0h`, `game_context+18h`, `render_buffer1+18h`, `graphics_context+18h`; `game_context = entity_buffer_base`.
 32. **system_get_gametime** → `player_entity+D5Ch`.
 33. **sub_48F1D0 ×2** — render surface registration (render_surface2, unk_4EDC00).

@@ -946,6 +946,42 @@ void weapon_attach(entity_t *e, game_object_t *o, i32 full) {
     else                              bone_link(e, DESC_HAND(e), 0x1F);  /* persona hand */
 }
 
+/* sub_472A48: a weapon gets its control points (collision spheres), or its
+ * blade hits nothing and only the arm behind it does. */
+static i32 weapon_spheres(game_object_t *o) {
+    if (!o || !(objets_flags(atoi(o->name + 2)) & 2)) return 0;
+    obc_process_root(o->root);
+    return 1;
+}
+
+/* sub_464F6D @ 0x464F6D for a persona: its own weapon (desc +0x97), hung
+ * from the bone its file names as "accrochage arme" (+0x99): the left hip
+ * (hacgau) for nearly all of them, the right palm for a corpse. The object's
+ * armea / armem nodes keep their offsets, which seat it in the belt; the
+ * clips' 'e' messages move its "arme" node to the palm and back (+0xE9C). */
+void weapon_persona_init(entity_t *e) {
+    if (!e || !EDESC(e) || !DESC_WEAPON(e)) return;
+    if (e != g_companion_entity && e != g_secondary_companion_entity) return;
+    i32 num = DESC_WEAPON(e);
+    if (EDESC(e)[0x96]) {                    /* a corpse already searched has lost it */
+        i32 id = E32(e, 0xD7C), has = 0;         /* +0xB0 is not set yet */
+        const i16 *row = id >= 0 && id < 0x80 ? lieu_tab509b40() + id * 8 : NULL;
+        for (i32 i = 0; row && i < 8; i++) if (row[i] % 100 == num) has = 1;
+        if (!has) return;
+    }
+    c8 name[8];
+    snprintf(name, sizeof(name), "O%c%02d", e == g_companion_entity ? 'C' : 'D', num);   /* sub_4648DC */
+    game_object_t *o = object_get(name);
+    if (!o || !o->root) return;
+    snprintf(ESTR(e, 0xD2), 8, "%s", name);
+    obc_process_root(o->root);                           /* process_scene_root_node */
+    weapon_attach(e, o, 0);
+    for (i32 k = 0; k < 3; k++) o->root->pos[k] = o->root->rot[k] = 0;
+    bones_rebind(e);
+    obc_node_t *w = (obc_node_t *)EPTR(e, 0x178);
+    EPTR(e, 0xE9C) = w ? w->parent : NULL;
+}
+
 /* word_509B40: the objects each persona holds, 8 per persona, as
  * id + 100 * (instance letter + 1) (sub_471BDF); 0 = free. */
 static i16 *linked_row(entity_t *e) {
@@ -1232,9 +1268,9 @@ i32 weapon_take(game_object_t *o) {
     i32 old = DESC_WEAPON(p);
     DESC_WEAPON(p) = (u8)id;
     snprintf(ESTR(p, 0xD2), 8, "%s", o->name);
-    i32 block = id;
-    /* sub_472A48(o) (is a weapon): process_scene_root_node builds the
-     * weapon's control points (collision spheres); else block = 0. */
+    /* 0x473AA2: anything but a weapon (a key, Dhorkan's stiletto) is held with
+     * the bare-hand move set, not the one of the weapon held before. */
+    i32 block = weapon_spheres(o) ? id : 0;
     weapon_attach(p, o, 1);
     if (o->name[0] == 'Q') combat_blade_park(o->root);   /* 0x473AE8: broken, no blade */
     /* dword_4DD9B4 = 2 (inventory UI refresh) */

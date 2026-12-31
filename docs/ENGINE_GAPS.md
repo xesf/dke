@@ -124,6 +124,13 @@ address in a comment.
 - Not needed: 0047306E and 00476E86 only keep a dropped item's position until the level is released, which the port's
   per-level object reset already does. 0047347E is the debug object editor.
 
+- Done: the personas' own weapons (`weapon_persona_init`, sub_464F6D). The persona file gives the weapon (desc +0x97)
+  and the bone it hangs from (+0x99, "accrochage arme": bone 30 `hacgau`, the left hip, for nearly all). A weapon model
+  is `armea` > `armem` > `arme`: the first two seat it in the belt, the origin of `arme` is the hand grip. The clips'
+  'e' messages move `arme` to the right palm (0x1B1F) and back (0x211F). Each persona loads its own copy, "OCnn" or
+  "ODnn"; the port keeps the two apart from the eight object slots and out of the savegame.
+- Done: weapons get their collision spheres (process_scene_root_node) when taken in hand or carried.
+
 ### 9. Renderer fidelity
 
 - Done: textured face modes. In play the render mode is always 15 (every `Detail` maps to 15), so ATM face +0x30 & 15

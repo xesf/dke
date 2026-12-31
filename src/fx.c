@@ -78,7 +78,8 @@ static const u8 k_flame_col[8] = { 0xCD, 0xCE, 0xCF, 0xD0, 0xEE, 0xFC, 0xFD, 0xF
 
 static i32 now_ms(void) { return state ? (i32)state->current_game_time : 0; }
 
-/* ls_random(n): same formula as effect.c, & 0xFFFF. */
+/* ls_random(n): same formula as effect.c, & 0xFFFF. Can return n itself (1 in 32768):
+ * the table picks below mask it, where the exe reads one byte too far. */
 static i32 rnd(i32 n) {
     return (i32)(((u32)n * ((u32)rand() & 0x7FFFu)) / 32767u) & 0xFFFF;
 }
@@ -229,7 +230,7 @@ void fx_blood_start(i32 x, i32 y, i32 z, i32 a4) {
         p->vel[1] = rnd(0x36B0) + 20000;
         p->vel[2] = rnd(0x7530) + 4 * cos_at(a4 + 0x4008);
         p->acc[0] = 0; p->acc[1] = -200000; p->acc[2] = 0;
-        p->col = k_blood_col[rnd(8)];
+        p->col = k_blood_col[rnd(8) & 7];
         p->landed = 0;
     }
 }
@@ -279,7 +280,7 @@ void fx_flame_burst(i32 x, i32 y, i32 z) {
         a *= k; b *= k; c *= k;
         p->vel[0] = (i32)(a * 16.0); p->vel[1] = (i32)(b * 16.0); p->vel[2] = (i32)(c * 16.0);
         p->acc[0] = (i32)(a * -12.0); p->acc[1] = (i32)(b * -12.0); p->acc[2] = (i32)(c * -12.0);
-        p->col = k_flame_col[rnd(8)];
+        p->col = k_flame_col[rnd(8) & 7];
         p->landed = 0;
     }
 }
@@ -307,7 +308,7 @@ static void burst_draw(u32 *fb, i32 fw, i32 fh, const bmap_t *zimg, const u8 *pa
     i32 floor_y = 0, zv = 1;
     for (i32 i = 0; i < FX_BURST_N; i++) {
         particle_t *p = &g_burst[i];
-        i32 c = k_flame_col[rnd(8)];
+        i32 c = k_flame_col[rnd(8) & 7];
         if (t <= 0.5)      p->col = c;
         else if (grd)      p->col = grd[(p->col * 64 + 28 - 4 * (i32)t) & 0x3FFF];
         i32 q[3];
@@ -350,7 +351,7 @@ void fx_bubbles_tick(i32 now, i32 since, const i32 *player) {
             b->on = 1;
             b->speed = rnd(0x400) + 512;
             b->size = rnd(0x80) + 128;
-            b->frame = k_bubble_frame[rnd(16)];
+            b->frame = k_bubble_frame[rnd(16) & 15];
             b->t0 = now;
             b->pos[0] = player[0] + rnd(0x1770);
             b->pos[1] = player[1] + rnd(0x1770) + 18000;

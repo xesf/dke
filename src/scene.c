@@ -2320,6 +2320,7 @@ i32 scene_fx_floor(i32 x, i32 z) { return actor_floor_height(x, z, NULL); }
 
 /* sub_473756: the weapon an actor holds (bone slot 0x1F) and its materials. */
 static obc_node_t       *g_held_node = NULL;
+static obc_node_t       *g_held_root = NULL;      /* its armea node: a weapon in the belt */
 static const ome_matr_t *g_held_matr = NULL;
 static obc_node_t       *g_link_node = NULL;    /* second object (+0xD68) */
 static const ome_matr_t *g_link_matr = NULL;
@@ -2439,7 +2440,7 @@ static i32 scene_collect_tree(obc_node_t *root, const ome_matr_t *matr, i32 zv, 
             fmat_premul_rotation(&rot, &cur);
             cur.t[0] += pos.t[0]; cur.t[1] += pos.t[1]; cur.t[2] += pos.t[2];
             /* A held weapon's atoms use the weapon object's materials. */
-            if (n == g_held_node && g_held_matr) mt = g_held_matr;
+            if ((n == g_held_node || n == g_held_root) && g_held_matr) mt = g_held_matr;
             if (n == g_link_node && g_link_matr) mt = g_link_matr;
             /* The muzzle flash: its own materials, and the node scale +0x6C
              * (0x100 = 1, sub_420D80 @ 0x42123E) on its vertices. */
@@ -2474,6 +2475,7 @@ static i32 scene_collect_actor(entity_t *e, model_draw_t *items, i32 n_items, i3
     i32 zv = scene_actor_zval(EROOT(e)->pos[0], EROOT(e)->pos[1], EROOT(e)->pos[2]);
     game_object_t *held = (game_object_t *)EPTR(e, 0xD64);
     g_held_node = held ? EBONE(e, 0x1F) : NULL;
+    g_held_root = held ? held->root : NULL;
     g_held_matr = held ? &held->matr : NULL;
     /* sub_47404E: the player's second object also sits in slot 31 (and
      * wins over the weapon there), anyone else's in 26. */
@@ -2486,6 +2488,7 @@ static i32 scene_collect_actor(entity_t *e, model_draw_t *items, i32 n_items, i3
                                items, n_items, max_items,
                                E32(e, 0xE94) != 0xFFFF, E32(e, 0xE98));
     g_held_node = NULL;
+    g_held_root = NULL;
     g_held_matr = NULL;
     g_link_node = NULL;
     g_link_matr = NULL;

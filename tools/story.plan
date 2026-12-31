@@ -219,13 +219,10 @@
 19 22 stand:3000
 48 0 wait:2000
 48 2 stand:3000
-49 0 wait:6000    # a Malrot has Kalhi at knife point
-49 0 save:80
+# A Malrot has Kalhi at knife point and kills her if nobody steps in: no wait, no save here.
 49 0 hold:OB26B    # the jailer's weapon (the stiletto is still in hand)
 49 0 fight:68
-49 0 wait:3000
-49 3 talk:13      # Kalhi
-49 0 wait:6000
+49 0 wait:30000   # Kalhi talks to him by herself, then leaves
 49 0 save:79
 # 16. Back up to the temple: 49 -> 48 (9) -> 19 (4) -> 14 (11) -> lift -> 10 -> 20 (6) -> 27 (12)
 49 9 stand:3000

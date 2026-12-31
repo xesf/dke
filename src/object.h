@@ -57,6 +57,10 @@ typedef struct {
 /* Drop every object (level change). */
 void object_reset(void);
 
+/* Free a persona's own weapon ("OC26" / "OD91") with its persona; any other
+ * object is left alone. */
+void object_release_carried(game_object_t *o);
+
 /* dword_5099C0: the gun muzzle flash tree (FLAM / FLAM2) and its
  * materials, NULL until a gun is loaded. */
 obc_node_t *object_flash(const ome_matr_t **matr);

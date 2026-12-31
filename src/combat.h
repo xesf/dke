@@ -30,6 +30,7 @@ void player_input_tick(void);                  /* sub_46642E player half */
 void combat_aim_pose(entity_t *e);             /* sub_41CCB7 @ 0x41D3D8 */
 i32  weapon_take(game_object_t *o);            /* sub_47398A */
 void weapon_attach(entity_t *e, game_object_t *o, i32 full);   /* sub_473756 */
+void weapon_persona_init(entity_t *e);                       /* sub_464F6D: a persona's own weapon */
 i32  weapon_holster(game_object_t *o, i32 mode);   /* sub_473DBC */
 void weapon_link(entity_t *e, game_object_t *o, const c8 *name, i32 hand);   /* sub_47404E: 2nd object (+0xD68) */
 void weapon_unlink(entity_t *e, const c8 *name, i32 flags);  /* sub_474462: 1 = off the list, 2 = back in place */

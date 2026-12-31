@@ -2,6 +2,14 @@
 ## A Dark Earth engine changes
 - List of all changes during public version releases
 
+## 0.5.4 - 2026-12-31
+
+- fix: the other characters carry their own weapons: in the belt, and drawn into the hand when they fight. Only Arkhan's was shown
+- fix: armed enemies can hurt Arkhan with their weapon, and each other: the Malrot holding Kalhi kills her if nobody steps in
+- fix: a held weapon hits with its blade, not only with the arm behind it
+- fix: with a key, a document or Dhorkan's stiletto in hand, Arkhan fights bare-handed. He kept the moves of the weapon held before, and after the flame-thrower no blow landed
+- fix: a rare read past the end of the blood and flame colour tables
+
 ## 0.5.3 - 2026-12-25
 
 - Windows: the game starts in full screen when `DKE.CFG` has the line `Fullscreen : 1`

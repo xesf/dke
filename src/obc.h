@@ -211,4 +211,8 @@ void obc_process_hierarchy(obc_node_t *entity_root);
  */
 void obc_create_control_point(obc_node_t *root);
 
+/* process_scene_root_node @ 0x404CFA: the control points of a weapon object,
+ * built from its own root. Nodes that already have them are left alone. */
+void obc_process_root(obc_node_t *root);
+
 #endif /* DKE_OBC_H */

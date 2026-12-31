@@ -1167,6 +1167,10 @@ void obc_process_hierarchy(obc_node_t *entity_root) { /* 0x404C26 */
                                                 : entity_root);
 }
 
+void obc_process_root(obc_node_t *root) { /* process_scene_root_node */
+    if (root) obc_build_control_points(root);
+}
+
 void obc_create_control_point(obc_node_t *root) { /* 0x404D92 */
     if (!root) return;
 

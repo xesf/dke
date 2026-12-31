@@ -14,6 +14,14 @@
 #include "object.h"
 
 static game_object_t g_obj[OBJ_SLOTS];          /* unk_4DAB60 */
+/* The two personas' own weapons ("OC26", "OD91"). The original keeps them in
+ * the slots above; here they have their own, so they neither fill the eight
+ * nor go in the savegame (the persona brings its weapon back on a load). */
+static game_object_t g_obj_carried[2];
+
+static game_object_t *carried_slot(const c8 *name) {
+    return name[0] == 'O' && (name[1] == 'C' || name[1] == 'D') ? &g_obj_carried[name[1] - 'C'] : NULL;
+}
 static cif_image_t   g_atlas;                   /* dword_4FB1DC */
 static i32           g_atlas_tried = 0;
 
@@ -50,19 +58,25 @@ obc_node_t *object_flash(const ome_matr_t **matr) {
     return g_flash;
 }
 
+static void obj_free(game_object_t *o) {
+    if (o->root) obc_free(o->root);
+    ome_matr_free(&o->matr);
+    if (o->proj) obc_free(o->proj);
+    ome_matr_free(&o->proj_matr);
+    memset(o, 0, sizeof(*o));
+}
+
+void object_release_carried(game_object_t *o) {                /* sub_476BEE */
+    if (o && (o == &g_obj_carried[0] || o == &g_obj_carried[1])) obj_free(o);
+}
+
 void object_reset(void) {
     if (g_flash) obc_free(g_flash);
     ome_matr_free(&g_flash_matr);
     g_flash = NULL;
     memset(&g_flash_matr, 0, sizeof(g_flash_matr));
-    for (i32 i = 0; i < OBJ_SLOTS; i++) {
-        game_object_t *o = &g_obj[i];
-        if (o->root) obc_free(o->root);
-        ome_matr_free(&o->matr);
-        if (o->proj) obc_free(o->proj);
-        ome_matr_free(&o->proj_matr);
-    }
-    memset(g_obj, 0, sizeof(g_obj));
+    for (i32 i = 0; i < OBJ_SLOTS; i++) obj_free(&g_obj[i]);
+    for (i32 i = 0; i < 2; i++) obj_free(&g_obj_carried[i]);
     memset(&g_anim, 0, sizeof(g_anim));
 }
 
@@ -81,6 +95,8 @@ i32 object_animating(const game_object_t *o) {
 
 /* get_entity_character @ 0x475B15: match on the first 4 characters. */
 static game_object_t *obj_lookup(const c8 *name) {
+    game_object_t *c = carried_slot(name);
+    if (c) return c->used && strncmp(c->name, name, 4) == 0 ? c : NULL;
     for (i32 i = 0; i < OBJ_SLOTS; i++)
         if (g_obj[i].used && strncmp(g_obj[i].name, name, 4) == 0) return &g_obj[i];
     return NULL;
@@ -102,6 +118,7 @@ static obc_node_t *load_tree(const c8 *vpath, const c8 *base, ome_matr_t *matr) 
 static game_object_t *obj_get(const c8 *name) {
     game_object_t *o = obj_lookup(name);
     if (o) return o;
+    if ((o = carried_slot(name)) != NULL) obj_free(o);
     for (i32 i = 0; i < OBJ_SLOTS && !o; i++) if (!g_obj[i].used) o = &g_obj[i];
     if (!o) { print("object: no free slot for %s\n", name); return NULL; }
     memset(o, 0, sizeof(*o));
@@ -423,6 +440,7 @@ void object_load(const object_save_t *s) {
         name[sizeof(name) - 1] = 0;
         i32 flags = SLOT32(q, 0xC4);
         if (!name[0] || !SLOT32(q, 0x50) || (flags & OBJ_F_FREE)) continue;
+        if (carried_slot(name)) continue;              /* comes with its persona */
         game_object_t *o = obj_get(name);
         if (!o) continue;
         const i32 *p = (const i32 *)(q + 0xCC), *r = (const i32 *)(q + 0xE0);
